@@ -287,7 +287,11 @@ class MainActivity : Activity() {
                 contentDescription = "السماح بتطبيق ${label.text}"
                 isEnabled = timer == null
                 buttonTintList = android.content.res.ColorStateList.valueOf(accent)
-                setOnCheckedChangeListener { _, checked -> if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg); updateCount() }
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
+                    if (timer == null) prefs.edit().putStringSet(KEY_ALLOWED, selectedPackages.toSet()).apply()
+                    updateCount()
+                }
             }
             row.addView(check)
             row.setOnClickListener { if (timer == null) check.isChecked = !check.isChecked }
