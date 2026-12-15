@@ -8,8 +8,9 @@ import android.widget.Toast
 import android.view.inputmethod.InputMethodManager
 
 /**
- * Watches only foreground package changes while a focus session is active.
- * It does not retrieve window content, text, passwords, or screen hierarchy.
+ * Watches foreground package changes for active focus sessions and explicitly
+ * enabled daily limits. It does not retrieve window content, text, passwords,
+ * or screen hierarchy.
  */
 class FocusBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedPackage: String? = null
@@ -60,7 +61,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
         Toast.makeText(
             applicationContext,
-            "هذا التطبيق غير مسموح به أثناء جلسة التركيز",
+            "هذا التطبيق محظور حاليًا بسبب جلسة التركيز أو بلوغ الحد اليومي.",
             Toast.LENGTH_SHORT
         ).show()
         // Return to the launcher instead of closing or taking control of the other app.
