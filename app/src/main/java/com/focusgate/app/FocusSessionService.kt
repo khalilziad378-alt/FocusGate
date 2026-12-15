@@ -54,7 +54,8 @@ class FocusSessionService : Service() {
                 getSystemService(NotificationManager::class.java)
                     .notify(NOTIFICATION_ID, buildNotification(time))
             }
-            handler.postDelayed(this, 1_000L)
+            // Refresh once per minute, or exactly at the end of this phase.
+            handler.postDelayed(this, minOf(remaining, NOTIFICATION_REFRESH_MS))
         }
     }
 
@@ -206,5 +207,6 @@ class FocusSessionService : Service() {
         private const val NOTIFICATION_ID = 4107
         private const val COMPLETION_CHANNEL = "focus_session_complete"
         private const val COMPLETION_NOTIFICATION_ID = 4109
+        private const val NOTIFICATION_REFRESH_MS = 60_000L
     }
 }
