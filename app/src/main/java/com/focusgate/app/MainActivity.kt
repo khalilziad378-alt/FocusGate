@@ -81,8 +81,11 @@ class MainActivity : Activity() {
             text = if (dark) "☀ فاتح" else "☾ داكن"
             textSize = 12f
             setOnClickListener {
-                prefs.edit().putBoolean(KEY_DARK, !dark).apply()
-                recreate()
+                dark = !dark
+                prefs.edit().putBoolean(KEY_DARK, dark).apply()
+                buildScreen()
+                loadLaunchableApps()
+                restoreSession()
             }
         }
         header.addView(themeButton)
