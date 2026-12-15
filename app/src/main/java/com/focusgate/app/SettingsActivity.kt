@@ -121,7 +121,7 @@ class SettingsActivity : Activity() {
                 setTextColor(primaryText)
             })
             addView(TextView(this@SettingsActivity).apply {
-                text = "تحتاج إلى تفعيل يدوي من إعدادات إمكانية الوصول. تعمل أثناء جلسة التركيز فقط."
+                text = "تحتاج إلى تفعيل يدوي من إعدادات إمكانية الوصول. تعمل أثناء جلسات الحظر، وكذلك عند بلوغ حدود الاستخدام اليومية إذا فُعّلت."
                 textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(4), 0, dp(8))
