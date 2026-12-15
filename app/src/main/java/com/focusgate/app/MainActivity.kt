@@ -428,7 +428,7 @@ class MainActivity : Activity() {
 
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
-            MODE_DETERMINED -> "وضع الحظر: التطبيقات غير المسموح بها تُعاد للشاشة الرئيسية، وتُقفل تعديلات القائمة حتى انتهاء الجلسة."
+            MODE_DETERMINED -> "وضع الحظر: يطبّق نوع القائمة المحدد أعلاه، ويقفل تعديلها أثناء الجلسة."
             MODE_STRICT -> "وضع الالتزام يجمّد تعديل إعدادات FocusGate أثناء الجلسة ويضيف مهلة 30 ثانية قبل الإنهاء العادي. يوجد خروج طارئ فوري دائمًا. لا يمنع إيقاف الخدمة أو إزالة التطبيق من إعدادات Android."
             else -> "وضع المذاكرة: مؤقت وPomodoro دون حظر تطبيقات الجلسة. حظر المواقع المستقل وحدود الاستخدام اليومية يظلان حسب إعداداتهما."
         }
@@ -500,7 +500,11 @@ class MainActivity : Activity() {
         if (!::blockPermissionLabel.isInitialized || !::blockPermissionButton.isInitialized) return
         val enabled = isAccessibilityBlockingEnabled()
         blockPermissionLabel.text = if (enabled) {
-            "حالة الحظر: مفعّل — سيتم إرجاع التطبيقات غير المسموح بها للشاشة الرئيسية."
+            if (isBlockListMode()) {
+                "حالة الحظر: مفعّل — سيتم إرجاع التطبيقات المحددة إلى الشاشة الرئيسية."
+            } else {
+                "حالة الحظر: مفعّل — سيتم إرجاع التطبيقات غير المحددة إلى الشاشة الرئيسية."
+            }
         } else {
             "إذن الحظر غير ممنوح أو الخدمة متوقفة — الجلسة ستعمل كمؤقت فقط. راجع الإعدادات لإكمال التفعيل."
         }
@@ -693,7 +697,12 @@ class MainActivity : Activity() {
                 .show()
             return
         } else if (activeMode != MODE_STUDY && selectedPackages.isEmpty()) {
-            Toast.makeText(this, "قائمة السماح فارغة؛ التطبيقات غير الأساسية ستُعاد للشاشة الرئيسية.", Toast.LENGTH_LONG).show()
+            val emptyListMessage = if (isBlockListMode()) {
+                "قائمة الحظر فارغة؛ لن يُحظر أي تطبيق عادي في هذه الجلسة."
+            } else {
+                "قائمة السماح فارغة؛ التطبيقات غير الأساسية ستُعاد للشاشة الرئيسية."
+            }
+            Toast.makeText(this, emptyListMessage, Toast.LENGTH_LONG).show()
         }
 
         remainingMs = sessionMinutes * 60_000L
