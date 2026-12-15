@@ -650,6 +650,7 @@ class MainActivity : Activity() {
     private fun restoreSession() {
         val end = prefs.getLong(KEY_END_AT, 0L)
         if (end <= 0L) {
+            FocusStatsManager.finish(this, completed = false)
             timer?.cancel()
             timer = null
             remainingMs = 0L
@@ -658,6 +659,7 @@ class MainActivity : Activity() {
         }
         remainingMs = end - System.currentTimeMillis()
         if (remainingMs <= 0L) {
+            FocusStatsManager.finish(this, completed = false)
             prefs.edit().remove(KEY_END_AT).apply()
             stopService(Intent(this, FocusSessionService::class.java))
             timer = null
