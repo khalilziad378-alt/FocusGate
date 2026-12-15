@@ -79,7 +79,7 @@ class FocusProfilesActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(AlarmManager::class.java)
             val exactGranted = alarmManager.canScheduleExactAlarms()
-            val notificationsGranted = getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled &&
+            val notificationsGranted = getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled() &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             content.addView(TextView(this).apply {
                 text = when {
