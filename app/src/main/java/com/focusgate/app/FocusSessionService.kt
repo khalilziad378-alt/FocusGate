@@ -51,6 +51,11 @@ class FocusSessionService : Service() {
         }
         val endAt = prefs.getLong("session_end_at", 0L)
         if (endAt <= System.currentTimeMillis()) {
+            // A sticky service restart can arrive without an active session.
+            // Enter foreground first, then remove the transient notification safely.
+            startForeground(NOTIFICATION_ID, buildNotification("00:00"))
+            prefs.edit().remove("session_end_at").apply()
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
