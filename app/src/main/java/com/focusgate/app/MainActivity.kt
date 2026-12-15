@@ -251,19 +251,6 @@ class MainActivity : Activity() {
         updatePomodoroFields()
         root.addView(setup, matchHeight(-2))
 
-        appListModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (timer == null) {
-                    val selectedMode = if (position == 1) MODE_BLOCK_LIST else MODE_ALLOW_LIST
-                    prefs.edit().putString(KEY_APP_LIST_MODE, selectedMode).apply()
-                    updateAppListModeInfo()
-                    renderAppList(appSearch.text.toString())
-                }
-            }
-        }
-        updateAppListModeInfo()
-
         modeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -362,6 +349,22 @@ class MainActivity : Activity() {
         scroll.addView(listContainer)
         scroll.isNestedScrollingEnabled = false
         appsCardView.addView(scroll, LinearLayout.LayoutParams(-1, dp(260)))
+
+        // Attach the listener only after the Spinner, description, search field,
+        // and list container exist. Selection callbacks can run immediately.
+        appListModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (timer == null) {
+                    val selectedMode = if (position == 1) MODE_BLOCK_LIST else MODE_ALLOW_LIST
+                    prefs.edit().putString(KEY_APP_LIST_MODE, selectedMode).apply()
+                    updateAppListModeInfo()
+                    renderAppList(appSearch.text.toString())
+                }
+            }
+        }
+        updateAppListModeInfo()
+
         root.addView(appsCardView, matchHeight(-2))
         root.addView(TextView(this).apply {
             text = "الحظر يحتاج إلى تفعيل خدمة FocusGate من إعدادات إمكانية الوصول. يمكنك إيقاف الجلسة أو تعطيل الخدمة في أي وقت."
