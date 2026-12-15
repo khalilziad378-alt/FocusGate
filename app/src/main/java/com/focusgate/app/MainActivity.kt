@@ -41,7 +41,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dark = getSharedPreferences("focusgate_settings", MODE_PRIVATE).getBoolean(KEY_DARK, false)
-        setTheme(if (dark) com.focusgate.app.R.style.AppTheme_Dark else com.focusgate.app.R.style.AppTheme)
+        setTheme(if (dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
         activeMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
