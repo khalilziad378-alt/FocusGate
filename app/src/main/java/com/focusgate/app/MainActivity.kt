@@ -459,16 +459,24 @@ class MainActivity : Activity() {
             val icon = appIconCache.get(pkg) ?: info.resolveInfo.loadIcon(packageManager).also { appIconCache.put(pkg, it) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(7), dp(2), dp(7)) }
             row.addView(ImageView(this).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(34), dp(34)))
-            val label = TextView(this).apply { text = info.label; textSize = 14f; setTextColor(primaryText); setPadding(dp(10), 0, dp(4), 0) }
+            val essential = FocusBlockPolicy.isEssentialPackage(pkg, packageName)
+            val label = TextView(this).apply {
+                text = if (essential) info.label + " · أساسي مستثنى" else info.label
+                textSize = 14f
+                setTextColor(if (essential) secondaryText else primaryText)
+                setPadding(dp(10), 0, dp(4), 0)
+            }
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             val check = CheckBox(this).apply {
                 isChecked = selectedPackages.contains(pkg)
-                contentDescription = if (isBlockListMode()) {
-                    "حظر تطبيق ${label.text}"
+                contentDescription = if (essential) {
+                    "تطبيق أساسي مستثنى: ${info.label}"
+                } else if (isBlockListMode()) {
+                    "حظر تطبيق ${info.label}"
                 } else {
-                    "السماح بتطبيق ${label.text}"
+                    "السماح بتطبيق ${info.label}"
                 }
-                isEnabled = canEditSelection()
+                isEnabled = canEditSelection() && !essential
                 buttonTintList = android.content.res.ColorStateList.valueOf(accent)
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
@@ -477,7 +485,9 @@ class MainActivity : Activity() {
                 }
             }
             row.addView(check)
-            row.setOnClickListener { if (canEditSelection()) check.isChecked = !check.isChecked }
+            row.setOnClickListener {
+                if (canEditSelection() && !essential) check.isChecked = !check.isChecked
+            }
             listContainer.addView(row)
             listContainer.addView(View(this).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
