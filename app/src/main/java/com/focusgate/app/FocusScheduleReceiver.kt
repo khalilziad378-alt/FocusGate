@@ -158,6 +158,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             profile.durationMinutes.coerceIn(1, 720)
         }
         val endAt = System.currentTimeMillis() + duration * 60_000L
+        FocusStatsManager.start(context)
         prefs.edit()
             .putLong("session_end_at", endAt)
             .putInt("session_duration_minutes", duration)
@@ -173,6 +174,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                 context.startService(service)
             }
         } catch (_: Exception) {
+            FocusStatsManager.finish(context, completed = false)
             prefs.edit().remove("session_end_at").apply()
         }
     }
