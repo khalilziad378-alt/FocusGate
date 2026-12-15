@@ -109,11 +109,10 @@ object UsageLimitManager {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         return try {
-            manager.queryUsageStats(
-                UsageStatsManager.INTERVAL_DAILY,
+            manager.queryAndAggregateUsageStats(
                 start,
                 System.currentTimeMillis()
-            ).firstOrNull { it.packageName == packageName }?.totalTimeInForeground ?: 0L
+            )[packageName]?.totalTimeInForeground ?: 0L
         } catch (_: Exception) {
             0L
         }
