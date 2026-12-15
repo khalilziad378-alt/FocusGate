@@ -62,6 +62,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
         activeMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
+        if (activeMode == MODE_STUDY && prefs.getBoolean("site_vpn_active", false)) {
+            FocusProfileVpnController.stop(this)
+        }
         loadedSettingsSnapshot = settingsSnapshot()
         buildScreen()
         loadLaunchableApps()
@@ -254,6 +257,11 @@ class MainActivity : Activity() {
                 if (timer == null) {
                     activeMode = when(position) { 1 -> MODE_DETERMINED; 2 -> MODE_STRICT; else -> MODE_STUDY }
                     prefs.edit().putString(KEY_MODE, activeMode).apply()
+                    if (activeMode == MODE_STUDY) {
+                        // Study mode is timer-only. Keep the blocked-domain list
+                        // saved, but stop the active website VPN for this mode.
+                        FocusProfileVpnController.stop(this@MainActivity)
+                    }
                     updateModeInfo()
                 }
             }
