@@ -144,6 +144,14 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         if (existingEnd > System.currentTimeMillis()) return
 
         FocusProfileStore.apply(context, profile)
+        if (profile.blockedDomains.isNotEmpty()) {
+            // A scheduled receiver cannot display a VPN consent screen. Start only
+            // when the user has already approved Android's VPN dialog; otherwise
+            // the session notification will explain that website blocking is pending.
+            FocusProfileVpnController.startIfAlreadyAuthorized(context)
+        } else {
+            FocusProfileVpnController.stop(context)
+        }
         val duration = if (profile.pomodoroEnabled) {
             profile.focusMinutes.coerceIn(1, 180)
         } else {
