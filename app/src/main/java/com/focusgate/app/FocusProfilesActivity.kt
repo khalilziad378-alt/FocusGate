@@ -76,40 +76,44 @@ class FocusProfilesActivity : Activity() {
             setPadding(0, dp(7), 0, dp(14))
         })
         content.addView(button("حفظ الإعدادات الحالية كملف", true) { promptCreateProfile() })
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val alarmManager = getSystemService(AlarmManager::class.java)
-            val exactGranted = alarmManager.canScheduleExactAlarms()
-            val notificationsGranted = Build.VERSION.SDK_INT < 33 ||
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            content.addView(TextView(this).apply {
-                text = when {
-                    exactGranted -> "التشغيل التلقائي الدقيق مسموح. ستبدأ الجلسات المجدولة تلقائيًا عند الموعد، مع مراعاة قيود البطارية."
-                    notificationsGranted -> "المنبّهات الدقيقة غير مسموحة. ستصلك رسالة تذكير، وتبدأ الجلسة عند الضغط عليها."
-                    else -> "المنبّهات الدقيقة وإشعارات التذكير غير مفعّلة. لن يعمل الجدول بصورة مفيدة حتى تمنح أحد الإذنين."
+        val alarmManager = getSystemService(AlarmManager::class.java)
+        val exactGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+        val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        content.addView(TextView(this).apply {
+            text = when {
+                exactGranted && Build.VERSION.SDK_INT < Build.VERSION_CODES.S ->
+                    "التشغيل التلقائي متاح على هذا الإصدار دون إذن منبّهات إضافي."
+                exactGranted && notificationPermissionGranted ->
+                    "التشغيل التلقائي الدقيق مسموح. ستبدأ الجلسات المجدولة تلقائيًا عند الموعد، مع مراعاة قيود البطارية."
+                exactGranted ->
+                    "التشغيل التلقائي الدقيق مسموح، لكن إشعارات الجلسات تحتاج إذن الإشعارات."
+                notificationPermissionGranted ->
+                    "المنبّهات الدقيقة غير مسموحة. ستصلك رسالة تذكير، وتبدأ الجلسة عند الضغط عليها."
+                else ->
+                    "المنبّهات الدقيقة وإشعارات التذكير غير مفعّلة. لن يعمل الجدول بصورة مفيدة حتى تمنح أحد الإذنين."
+            }
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(10), 0, dp(5))
+        })
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactGranted) {
+            content.addView(button("السماح بالتشغيل التلقائي", false) {
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                            .setData(Uri.parse("package:" + packageName))
+                    )
+                } catch (_: Exception) {
+                    Toast.makeText(this, "تعذر فتح إعدادات المنبهات الدقيقة على هذا الجهاز.", Toast.LENGTH_LONG).show()
                 }
-                textSize = 12f
-                setTextColor(secondaryText)
-                setPadding(0, dp(10), 0, dp(5))
             })
-            if (!exactGranted) {
-                content.addView(button("السماح بالتشغيل التلقائي", false) {
-                    try {
-                        startActivity(
-                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                                .setData(Uri.parse("package:" + packageName))
-                        )
-                    } catch (_: Exception) {
-                        Toast.makeText(this, "تعذر فتح إعدادات المنبهات الدقيقة على هذا الجهاز.", Toast.LENGTH_LONG).show()
-                    }
-                })
-            }
-            if (Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                content.addView(button("السماح بإشعارات التذكير", false) {
-                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_SCHEDULE_NOTIFICATIONS)
-                })
-            }
+        }
+        if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionGranted) {
+            content.addView(button("السماح بإشعارات التذكير", false) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_SCHEDULE_NOTIFICATIONS)
+            })
         }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
