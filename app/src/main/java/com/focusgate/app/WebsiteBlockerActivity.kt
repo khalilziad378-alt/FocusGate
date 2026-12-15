@@ -1,6 +1,7 @@
 package com.focusgate.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -112,7 +113,7 @@ class WebsiteBlockerActivity : Activity() {
         content.addView(listCard)
 
         content.addView(TextView(this).apply {
-            text = "الخصوصية والحدود: يعمل الحظر محليًا على الجهاز عبر VPN من Android. تُرسل طلبات DNS فقط إلى Cloudflare (1.1.1.1) لمعرفة عناوين المواقع غير المحظورة. لا يقرأ التطبيق صفحات الويب أو محتواها ولا يسجل سجل التصفح. قد تتجاوز بعض التطبيقات الحظر عند استخدام DNS مشفّر خاص بها أو الاتصال بعنوان IP مباشر."
+            text = "الخصوصية والحدود: يعمل الحظر محليًا على الجهاز عبر VPN من Android. تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1)، ولا يقرأ التطبيق محتوى الصفحات أو يسجل سجل التصفح. قد تتجاوز بعض المتصفحات أو التطبيقات الحظر عند استخدام DNS مشفّر خاص بها (مثل DNS-over-HTTPS) أو الاتصال بعنوان IP مباشر. قد تحتاج إلى تعطيل وضع DNS الخاص الصارم في Android حتى تصل طلبات DNS إلى عامل التصفية."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(dp(2), dp(5), dp(2), dp(12))
@@ -137,13 +138,26 @@ class WebsiteBlockerActivity : Activity() {
         domainInput.text?.clear()
         refreshList()
         Toast.makeText(this, "تمت إضافة $normalized إلى قائمة الحظر", Toast.LENGTH_SHORT).show()
+        if (!prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
+            AlertDialog.Builder(this)
+                .setTitle("تفعيل حظر المواقع")
+                .setMessage("حتى يبدأ منع هذا الموقع، يحتاج FocusGate إلى موافقتك على اتصال VPN محلي. ستُرسل طلبات DNS غير المحظورة إلى Cloudflare (1.1.1.1)، ولن يقرأ التطبيق محتوى صفحات الويب.")
+                .setPositiveButton("متابعة وتفعيل") { _, _ -> requestVpnStart() }
+                .setNegativeButton("لاحقًا", null)
+                .show()
+        }
     }
 
     private fun removeDomain(domain: String) {
         val domains = getDomains().toMutableSet()
         domains.remove(domain)
         prefs.edit().putStringSet(KEY_BLOCKED_DOMAINS, domains).apply()
-        refreshList()
+        if (domains.isEmpty() && prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
+            startService(Intent(this, VpnDnsBlockService::class.java).setAction(VpnDnsBlockService.ACTION_STOP))
+            statusLabel.postDelayed({ refreshList() }, 350)
+        } else {
+            refreshList()
+        }
     }
 
     private fun getDomains(): Set<String> =
@@ -159,6 +173,10 @@ class WebsiteBlockerActivity : Activity() {
             Toast.makeText(this, "أضف موقعًا واحدًا على الأقل أولًا", Toast.LENGTH_LONG).show()
             return
         }
+        requestVpnStart()
+    }
+
+    private fun requestVpnStart() {
         val approval = VpnService.prepare(this)
         if (approval != null) {
             startActivityForResult(approval, REQUEST_VPN_PERMISSION)
