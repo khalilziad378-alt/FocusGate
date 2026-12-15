@@ -6,9 +6,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.VpnService
+import android.provider.Settings
 import android.os.Build
 import android.Manifest
 import android.content.pm.PackageManager
@@ -145,15 +148,30 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             }
             if (profile != null) {
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                val canAutoStart = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                val exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                     alarmManager.canScheduleExactAlarms()
-                if (canAutoStart) {
+                val appBlockingReady = profile.mode == "study" || isAccessibilityBlockingEnabled(context)
+                val websiteBlockingReady = profile.blockedDomains.isEmpty() || VpnService.prepare(context) == null
+                if (exactAlarmAllowed && appBlockingReady && websiteBlockingReady) {
                     startProfile(context, profile)
                 } else {
+                    // Missing exact-alarm, Accessibility, or VPN consent requires
+                    // a user-visible reminder and a foreground consent flow.
                     postScheduledReminder(context, profile)
                 }
             }
             FocusScheduleManager.scheduleNext(context)
+        }
+    }
+
+    private fun isAccessibilityBlockingEnabled(context: Context): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val target = ComponentName(context, FocusBlockAccessibilityService::class.java)
+        return enabledServices.split(':').any { component ->
+            ComponentName.unflattenFromString(component) == target
         }
     }
 
