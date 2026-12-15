@@ -105,6 +105,53 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun domainInputAcceptsUrlsAndMatchesSubdomains() {
+        assertEquals(
+            "example.com",
+            BlockedDomain.normalize("https://www.Example.com/path?q=1")
+        )
+        assertTrue(BlockedDomain.matches("www.example.com", setOf("example.com")))
+        assertTrue(BlockedDomain.matches("cdn.images.example.com", setOf("example.com")))
+        assertFalse(BlockedDomain.matches("notexample.com", setOf("example.com")))
+        assertFalse(BlockedDomain.matches("example.com.attacker.test", setOf("example.com")))
+    }
+
+    @Test
+    fun invalidDomainInputIsRejected() {
+        assertEquals(null, BlockedDomain.normalize(""))
+        assertEquals(null, BlockedDomain.normalize("not a domain"))
+        assertEquals(null, BlockedDomain.normalize("127.0.0.1"))
+    }
+
+    @Test
+    fun localDnsVpnIsDeclaredAndProtectedByAndroid() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val component = ComponentName(context, VpnDnsBlockService::class.java)
+        val info = context.packageManager.getServiceInfo(component, PackageManager.GET_META_DATA)
+        assertTrue(info.exported)
+        assertEquals("android.permission.BIND_VPN_SERVICE", info.permission)
+        val hasVpnIntent = info.permission == "android.permission.BIND_VPN_SERVICE" &&
+            context.packageManager.queryIntentServices(
+                Intent("android.net.VpnService").setPackage(context.packageName),
+                PackageManager.MATCH_ALL
+            ).any { it.serviceInfo.name == VpnDnsBlockService::class.java.name }
+        assertTrue("The local VPN service must be registered with Android", hasVpnIntent)
+    }
+
+    @Test
+    fun settingsAndWebsiteManagementScreensAreRegistered() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.packageManager.getActivityInfo(
+            ComponentName(context, SettingsActivity::class.java),
+            PackageManager.MATCH_ALL
+        )
+        context.packageManager.getActivityInfo(
+            ComponentName(context, WebsiteBlockerActivity::class.java),
+            PackageManager.MATCH_ALL
+        )
+    }
+
+    @Test
     fun mainScreenShowsTheAllowlistAndPermissionSetup() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
