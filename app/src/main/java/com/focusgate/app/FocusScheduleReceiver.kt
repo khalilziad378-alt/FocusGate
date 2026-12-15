@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import android.Manifest
 import android.content.pm.PackageManager
-import android.net.Uri
 import java.util.Calendar
 
 object FocusScheduleManager {
@@ -204,9 +203,10 @@ class FocusScheduleReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private const val SCHEDULE_CHANNEL = "scheduled_focus_profiles"
+            private const val SCHEDULE_CHANNEL = "scheduled_focus_profiles"
     }
-\n    private fun startProfile(context: Context, profile: FocusProfile) {
+
+    private fun startProfile(context: Context, profile: FocusProfile) {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val existingEnd = prefs.getLong("session_end_at", 0L)
         // A scheduled profile never silently replaces a session the user started.
