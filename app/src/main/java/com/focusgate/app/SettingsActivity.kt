@@ -110,6 +110,24 @@ class SettingsActivity : Activity() {
                 text = "إدارة حدود الاستخدام"
                 setOnClickListener { startActivity(Intent(this@SettingsActivity, UsageLimitsActivity::class.java)) }
             })
+            addView(TextView(this@SettingsActivity).apply {
+                text = "إحصائيات جلسات التركيز"
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+                setPadding(0, dp(10), 0, 0)
+            })
+            addView(TextView(this@SettingsActivity).apply {
+                text = "راجع عدد الجلسات المكتملة والمتوقفة والمدة الإجمالية المسجلة محليًا."
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(4), 0, dp(8))
+            })
+            addView(Button(this@SettingsActivity).apply {
+                styleButton(this, false)
+                text = "عرض الإحصائيات"
+                setOnClickListener { startActivity(Intent(this@SettingsActivity, FocusStatsActivity::class.java)) }
+            })
         })
 
         content.addView(section("الأذونات والخدمات"))
