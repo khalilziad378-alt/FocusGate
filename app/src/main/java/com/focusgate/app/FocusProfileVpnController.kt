@@ -32,15 +32,12 @@ object FocusProfileVpnController {
     }
 
     fun stop(context: Context) {
-        val intent = Intent(context, VpnDnsBlockService::class.java)
-            .setAction(VpnDnsBlockService.ACTION_STOP)
-        try {
-            context.startService(intent)
-        } catch (_: Exception) {
-            context.stopService(Intent(context, VpnDnsBlockService::class.java))
-        }
+        context.stopService(Intent(context, VpnDnsBlockService::class.java))
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_CONSENT_NEEDED, false).apply()
+            .edit()
+            .putBoolean(KEY_CONSENT_NEEDED, false)
+            .putBoolean("site_vpn_active", false)
+            .apply()
     }
 
     const val PREFS = "focusgate_settings"
