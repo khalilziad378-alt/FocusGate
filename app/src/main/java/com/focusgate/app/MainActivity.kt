@@ -454,12 +454,13 @@ class MainActivity : Activity() {
         if (!::listContainer.isInitialized) return
         listContainer.removeAllViews()
         val apps = allLaunchableApps.filter { it.label.contains(query.trim(), ignoreCase = true) }
+        val essentialPackages = EssentialAppPackages.resolve(this)
         for (info in apps) {
             val pkg = info.packageName
             val icon = appIconCache.get(pkg) ?: info.resolveInfo.loadIcon(packageManager).also { appIconCache.put(pkg, it) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(7), dp(2), dp(7)) }
             row.addView(ImageView(this).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(34), dp(34)))
-            val essential = FocusBlockPolicy.isEssentialPackage(pkg, packageName)
+            val essential = FocusBlockPolicy.isEssentialPackage(pkg, packageName, essentialPackages)
             val label = TextView(this).apply {
                 text = if (essential) info.label + " · أساسي مستثنى" else info.label
                 textSize = 14f
