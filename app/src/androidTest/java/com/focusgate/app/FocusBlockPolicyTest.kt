@@ -7,6 +7,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.EditText
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -194,6 +195,54 @@ class FocusBlockPolicyTest {
             prefs.edit().putBoolean("site_vpn_active", oldActive).putStringSet("blocked_sites", oldDomains).commit()
             instrumentation.waitForIdleSync()
         }
+    }
+
+    @Test
+    fun addingWebsiteStoresNormalizedDomainInBlockList() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldActive = prefs.getBoolean("site_vpn_active", false)
+        val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
+        // Pretend the user has already granted VPN and the service is active,
+        // so adding a site does not open the first-use consent dialog.
+        prefs.edit().putBoolean("site_vpn_active", true).putStringSet("blocked_sites", emptySet()).commit()
+
+        val intent = Intent(context, WebsiteBlockerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as WebsiteBlockerActivity
+        try {
+            instrumentation.waitForIdleSync()
+            val input = findEditText(activity.window.decorView, "example.com")
+            assertNotNull("Website input field should be visible", input)
+            instrumentation.runOnMainSync {
+                input!!.setText("https://www.Example.com/path")
+                val add = findText(activity.window.decorView, "إضافة إلى قائمة الحظر")
+                assertNotNull("Add button should be visible", add)
+                add!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertTrue(
+                "A URL should be normalized and stored as its domain",
+                (prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()).contains("example.com")
+            )
+            assertNotNull(findText(activity.window.decorView, "example.com"))
+        } finally {
+            activity.finish()
+            prefs.edit().putBoolean("site_vpn_active", oldActive).putStringSet("blocked_sites", oldDomains).commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    private fun findEditText(view: View, hint: String): EditText? {
+        if (view is EditText && view.hint?.toString()?.contains(hint, ignoreCase = true) == true) {
+            return view
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findEditText(view.getChildAt(index), hint)?.let { return it }
+            }
+        }
+        return null
     }
 
     private fun findText(view: View, expected: String): TextView? {
