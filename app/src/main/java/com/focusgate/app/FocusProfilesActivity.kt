@@ -221,14 +221,33 @@ class FocusProfilesActivity : Activity() {
                     Toast.makeText(this, "اختر يومًا واحدًا على الأقل.", Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
-                FocusProfileStore.update(
-                    this,
-                    profile.copy(
-                        scheduleEnabled = enabled.isChecked,
-                        scheduleTimeMinutes = timePicker.hour * 60 + timePicker.minute,
-                        scheduleDaysMask = mask
-                    )
+                val candidate = profile.copy(
+                    scheduleEnabled = enabled.isChecked,
+                    scheduleTimeMinutes = timePicker.hour * 60 + timePicker.minute,
+                    scheduleDaysMask = mask
                 )
+                val totalMinutes = if (candidate.pomodoroEnabled) {
+                    candidate.focusMinutes * candidate.rounds +
+                        candidate.breakMinutes * (candidate.rounds - 1)
+                } else {
+                    candidate.durationMinutes
+                }
+                if (enabled.isChecked && totalMinutes > 720) {
+                    Toast.makeText(this, "مدة الجلسة المجدولة لا يمكن أن تتجاوز 12 ساعة. قلّل الجولات أو المدد.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val conflicting = if (enabled.isChecked) {
+                    FocusScheduleManager.findOverlappingProfile(this, candidate)
+                } else null
+                if (conflicting != null) {
+                    Toast.makeText(
+                        this,
+                        "يتعارض هذا الموعد مع ملف «" + conflicting.name + "». غيّر الوقت أو الأيام أو مدة إحدى الجلستين.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@setPositiveButton
+                }
+                FocusProfileStore.update(this, candidate)
                 FocusScheduleManager.scheduleNext(this)
                 renderProfiles()
                 Toast.makeText(this, if (enabled.isChecked) "تم حفظ الجدول الأسبوعي." else "تم إيقاف الجدولة.", Toast.LENGTH_SHORT).show()
