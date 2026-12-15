@@ -1,0 +1,148 @@
+package com.focusgate.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class FocusProfile(
+    val id: String,
+    val name: String,
+    val mode: String,
+    val durationMinutes: Int,
+    val allowedPackages: Set<String>,
+    val blockedDomains: Set<String>,
+    val pomodoroEnabled: Boolean,
+    val focusMinutes: Int,
+    val breakMinutes: Int,
+    val rounds: Int,
+    val scheduleEnabled: Boolean = false,
+    val scheduleTimeMinutes: Int = 9 * 60,
+    val scheduleDaysMask: Int = 0x7F
+)
+
+object FocusProfileStore {
+    private const val PREFS = "focusgate_settings"
+    private const val KEY_PROFILES = "focus_profiles"
+    private const val KEY_MODE = "focus_mode"
+    private const val KEY_DURATION = "session_duration_minutes"
+    private const val KEY_ALLOWED = "allowed_packages"
+    private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
+    private const val KEY_PROFILE_ID = "selected_profile_id"
+
+    fun all(context: Context): List<FocusProfile> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_PROFILES, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    add(item.toProfile())
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun save(context: Context, profile: FocusProfile) {
+        val profiles = all(context).filterNot { it.id == profile.id } + profile
+        persist(context, profiles)
+    }
+
+    fun delete(context: Context, id: String) {
+        persist(context, all(context).filterNot { it.id == id })
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_PROFILE_ID, null) == id) {
+            prefs.edit().remove(KEY_PROFILE_ID).apply()
+        }
+        FocusScheduleManager.scheduleNext(context)
+    }
+
+    fun createFromCurrent(context: Context, name: String): FocusProfile {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val profile = FocusProfile(
+            id = System.currentTimeMillis().toString(36),
+            name = name.trim().ifEmpty { "ملف تركيز جديد" }.take(32),
+            mode = prefs.getString(KEY_MODE, "study") ?: "study",
+            durationMinutes = prefs.getInt(KEY_DURATION, 25).coerceIn(1, 720),
+            allowedPackages = prefs.getStringSet(KEY_ALLOWED, emptySet())?.toSet() ?: emptySet(),
+            blockedDomains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet(),
+            pomodoroEnabled = prefs.getBoolean("pomodoro_enabled", false),
+            focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25).coerceIn(1, 180),
+            breakMinutes = prefs.getInt("pomodoro_break_minutes", 5).coerceIn(1, 60),
+            rounds = prefs.getInt("pomodoro_rounds", 4).coerceIn(1, 12)
+        )
+        save(context, profile)
+        return profile
+    }
+
+    fun apply(context: Context, profile: FocusProfile) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_MODE, profile.mode)
+            .putInt(KEY_DURATION, profile.durationMinutes.coerceIn(1, 720))
+            .putStringSet(KEY_ALLOWED, profile.allowedPackages)
+            .putStringSet(KEY_BLOCKED_DOMAINS, profile.blockedDomains)
+            .putBoolean("pomodoro_enabled", profile.pomodoroEnabled)
+            .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
+            .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
+            .putInt("pomodoro_rounds", profile.rounds.coerceIn(1, 12))
+            .putString(KEY_PROFILE_ID, profile.id)
+            .apply()
+        FocusScheduleManager.scheduleNext(context)
+    }
+
+    fun update(context: Context, profile: FocusProfile) = save(context, profile)
+
+    private fun persist(context: Context, profiles: List<FocusProfile>) {
+        val array = JSONArray()
+        profiles.forEach { profile -> array.put(profile.toJson()) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_PROFILES, array.toString()).apply()
+    }
+
+    private fun FocusProfile.toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("name", name)
+        put("mode", mode)
+        put("durationMinutes", durationMinutes)
+        put("allowedPackages", JSONArray(allowedPackages.toList()))
+        put("blockedDomains", JSONArray(blockedDomains.toList()))
+        put("pomodoroEnabled", pomodoroEnabled)
+        put("focusMinutes", focusMinutes)
+        put("breakMinutes", breakMinutes)
+        put("rounds", rounds)
+        put("scheduleEnabled", scheduleEnabled)
+        put("scheduleTimeMinutes", scheduleTimeMinutes)
+        put("scheduleDaysMask", scheduleDaysMask)
+    }
+
+    private fun JSONObject.toProfile(): FocusProfile {
+        fun stringSet(key: String): Set<String> {
+            val array = optJSONArray(key) ?: return emptySet()
+            return buildSet {
+                for (i in 0 until array.length()) {
+                    array.optString(i).takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
+        }
+        return FocusProfile(
+            id = optString("id"),
+            name = optString("name", "ملف تركيز"),
+            mode = optString("mode", "study").let {
+                if (it in setOf("study", "determined", "strict")) it else "study"
+            },
+            durationMinutes = optInt("durationMinutes", 25).coerceIn(1, 720),
+            allowedPackages = stringSet("allowedPackages"),
+            blockedDomains = stringSet("blockedDomains"),
+            pomodoroEnabled = optBoolean("pomodoroEnabled", false),
+            focusMinutes = optInt("focusMinutes", 25).coerceIn(1, 180),
+            breakMinutes = optInt("breakMinutes", 5).coerceIn(1, 60),
+            rounds = optInt("rounds", 4).coerceIn(1, 12),
+            scheduleEnabled = optBoolean("scheduleEnabled", false),
+            scheduleTimeMinutes = optInt("scheduleTimeMinutes", 540).coerceIn(0, 1439),
+            scheduleDaysMask = optInt("scheduleDaysMask", 0x7F).and(0x7F)
+        )
+    }
+}
