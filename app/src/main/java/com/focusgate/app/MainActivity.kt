@@ -242,14 +242,14 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(3))
         }
-        appsCard.addView(blockPermissionLabel)
+        appsCardView.addView(blockPermissionLabel)
         blockPermissionButton = Button(this).apply {
             styleButton(this, false)
             textSize = 12f
             setOnClickListener { showAccessibilitySetupDialog() }
         }
-        appsCard.addView(blockPermissionButton, matchHeight(44))
-        appsCard.addView(TextView(this).apply {
+        appsCardView.addView(blockPermissionButton, matchHeight(44))
+        appsCardView.addView(TextView(this).apply {
             text = "علّم التطبيقات التي تريد السماح بها أثناء الجلسة. التطبيقات غير المحددة ستُعاد إلى الشاشة الرئيسية. الهاتف والإعدادات وتطبيق FocusGate تظل متاحة."
             textSize = 11f
             setTextColor(secondaryText)
@@ -270,12 +270,12 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
-        appsCard.addView(appSearch, matchHeight(46))
+        appsCardView.addView(appSearch, matchHeight(46))
         val scroll = ScrollView(this)
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listContainer)
         scroll.isNestedScrollingEnabled = false
-        appsCard.addView(scroll, LinearLayout.LayoutParams(-1, dp(260)))
+        appsCardView.addView(scroll, LinearLayout.LayoutParams(-1, dp(260)))
         root.addView(appsCardView, matchHeight(-2))
         root.addView(TextView(this).apply {
             text = "الحظر يحتاج إلى تفعيل خدمة FocusGate من إعدادات إمكانية الوصول. يمكنك إيقاف الجلسة أو تعطيل الخدمة في أي وقت."
