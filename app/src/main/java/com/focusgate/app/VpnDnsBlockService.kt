@@ -80,27 +80,40 @@ class VpnDnsBlockService : VpnService() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, true).apply()
 
-        worker = thread(name = "FocusGate-DNS", isDaemon = true) {
+        // Publish the worker reference before it starts so an immediate read failure
+        // cannot race with the assignment and leave a stale Thread reference.
+        val dnsWorker = thread(name = "FocusGate-DNS", isDaemon = true, start = false) {
             processTunnel(established)
         }
+        worker = dnsWorker
+        dnsWorker.start()
         return START_STICKY
     }
 
     private fun processTunnel(descriptor: ParcelFileDescriptor) {
-        val input = FileInputStream(descriptor.fileDescriptor)
-        val output = FileOutputStream(descriptor.fileDescriptor)
+        var input: FileInputStream? = null
+        var output: FileOutputStream? = null
         val packetBuffer = ByteArray(32767)
 
         try {
+            val inputStream = FileInputStream(descriptor.fileDescriptor)
+            val outputStream = FileOutputStream(descriptor.fileDescriptor)
+            input = inputStream
+            output = outputStream
+
             while (running.get() && !Thread.currentThread().isInterrupted) {
-                val length = input.read(packetBuffer)
-                if (length <= 0) continue
+                val length = inputStream.read(packetBuffer)
+                // A negative result is EOF, not an empty packet. Continuing on -1
+                // would spin forever and leave the VPN marked active without a worker.
+                if (length < 0) break
+                if (length == 0) continue
+
                 val response = handleDnsPacket(packetBuffer, length) ?: continue
                 if (running.get()) {
                     try {
-                        synchronized(output) {
-                            output.write(response)
-                            output.flush()
+                        synchronized(outputStream) {
+                            outputStream.write(response)
+                            outputStream.flush()
                         }
                     } catch (_: Exception) {
                         break
@@ -108,10 +121,29 @@ class VpnDnsBlockService : VpnService() {
                 }
             }
         } catch (_: Exception) {
-            // The service can be revoked or stopped while the TUN read is blocked.
+            // The tunnel may be revoked, closed, or fail while a read is blocked.
         } finally {
-            try { input.close() } catch (_: Exception) {}
-            try { output.close() } catch (_: Exception) {}
+            try { input?.close() } catch (_: Exception) {}
+            try { output?.close() } catch (_: Exception) {}
+
+            // If the worker exits while the service still owns this tunnel, report
+            // the VPN as stopped instead of leaving a false "active" state behind.
+            if (running.get() && tunnel === descriptor) {
+                running.set(false)
+                tunnel = null
+                worker = null
+                try { descriptor.close() } catch (_: Exception) {}
+
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    // A new start may have arrived before this callback was handled.
+                    if (!running.get() && tunnel == null) {
+                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                            .putBoolean(KEY_VPN_ACTIVE, false).apply()
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                }
+            }
         }
     }
 
