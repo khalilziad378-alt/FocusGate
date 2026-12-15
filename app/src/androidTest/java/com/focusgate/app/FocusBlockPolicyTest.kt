@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.EditText
+import android.widget.Spinner
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -144,7 +145,8 @@ class FocusBlockPolicyTest {
         val context = instrumentation.targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val oldMode = prefs.getString("focus_mode", "study")
-        prefs.edit().putString("focus_mode", "determined").commit()
+        val oldListMode = prefs.getString("app_list_mode", "allow")
+        prefs.edit().putString("focus_mode", "determined").putString("app_list_mode", "allow").commit()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
@@ -152,9 +154,19 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
             assertNotNull(findText(activity.window.decorView, "إذن الحظر غير ممنوح"))
             assertNotNull(findText(activity.window.decorView, "مراجعة إعدادات الحظر"))
+            val policySpinner = findSpinnerWithOptions(
+                activity.window.decorView,
+                "السماح بالتطبيقات المحددة فقط",
+                "حظر التطبيقات المحددة فقط"
+            )
+            assertNotNull("The app list policy selector should expose allowlist and blocklist", policySpinner)
+            instrumentation.runOnMainSync { policySpinner!!.setSelection(1) }
+            instrumentation.waitForIdleSync()
+            assertEquals("block", prefs.getString("app_list_mode", "allow"))
+            assertNotNull(findText(activity.window.decorView, "التطبيقات المحظورة أثناء الجلسة"))
         } finally {
             activity.finish()
-            prefs.edit().putString("focus_mode", oldMode).commit()
+            prefs.edit().putString("focus_mode", oldMode).putString("app_list_mode", oldListMode).commit()
             instrumentation.waitForIdleSync()
         }
     }
@@ -459,6 +471,22 @@ class FocusBlockPolicyTest {
             limitsActivity.finish()
             instrumentation.waitForIdleSync()
         }
+    }
+
+    private fun findSpinnerWithOptions(view: View, first: String, second: String): Spinner? {
+        if (view is Spinner) {
+            val adapter = view.adapter
+            if (adapter != null && adapter.count >= 2 &&
+                adapter.getItem(0).toString() == first &&
+                adapter.getItem(1).toString() == second
+            ) return view
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findSpinnerWithOptions(view.getChildAt(index), first, second)?.let { return it }
+            }
+        }
+        return null
     }
 
     private fun findEditText(view: View, hint: String): EditText? {
