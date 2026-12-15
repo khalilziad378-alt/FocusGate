@@ -5,11 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.Settings
 import java.util.Locale
 
 class FocusSessionService : Service() {
@@ -148,12 +150,40 @@ class FocusSessionService : Service() {
                     "FocusGate · " + (if (isBreak) "استراحة" else "تركيز") + " · الجولة " + round + "/" + rounds
                 } else "FocusGate · جلسة تركيز نشطة"
             )
-            .setContentText("الوقت المتبقي: $time")
+            .setContentText(notificationStatusText(time))
             .setContentIntent(pending)
             .addAction(android.R.drawable.ic_media_pause, "إيقاف الجلسة", stopPending)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
+    }
+
+    private fun notificationStatusText(time: String): String {
+        val warnings = mutableListOf<String>()
+        val mode = prefs.getString("focus_mode", "study") ?: "study"
+        if (mode != "study" && !isAccessibilityBlockingEnabled()) {
+            warnings.add("حظر التطبيقات غير مفعّل")
+        }
+        val blockedDomains = prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()
+        if (blockedDomains.isNotEmpty() && !prefs.getBoolean("site_vpn_active", false)) {
+            warnings.add("حظر المواقع يحتاج موافقة VPN")
+        }
+        return if (warnings.isEmpty()) {
+            "الوقت المتبقي: $time"
+        } else {
+            warnings.joinToString(" · ") + " | " + time
+        }
+    }
+
+    private fun isAccessibilityBlockingEnabled(): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val target = ComponentName(this, FocusBlockAccessibilityService::class.java)
+        return enabledServices.split(':').any { component ->
+            ComponentName.unflattenFromString(component) == target
+        }
     }
 
     override fun onDestroy() {
