@@ -45,11 +45,15 @@ class VpnDnsBlockService : VpnService() {
         if (running.get()) return START_STICKY
 
         createNotificationChannel()
-        startForeground(
-            NOTIFICATION_ID,
-            buildNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        )
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIFICATION_ID,
+                buildNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
 
         val established = try {
             Builder()
@@ -120,7 +124,8 @@ class VpnDnsBlockService : VpnService() {
         if ((packet[9].toInt() and 0xFF) != IP_PROTOCOL_UDP) return null
 
         val fragment = readU16(packet, 6)
-        if ((fragment and 0x1FFF) != 0) return null
+        if ((fragment and 0x3FFF) != 0) return null
+        if (!packet.copyOfRange(16, 20).contentEquals(VPN_DNS_BYTES)) return null
 
         val udpOffset = ipHeaderLength
         val destinationPort = readU16(packet, udpOffset + 2)
@@ -331,7 +336,7 @@ class VpnDnsBlockService : VpnService() {
         private const val UPSTREAM_DNS = "1.1.1.1"
         private const val DNS_PORT = 53
         private const val DNS_TIMEOUT_MS = 2500
-        private const val IP_PROTOCOL_UDP = 17.toByte()
+        private const val IP_PROTOCOL_UDP = 17
         private const val MAX_DNS_RESPONSE = 1400
     }
 }
