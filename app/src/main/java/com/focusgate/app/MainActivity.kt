@@ -568,7 +568,7 @@ class MainActivity : Activity() {
         if (activeMode == MODE_STRICT) {
             AlertDialog.Builder(this)
                 .setTitle("تفعيل وضع الالتزام")
-                .setMessage("سيتم تجميد إعدادات FocusGate وقائمة السماح أثناء الجلسة، مع مهلة 30 ثانية قبل الإنهاء العادي. الخروج الطارئ الفوري متاح دائمًا. هذا لا يمنع إيقاف الخدمة أو إزالة التطبيق من إعدادات Android.")
+                .setMessage("سيتم تجميد إعدادات FocusGate وقائمة التطبيقات أثناء الجلسة، مع مهلة 30 ثانية قبل الإنهاء العادي. الخروج الطارئ الفوري متاح دائمًا. هذا لا يمنع إيقاف الخدمة أو إزالة التطبيق من إعدادات Android.")
                 .setPositiveButton("بدء وضع الالتزام") { _, _ -> startConfiguredSession() }
                 .setNegativeButton("رجوع", null)
                 .show()
