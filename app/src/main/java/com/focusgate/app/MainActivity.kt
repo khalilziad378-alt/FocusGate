@@ -66,7 +66,6 @@ class MainActivity : Activity() {
         buildScreen()
         loadLaunchableApps()
         restoreSession()
-        requestNotificationPermissionIfNeeded()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -177,7 +176,7 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         modeSpinner = Spinner(this)
-        val modes = listOf("وضع المذاكرة — تذكير ومؤقت", "الوضع الصارف — التزام أقوى داخل التطبيق", "الصرامة الشديدة — تتطلب إعداد إدارة الجهاز")
+        val modes = listOf("وضع المذاكرة — مؤقت فقط", "وضع الحظر — منع التطبيقات غير المسموح بها", "وضع الالتزام — حظر مع مهلة خروج")
         modeSpinner.adapter = themedAdapter(modes)
         modeSpinner.setSelection(modeIndex(activeMode))
         setup.addView(modeSpinner, matchHeight(48))
@@ -400,7 +399,7 @@ class MainActivity : Activity() {
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
             MODE_DETERMINED -> "وضع الحظر: التطبيقات غير المسموح بها تُعاد للشاشة الرئيسية، وتُقفل تعديلات القائمة حتى انتهاء الجلسة."
-            MODE_STRICT -> "الوضع الصارم يقفل تعديل إعدادات الجلسة وقائمة السماح حتى انتهاء المؤقت. لا يقفل إعدادات النظام أو الاتصال بالطوارئ، ويظل الإيقاف الاضطراري متاحًا."
+            MODE_STRICT -> "وضع الالتزام يجمّد تعديل إعدادات FocusGate أثناء الجلسة ويضيف مهلة 30 ثانية قبل الإنهاء العادي. يوجد خروج طارئ فوري دائمًا. لا يمنع إيقاف الخدمة أو إزالة التطبيق من إعدادات Android."
             else -> "وضع المذاكرة: مؤقت واستراحات فقط، دون حظر التطبيقات أو المواقع."
         }
         if (::appsCardView.isInitialized) {
@@ -508,12 +507,7 @@ class MainActivity : Activity() {
     private fun toggleSession() {
         if (prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()) {
             if (activeMode == MODE_STRICT) {
-                AlertDialog.Builder(this)
-                    .setTitle("إنهاء اضطراري")
-                    .setMessage("سيتم إنهاء جلسة الوضع الصارم الآن وإلغاء حظر التطبيقات المرتبط بها. هل تريد المتابعة؟")
-                    .setPositiveButton("إنهاء الجلسة") { _, _ -> stopSession() }
-                    .setNegativeButton("متابعة الجلسة", null)
-                    .show()
+                showStrictEndDialog()
             } else {
                 stopSession()
             }
@@ -522,14 +516,72 @@ class MainActivity : Activity() {
 
         if (activeMode == MODE_STRICT) {
             AlertDialog.Builder(this)
-                .setTitle("تفعيل الوضع الصارم")
-                .setMessage("سيتم قفل تعديل وضع الجلسة وقائمة التطبيقات حتى انتهاء المؤقت. تظل إعدادات النظام والاتصال بالطوارئ متاحة، ويمكنك إنهاء الجلسة اضطراريًا من داخل التطبيق.")
-                .setPositiveButton("بدء الوضع الصارم") { _, _ -> startConfiguredSession() }
+                .setTitle("تفعيل وضع الالتزام")
+                .setMessage("سيتم تجميد إعدادات FocusGate وقائمة السماح أثناء الجلسة، مع مهلة 30 ثانية قبل الإنهاء العادي. الخروج الطارئ الفوري متاح دائمًا. هذا لا يمنع إيقاف الخدمة أو إزالة التطبيق من إعدادات Android.")
+                .setPositiveButton("بدء وضع الالتزام") { _, _ -> startConfiguredSession() }
                 .setNegativeButton("رجوع", null)
                 .show()
         } else {
             startConfiguredSession()
         }
+    }
+
+    private fun showStrictEndDialog() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(10), dp(18), dp(4))
+        }
+        val status = TextView(this).apply {
+            text = "مهلة الإنهاء العادي: 30 ثانية"
+            textSize = 15f
+            setTextColor(primaryText)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(12))
+        }
+        val waitButton = Button(this).apply {
+            styleButton(this, true)
+            text = "انتظار المهلة لإنهاء الجلسة"
+            isEnabled = false
+        }
+        val emergencyButton = Button(this).apply {
+            styleButton(this, false)
+            text = "خروج طارئ فوري"
+        }
+        content.addView(status)
+        content.addView(waitButton, matchHeight(48))
+        content.addView(emergencyButton, matchHeight(48))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("وضع الالتزام")
+            .setMessage("الخروج العادي يتطلب انتظار المهلة. استخدم الخروج الطارئ إذا احتجت إلى إيقاف الجلسة فورًا.")
+            .setView(content)
+            .setNegativeButton("متابعة الجلسة", null)
+            .create()
+        var cooldown: CountDownTimer? = null
+        waitButton.setOnClickListener {
+            cooldown?.cancel()
+            dialog.dismiss()
+            stopSession()
+        }
+        emergencyButton.setOnClickListener {
+            cooldown?.cancel()
+            dialog.dismiss()
+            stopSession()
+            Toast.makeText(this, "تم استخدام الخروج الطارئ وإنهاء الجلسة.", Toast.LENGTH_LONG).show()
+        }
+        dialog.setOnDismissListener { cooldown?.cancel() }
+        dialog.setOnShowListener {
+            cooldown = object : CountDownTimer(STRICT_EXIT_COOLDOWN_MS, 1_000L) {
+                override fun onTick(millisUntilFinished: Long) {
+                    val seconds = (millisUntilFinished + 999L) / 1_000L
+                    status.text = "يمكن الإنهاء العادي بعد " + seconds + " ثانية"
+                }
+                override fun onFinish() {
+                    status.text = "انتهت المهلة. يمكنك إنهاء الجلسة الآن."
+                    waitButton.isEnabled = true
+                }
+            }.start()
+        }
+        dialog.show()
     }
 
     private fun startConfiguredSession() {
@@ -562,6 +614,7 @@ class MainActivity : Activity() {
         pomoBreakInput.error = null
         pomoRoundsInput.error = null
 
+        requestNotificationPermissionIfNeeded()
         val sessionMinutes = minutes
         prefs.edit()
             .putInt(KEY_DURATION, if (pomodoro) sessionMinutes else minutes)
@@ -768,6 +821,7 @@ class MainActivity : Activity() {
         private const val KEY_POMODORO_ROUNDS = "pomodoro_rounds"
         private const val KEY_POMODORO_CURRENT_ROUND = "pomodoro_current_round"
         private const val KEY_POMODORO_IS_BREAK = "pomodoro_is_break"
+        private const val STRICT_EXIT_COOLDOWN_MS = 30_000L
         private const val COMPLETION_CHANNEL = "focus_session_complete"
         private const val COMPLETION_NOTIFICATION_ID = 4109
     }
