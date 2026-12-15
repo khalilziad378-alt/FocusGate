@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private var remainingMs = 0L
     private var activeMode = MODE_STUDY
     private var dark = false
+    private var loadedSettingsSnapshot: String? = null
 
     private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
     private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
@@ -61,6 +62,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
         activeMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
+        loadedSettingsSnapshot = settingsSnapshot()
         buildScreen()
         loadLaunchableApps()
         restoreSession()
@@ -79,8 +81,9 @@ class MainActivity : Activity() {
             val savedDark = prefs.getBoolean(KEY_DARK, true)
             val savedMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
             val savedAllowed = prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()
+            val currentSnapshot = settingsSnapshot()
             val mustRebuild = savedDark != dark || savedMode != activeMode ||
-                savedAllowed != selectedPackages
+                savedAllowed != selectedPackages || currentSnapshot != loadedSettingsSnapshot
             dark = savedDark
             activeMode = savedMode
             if (mustRebuild) {
@@ -88,6 +91,7 @@ class MainActivity : Activity() {
                 selectedPackages.addAll(savedAllowed)
                 buildScreen()
                 loadLaunchableApps()
+                loadedSettingsSnapshot = currentSnapshot
             }
             restoreSession()
             updateBlockPermissionUi()
@@ -721,6 +725,19 @@ class MainActivity : Activity() {
             }
         }
         updateCount()
+    }
+
+    private fun settingsSnapshot(): String {
+        val allowed = (prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()).sorted().joinToString(",")
+        return listOf(
+            prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY,
+            prefs.getInt(KEY_DURATION, 25).toString(),
+            allowed,
+            prefs.getBoolean(KEY_POMODORO_ENABLED, false).toString(),
+            prefs.getInt(KEY_POMODORO_FOCUS, 25).toString(),
+            prefs.getInt(KEY_POMODORO_BREAK, 5).toString(),
+            prefs.getInt(KEY_POMODORO_ROUNDS, 4).toString()
+        ).joinToString("|")
     }
 
     private fun modeIndex(mode: String) = when(mode) { MODE_DETERMINED -> 1; MODE_STRICT -> 2; else -> 0 }
