@@ -40,7 +40,7 @@ class MainActivity : Activity() {
     private val line get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        dark = getSharedPreferences("focusgate_settings", MODE_PRIVATE).getBoolean(KEY_DARK, false)
+        dark = getSharedPreferences("focusgate_settings", MODE_PRIVATE).getBoolean(KEY_DARK, true)
         setTheme(if (dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
