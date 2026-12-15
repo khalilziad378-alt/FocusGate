@@ -47,7 +47,13 @@ object FocusScheduleManager {
                 alarmManager.canScheduleExactAlarms()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 if (canUseExact) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+                    try {
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+                    } catch (_: SecurityException) {
+                        // The user may revoke special access between the
+                        // canScheduleExactAlarms() check and this call.
+                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+                    }
                 } else {
                     // Without exact-alarm access this becomes a reminder, not a
                     // guaranteed background foreground-service start.
