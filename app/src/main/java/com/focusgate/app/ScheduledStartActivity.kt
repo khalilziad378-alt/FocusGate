@@ -19,6 +19,7 @@ class ScheduledStartActivity : Activity() {
     private var checkingAccessibilitySettings = false
     private var waitingForVpnConsent = false
     private var continuingWithoutVpn = false
+    private var vpnStartAccepted = false
     private var startHandled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,6 +131,7 @@ class ScheduledStartActivity : Activity() {
         } else {
             val started = FocusProfileVpnController.startIfAlreadyAuthorized(this)
             if (started) {
+                vpnStartAccepted = true
                 startScheduledSession()
             } else {
                 showVpnFallbackDialog()
@@ -144,6 +146,7 @@ class ScheduledStartActivity : Activity() {
         waitingForVpnConsent = false
         if (resultCode == RESULT_OK) {
             if (FocusProfileVpnController.startIfAlreadyAuthorized(this)) {
+                vpnStartAccepted = true
                 startScheduledSession()
             } else {
                 showVpnFallbackDialog()
@@ -184,9 +187,7 @@ class ScheduledStartActivity : Activity() {
         startHandled = true
         FocusProfileStore.apply(this, item)
 
-        if (item.blockedDomains.isNotEmpty() && !continuingWithoutVpn &&
-            !prefs.getBoolean(KEY_VPN_ACTIVE, false)
-        ) {
+        if (item.blockedDomains.isNotEmpty() && !continuingWithoutVpn && !vpnStartAccepted) {
             // Consent was granted, but VPN startup can still fail on a device.
             startHandled = false
             showVpnFallbackDialog()
@@ -252,7 +253,6 @@ class ScheduledStartActivity : Activity() {
     companion object {
         private const val REQUEST_VPN_CONSENT = 7501
         private const val KEY_END_AT = "session_end_at"
-        private const val KEY_VPN_ACTIVE = "site_vpn_active"
         private const val KEY_POMODORO_ENABLED = "pomodoro_enabled"
         private const val KEY_POMODORO_FOCUS = "pomodoro_focus_minutes"
         private const val KEY_POMODORO_BREAK = "pomodoro_break_minutes"
