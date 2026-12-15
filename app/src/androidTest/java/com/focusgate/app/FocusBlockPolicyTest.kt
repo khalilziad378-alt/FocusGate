@@ -441,6 +441,11 @@ class FocusBlockPolicyTest {
             instrumentation.waitForIdleSync()
         }
 
+        context.packageManager.getActivityInfo(
+            ComponentName(context, ScheduledStartActivity::class.java),
+            PackageManager.MATCH_ALL
+        )
+
         val limitsIntent = Intent(context, UsageLimitsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val limitsActivity = instrumentation.startActivitySync(limitsIntent) as UsageLimitsActivity
         try {
