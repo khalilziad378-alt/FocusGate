@@ -20,6 +20,8 @@ import java.util.Locale
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private val selectedPackages = linkedSetOf<String>()
+    private var allLaunchableApps = listOf<android.content.pm.ResolveInfo>()
+    private lateinit var appSearch: EditText
     private lateinit var root: LinearLayout
     private lateinit var listContainer: LinearLayout
     private lateinit var countLabel: TextView
@@ -175,6 +177,21 @@ class MainActivity : Activity() {
         appHeader.addView(saveButton)
         appsCard.addView(appHeader)
         countLabel.text = "التطبيقات المسموح بها: 0"
+        appSearch = EditText(this).apply {
+            hint = "ابحث عن تطبيق..."
+            textSize = 13f
+            singleLine = true
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            background = GradientDrawable().apply { setColor(bg); cornerRadius = dp(12).toFloat(); setStroke(dp(1), line) }
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderAppList(s?.toString().orEmpty()) }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+        }
+        appsCard.addView(appSearch, matchHeight(46))
         val scroll = ScrollView(this)
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listContainer)
@@ -247,45 +264,37 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun loadLaunchableApps() {
-        listContainer.removeAllViews()
         val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        allLaunchableApps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+        renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
+    }
+
+    private fun renderAppList(query: String) {
+        if (!::listContainer.isInitialized) return
+        listContainer.removeAllViews()
+        val apps = allLaunchableApps.filter { it.loadLabel(packageManager).toString().contains(query.trim(), ignoreCase = true) }
         for (info in apps) {
             val pkg = info.activityInfo.packageName
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(2), dp(7), dp(2), dp(7))
-            }
-            row.addView(ImageView(this).apply {
-                setImageDrawable(info.loadIcon(packageManager))
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }, LinearLayout.LayoutParams(dp(34), dp(34)))
-            val label = TextView(this).apply {
-                text = info.loadLabel(packageManager).toString()
-                textSize = 14f
-                setTextColor(primaryText)
-                setPadding(dp(10), 0, dp(4), 0)
-            }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(7), dp(2), dp(7)) }
+            row.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(34), dp(34)))
+            val label = TextView(this).apply { text = info.loadLabel(packageManager).toString(); textSize = 14f; setTextColor(primaryText); setPadding(dp(10), 0, dp(4), 0) }
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             val check = CheckBox(this).apply {
                 isChecked = selectedPackages.contains(pkg)
                 contentDescription = "السماح بتطبيق ${label.text}"
                 isEnabled = timer == null
                 buttonTintList = android.content.res.ColorStateList.valueOf(accent)
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
-                    updateCount()
-                }
+                setOnCheckedChangeListener { _, checked -> if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg); updateCount() }
             }
             row.addView(check)
             row.setOnClickListener { if (timer == null) check.isChecked = !check.isChecked }
             listContainer.addView(row)
             listContainer.addView(View(this).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
+        if (apps.isEmpty()) listContainer.addView(TextView(this).apply { text = "لا توجد تطبيقات مطابقة"; setTextColor(secondaryText); gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)) })
         updateCount()
     }
 
