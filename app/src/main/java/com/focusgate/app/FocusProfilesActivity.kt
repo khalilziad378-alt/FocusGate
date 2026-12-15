@@ -1,0 +1,268 @@
+package com.focusgate.app
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+class FocusProfilesActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
+    private var dark = true
+    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
+    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
+    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
+    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
+    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
+    private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
+    private lateinit var list: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        dark = prefs.getBoolean("dark_theme", true)
+        buildScreen()
+        renderProfiles()
+    }
+
+    private fun buildScreen() {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(18))
+            setBackgroundColor(bg)
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(content, LinearLayout.LayoutParams(-1, -2))
+
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply {
+            text = "الملفات الشخصية"
+            textSize = 24f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(button("رجوع", false) { finish() })
+        content.addView(header)
+
+        content.addView(TextView(this).apply {
+            text = "احفظ إعدادات المذاكرة أو الحظر الحالية كملف مستقل، ثم فعّله بنقرة واحدة أو جدوله لأيام الأسبوع."
+            textSize = 13f
+            setTextColor(secondaryText)
+            setPadding(0, dp(7), 0, dp(14))
+        })
+        content.addView(button("حفظ الإعدادات الحالية كملف", true) { promptCreateProfile() })
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(list)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        setContentView(page)
+    }
+
+    private fun promptCreateProfile() {
+        val input = EditText(this).apply {
+            hint = "مثال: مذاكرة الكيمياء"
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(surface, border)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("اسم الملف")
+            .setView(input)
+            .setPositiveButton("حفظ") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isBlank()) {
+                    Toast.makeText(this, "اكتب اسمًا للملف أولًا.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                FocusProfileStore.createFromCurrent(this, name)
+                renderProfiles()
+                Toast.makeText(this, "تم حفظ الملف الشخصي.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun renderProfiles() {
+        list.removeAllViews()
+        val profiles = FocusProfileStore.all(this).sortedBy { it.name }
+        if (profiles.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = "لا توجد ملفات بعد. اضبط وضعك ومدة الجلسة والتطبيقات المسموح بها، ثم احفظها كملف."
+                textSize = 13f
+                setTextColor(secondaryText)
+                setPadding(dp(4), dp(18), dp(4), dp(18))
+            })
+            return
+        }
+
+        profiles.forEach { profile ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = rounded(surface, border)
+            }
+            card.addView(TextView(this).apply {
+                text = profile.name
+                textSize = 17f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+            })
+            val modeName = when (profile.mode) {
+                "determined" -> "وضع الحظر"
+                "strict" -> "الوضع الصارم (مع مخرج طوارئ)"
+                else -> "وضع المذاكرة"
+            }
+            card.addView(TextView(this).apply {
+                text = modeName + " · " + profile.durationMinutes + " دقيقة · " +
+                    profile.allowedPackages.size + " تطبيق مسموح"
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(4), 0, dp(9))
+            })
+            val scheduleText = if (profile.scheduleEnabled) {
+                "مجدول " + formatTime(profile.scheduleTimeMinutes) + " · " +
+                    daysSummary(profile.scheduleDaysMask)
+            } else {
+                "غير مجدول"
+            }
+            card.addView(TextView(this).apply {
+                text = scheduleText
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, 0, 0, dp(8))
+            })
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            actions.addView(button("تفعيل", true) {
+                FocusProfileStore.apply(this@FocusProfilesActivity, profile)
+                Toast.makeText(this@FocusProfilesActivity, "تم تفعيل الملف. ارجع إلى الشاشة الرئيسية لبدء الجلسة.", Toast.LENGTH_LONG).show()
+                finish()
+            }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+            actions.addView(button("جدولة", false) {
+                showScheduleDialog(profile)
+            }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+            actions.addView(button("حذف", false) {
+                AlertDialog.Builder(this@FocusProfilesActivity)
+                    .setTitle("حذف الملف")
+                    .setMessage("هل تريد حذف ملف «" + profile.name + "»؟")
+                    .setPositiveButton("حذف") { _, _ ->
+                        FocusProfileStore.delete(this@FocusProfilesActivity, profile.id)
+                        renderProfiles()
+                    }
+                    .setNegativeButton("إلغاء", null)
+                    .show()
+            }, LinearLayout.LayoutParams(0, dp(46), 1f))
+            card.addView(actions)
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.bottomMargin = dp(10)
+            list.addView(card, lp)
+        }
+    }
+
+    private fun showScheduleDialog(profile: FocusProfile) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(4))
+        }
+        val enabled = CheckBox(this).apply {
+            text = "تفعيل الجدولة الأسبوعية"
+            textSize = 14f
+            setTextColor(primaryText)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            isChecked = profile.scheduleEnabled
+        }
+        container.addView(enabled)
+        val timePicker = android.widget.TimePicker(this).apply {
+            setIs24HourView(true)
+            hour = profile.scheduleTimeMinutes / 60
+            minute = profile.scheduleTimeMinutes % 60
+        }
+        container.addView(TextView(this).apply {
+            text = "وقت بدء الجلسة"
+            textSize = 13f
+            setTextColor(primaryText)
+        })
+        container.addView(timePicker)
+
+        val dayNames = listOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+        val checks = dayNames.mapIndexed { index, name ->
+            CheckBox(this).apply {
+                text = name
+                textSize = 13f
+                setTextColor(primaryText)
+                buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+                isChecked = profile.scheduleDaysMask and (1 shl index) != 0
+            }
+        }
+        val days = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        checks.forEach { days.addView(it) }
+        container.addView(TextView(this).apply {
+            text = "أيام التكرار"
+            textSize = 13f
+            setTextColor(primaryText)
+        })
+        container.addView(days)
+
+        AlertDialog.Builder(this)
+            .setTitle("جدولة " + profile.name)
+            .setView(container)
+            .setPositiveButton("حفظ الجدول") { _, _ ->
+                val mask = checks.mapIndexedNotNull { index, check ->
+                    if (check.isChecked) 1 shl index else null
+                }.fold(0) { acc, value -> acc or value }
+                if (enabled.isChecked && mask == 0) {
+                    Toast.makeText(this, "اختر يومًا واحدًا على الأقل.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                FocusProfileStore.update(
+                    this,
+                    profile.copy(
+                        scheduleEnabled = enabled.isChecked,
+                        scheduleTimeMinutes = timePicker.hour * 60 + timePicker.minute,
+                        scheduleDaysMask = mask
+                    )
+                )
+                FocusScheduleManager.scheduleNext(this)
+                renderProfiles()
+                Toast.makeText(this, if (enabled.isChecked) "تم حفظ الجدول الأسبوعي." else "تم إيقاف الجدولة.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun daysSummary(mask: Int): String {
+        val names = listOf("أح", "إث", "ثل", "أر", "خم", "جم", "سب")
+        return names.filterIndexed { index, _ -> mask and (1 shl index) != 0 }
+            .joinToString("، ").ifEmpty { "لا توجد أيام" }
+    }
+
+    private fun formatTime(minutes: Int) =
+        "%02d:%02d".format(minutes / 60, minutes % 60)
+
+    private fun button(label: String, primary: Boolean, action: () -> Unit) =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
+            background = rounded(if (primary) accent else surface, if (primary) accent else border)
+            stateListAnimator = null
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            setOnClickListener { action() }
+        }
+
+    private fun rounded(color: Int, stroke: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(14).toFloat()
+        setStroke(dp(1), stroke)
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+}
