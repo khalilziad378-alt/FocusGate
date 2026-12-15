@@ -33,7 +33,8 @@ class MainActivity : Activity() {
     private lateinit var sessionLabel: TextView
     private lateinit var sessionButton: Button
     private lateinit var modeSpinner: Spinner
-    private lateinit var durationSpinner: Spinner
+    private lateinit var durationInput: EditText
+    private lateinit var appsCardView: LinearLayout
     private lateinit var saveButton: Button
     private lateinit var blockPermissionLabel: TextView
     private lateinit var blockPermissionButton: Button
@@ -172,12 +173,23 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, dp(8))
         }
         setup.addView(modeInfo)
-        setup.addView(sectionLabel("مدة الجلسة"))
-        durationSpinner = Spinner(this)
-        durationSpinner.adapter = themedAdapter(listOf("25 دقيقة", "45 دقيقة", "60 دقيقة", "90 دقيقة"))
+        setup.addView(sectionLabel("مدة الجلسة بالدقائق"))
         val savedDuration = prefs.getInt(KEY_DURATION, 25)
-        durationSpinner.setSelection(listOf(25,45,60,90).indexOf(savedDuration).coerceAtLeast(0))
-        setup.addView(durationSpinner, matchHeight(44))
+        durationInput = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            hint = "أدخل المدة بالدقائق (1 إلى 720)"
+            setText(savedDuration.toString())
+            textSize = 16f
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            background = GradientDrawable().apply {
+                setColor(bg)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), line)
+            }
+        }
+        setup.addView(durationInput, matchHeight(48))
         root.addView(setup, matchHeight(-2))
 
         modeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -214,7 +226,7 @@ class MainActivity : Activity() {
         sessionCard.addView(sessionButton, matchHeight(50))
         root.addView(sessionCard, matchHeight(-2))
 
-        val appsCard = card()
+        appsCardView = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         appHeader.addView(sectionLabel("التطبيقات المسموح بها أثناء الجلسة"), LinearLayout.LayoutParams(0,-2,1f))
         saveButton = Button(this).apply {
@@ -224,7 +236,7 @@ class MainActivity : Activity() {
             setOnClickListener { saveSelection() }
         }
         appHeader.addView(saveButton)
-        appsCard.addView(appHeader)
+        appsCardView.addView(appHeader)
         blockPermissionLabel = TextView(this).apply {
             textSize = 12f
             setTextColor(secondaryText)
@@ -264,7 +276,7 @@ class MainActivity : Activity() {
         scroll.addView(listContainer)
         scroll.isNestedScrollingEnabled = false
         appsCard.addView(scroll, LinearLayout.LayoutParams(-1, dp(260)))
-        root.addView(appsCard, matchHeight(-2))
+        root.addView(appsCardView, matchHeight(-2))
         root.addView(TextView(this).apply {
             text = "الحظر يحتاج إلى تفعيل خدمة FocusGate من إعدادات إمكانية الوصول. يمكنك إيقاف الجلسة أو تعطيل الخدمة في أي وقت."
             textSize = 10f
@@ -330,9 +342,14 @@ class MainActivity : Activity() {
 
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
-            MODE_DETERMINED -> "أثناء الجلسة تُعاد التطبيقات غير المحددة للشاشة الرئيسية، ولا يمكنك تعديل القائمة حتى تنتهي الجلسة."
-            MODE_STRICT -> "غير متاح حاليًا؛ لم يتم تنفيذ إدارة الجهاز. استخدم الوضع الصارف مع تفعيل إذن الحظر."
-            else -> "أثناء الجلسة تُعاد التطبيقات غير المحددة للشاشة الرئيسية، ويمكنك تعديل القائمة. يتطلب ذلك تفعيل إذن إمكانية الوصول."
+            MODE_DETERMINED -> "وضع الحظر: التطبيقات غير المسموح بها تُعاد للشاشة الرئيسية، وتُقفل تعديلات القائمة حتى انتهاء الجلسة."
+            MODE_STRICT -> "الصرامة الشديدة غير مفعّلة بعد؛ إدارة الجهاز لم تُنفذ أو تُختبر. لن ندّعي أن هذا الوضع يحمي الهاتف حاليًا."
+            else -> "وضع المذاكرة: مؤقت واستراحات فقط، دون حظر التطبيقات أو المواقع."
+        }
+        if (::appsCardView.isInitialized) {
+            appsCardView.visibility = if (activeMode == MODE_STUDY) View.GONE else View.VISIBLE
+        }
+        
         }
     }
 
@@ -449,7 +466,12 @@ class MainActivity : Activity() {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             return
         }
-        val minutes = listOf(25,45,60,90)[durationSpinner.selectedItemPosition]
+        val minutes = durationInput.text.toString().trim().toIntOrNull()
+        if (minutes == null || minutes !in 1..720) {
+            durationInput.error = "أدخل عددًا صحيحًا من 1 إلى 720 دقيقة"
+            return
+        }
+        durationInput.error = null
         prefs.edit().putInt(KEY_DURATION, minutes).apply()
         if (!isAccessibilityBlockingEnabled()) {
             Toast.makeText(this, "المؤقت سيعمل، لكن الحظر غير مفعّل حتى تمنح FocusGate إذن إمكانية الوصول.", Toast.LENGTH_LONG).show()
@@ -572,7 +594,7 @@ class MainActivity : Activity() {
         val editing = !active
         val selectionEditing = !active || activeMode == MODE_STUDY
         modeSpinner.isEnabled = editing
-        durationSpinner.isEnabled = editing
+        durationInput.isEnabled = editing
         saveButton.isEnabled = editing
         for (i in 0 until listContainer.childCount) {
             val child = listContainer.getChildAt(i)
