@@ -38,7 +38,7 @@ class FocusSessionService : Service() {
                     handler.postDelayed(this, 1_000L)
                     return
                 }
-                FocusStatsManager.finish(this, completed = true)
+                FocusStatsManager.finish(this@FocusSessionService, completed = true)
                 prefs.edit().remove("session_end_at").apply()
                 val manager = getSystemService(NotificationManager::class.java)
                 manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
