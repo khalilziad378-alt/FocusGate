@@ -49,8 +49,6 @@ jobs:
           script: |
             gradle --no-daemon installDebug
             adb shell pm grant com.focusgate.app android.permission.POST_NOTIFICATIONS || true
-            adb shell settings put secure enabled_accessibility_services com.focusgate.app/.FocusBlockAccessibilityService
-            adb shell settings put secure accessibility_enabled 1
             gradle --no-daemon connectedDebugAndroidTest
 
       - name: Upload emulator test results
