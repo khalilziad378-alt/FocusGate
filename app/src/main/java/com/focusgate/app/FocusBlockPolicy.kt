@@ -6,6 +6,7 @@ package com.focusgate.app
  */
 internal object FocusBlockPolicy {
     val essentialPackages = setOf(
+        "android",
         "com.android.systemui",
         "com.android.settings",
         "com.google.android.settings",
