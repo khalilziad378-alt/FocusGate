@@ -349,8 +349,6 @@ class MainActivity : Activity() {
         if (::appsCardView.isInitialized) {
             appsCardView.visibility = if (activeMode == MODE_STUDY) View.GONE else View.VISIBLE
         }
-        
-        }
     }
 
     @Suppress("DEPRECATION")
