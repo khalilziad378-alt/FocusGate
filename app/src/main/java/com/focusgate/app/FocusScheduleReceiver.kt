@@ -49,7 +49,7 @@ object FocusScheduleManager {
 
     private fun pendingIntent(context: Context, profileId: String?): PendingIntent {
         val intent = Intent(context, FocusScheduleReceiver::class.java).apply {
-            action = if (profileId == null) ACTION_RECHECK else ACTION_START_PROFILE
+            action = ACTION_START_PROFILE
             if (profileId != null) putExtra(EXTRA_PROFILE_ID, profileId)
         }
         return PendingIntent.getBroadcast(
@@ -93,7 +93,11 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         if (existingEnd > System.currentTimeMillis()) return
 
         FocusProfileStore.apply(context, profile)
-        val duration = profile.durationMinutes.coerceIn(1, 720)
+        val duration = if (profile.pomodoroEnabled) {
+            profile.focusMinutes.coerceIn(1, 180)
+        } else {
+            profile.durationMinutes.coerceIn(1, 720)
+        }
         val endAt = System.currentTimeMillis() + duration * 60_000L
         prefs.edit()
             .putLong("session_end_at", endAt)
