@@ -10,6 +10,7 @@ data class FocusProfile(
     val mode: String,
     val durationMinutes: Int,
     val allowedPackages: Set<String>,
+    val appListMode: String = "allow",
     val blockedDomains: Set<String>,
     val pomodoroEnabled: Boolean,
     val focusMinutes: Int,
@@ -26,6 +27,7 @@ object FocusProfileStore {
     private const val KEY_MODE = "focus_mode"
     private const val KEY_DURATION = "session_duration_minutes"
     private const val KEY_ALLOWED = "allowed_packages"
+    private const val KEY_APP_LIST_MODE = "app_list_mode"
     private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
     private const val KEY_PROFILE_ID = "selected_profile_id"
 
@@ -67,6 +69,7 @@ object FocusProfileStore {
             mode = prefs.getString(KEY_MODE, "study") ?: "study",
             durationMinutes = prefs.getInt(KEY_DURATION, 25).coerceIn(1, 720),
             allowedPackages = prefs.getStringSet(KEY_ALLOWED, emptySet())?.toSet() ?: emptySet(),
+            appListMode = prefs.getString(KEY_APP_LIST_MODE, "allow") ?: "allow",
             blockedDomains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet(),
             pomodoroEnabled = prefs.getBoolean("pomodoro_enabled", false),
             focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25).coerceIn(1, 180),
@@ -83,6 +86,7 @@ object FocusProfileStore {
             .putString(KEY_MODE, profile.mode)
             .putInt(KEY_DURATION, profile.durationMinutes.coerceIn(1, 720))
             .putStringSet(KEY_ALLOWED, profile.allowedPackages)
+            .putString(KEY_APP_LIST_MODE, if (profile.appListMode == "block") "block" else "allow")
             .putStringSet(KEY_BLOCKED_DOMAINS, profile.blockedDomains)
             .putBoolean("pomodoro_enabled", profile.pomodoroEnabled)
             .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
@@ -108,6 +112,7 @@ object FocusProfileStore {
         put("mode", mode)
         put("durationMinutes", durationMinutes)
         put("allowedPackages", JSONArray(allowedPackages.toList()))
+        put("appListMode", if (appListMode == "block") "block" else "allow")
         put("blockedDomains", JSONArray(blockedDomains.toList()))
         put("pomodoroEnabled", pomodoroEnabled)
         put("focusMinutes", focusMinutes)
@@ -135,6 +140,7 @@ object FocusProfileStore {
             },
             durationMinutes = optInt("durationMinutes", 25).coerceIn(1, 720),
             allowedPackages = stringSet("allowedPackages"),
+            appListMode = optString("appListMode", "allow").let { if (it == "block") "block" else "allow" },
             blockedDomains = stringSet("blockedDomains"),
             pomodoroEnabled = optBoolean("pomodoroEnabled", false),
             focusMinutes = optInt("focusMinutes", 25).coerceIn(1, 180),
