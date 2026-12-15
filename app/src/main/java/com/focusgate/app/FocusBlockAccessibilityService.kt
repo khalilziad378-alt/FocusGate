@@ -18,9 +18,12 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
-        val endAt = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getLong(KEY_END_AT, 0L)
-        if (endAt <= System.currentTimeMillis()) {
+        val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
+        val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
+
+        // Study mode is intentionally timer-only. App blocking is opt-in in Focus mode.
+        if (mode == MODE_STUDY || endAt <= System.currentTimeMillis()) {
             lastBlockedPackage = null
             return
         }
@@ -97,6 +100,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_ALLOWED = "allowed_packages"
+        private const val KEY_MODE = "focus_mode"
+        private const val MODE_STUDY = "study"
         private const val DEBOUNCE_MS = 900L
     }
 }
