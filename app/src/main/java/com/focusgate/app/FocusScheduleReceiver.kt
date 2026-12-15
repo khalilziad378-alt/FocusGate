@@ -157,7 +157,8 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                 val exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                     alarmManager.canScheduleExactAlarms()
                 val appBlockingReady = profile.mode == "study" || isAccessibilityBlockingEnabled(context)
-                val websiteBlockingReady = profile.blockedDomains.isEmpty() || VpnService.prepare(context) == null
+                val websiteBlockingReady = profile.mode == "study" ||
+                    profile.blockedDomains.isEmpty() || VpnService.prepare(context) == null
                 if (exactAlarmAllowed && appBlockingReady && websiteBlockingReady) {
                     startProfile(context, profile)
                 } else {
@@ -237,7 +238,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         if (existingEnd > System.currentTimeMillis()) return
 
         FocusProfileStore.apply(context, profile)
-        if (profile.blockedDomains.isNotEmpty()) {
+        if (profile.mode != "study" && profile.blockedDomains.isNotEmpty()) {
             // A scheduled receiver cannot display a VPN consent screen. Start only
             // when the user has already approved Android's VPN dialog; otherwise
             // the session notification will explain that website blocking is pending.
