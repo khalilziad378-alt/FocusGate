@@ -129,6 +129,22 @@ class MainActivity : Activity() {
             }
         }
         header.addView(themeButton)
+        header.addView(Button(this).apply {
+            styleButton(this, false)
+            text = "مواقع"
+            textSize = 11f
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
+            }
+        })
+        header.addView(Button(this).apply {
+            styleButton(this, false)
+            text = "إعدادات"
+            textSize = 11f
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            }
+        })
         root.addView(header)
         root.addView(TextView(this).apply {
             text = "مساحة هادئة لجلسات تركيز أكثر انتظامًا"
