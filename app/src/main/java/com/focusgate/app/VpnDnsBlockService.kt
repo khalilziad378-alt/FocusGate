@@ -1,0 +1,337 @@
+package com.focusgate.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.content.pm.ServiceInfo
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/**
+ * A local DNS-only VPN.
+ *
+ * Only DNS packets addressed to the private DNS endpoint are routed into this TUN.
+ * Other internet traffic keeps using Android's normal network route.
+ * Queries are forwarded to Cloudflare's public resolver unless their requested
+ * domain matches the user's local block list. DNS query names are not logged.
+ */
+class VpnDnsBlockService : VpnService() {
+    @Volatile private var tunnel: ParcelFileDescriptor? = null
+    @Volatile private var worker: Thread? = null
+    private val running = AtomicBoolean(false)
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopTunnel()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        if (VpnService.prepare(this) != null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (running.get()) return START_STICKY
+
+        createNotificationChannel()
+        startForeground(
+            NOTIFICATION_ID,
+            buildNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        )
+
+        val established = try {
+            Builder()
+                .setSession("FocusGate · حظر المواقع")
+                .setMtu(1500)
+                .addAddress(VPN_CLIENT_ADDRESS, 32)
+                .addDnsServer(VPN_DNS_ADDRESS)
+                .addRoute(VPN_DNS_ADDRESS, 32)
+                .establish()
+        } catch (_: Exception) {
+            null
+        }
+
+        if (established == null) {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putBoolean(KEY_VPN_ACTIVE, false).apply()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        tunnel = established
+        running.set(true)
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putBoolean(KEY_VPN_ACTIVE, true).apply()
+
+        worker = thread(name = "FocusGate-DNS", isDaemon = true) {
+            processTunnel(established)
+        }
+        return START_STICKY
+    }
+
+    private fun processTunnel(descriptor: ParcelFileDescriptor) {
+        val input = FileInputStream(descriptor.fileDescriptor)
+        val output = FileOutputStream(descriptor.fileDescriptor)
+        val packetBuffer = ByteArray(32767)
+
+        try {
+            while (running.get() && !Thread.currentThread().isInterrupted) {
+                val length = input.read(packetBuffer)
+                if (length <= 0) continue
+                val response = handleDnsPacket(packetBuffer, length) ?: continue
+                if (running.get()) {
+                    try {
+                        synchronized(output) {
+                            output.write(response)
+                            output.flush()
+                        }
+                    } catch (_: Exception) {
+                        break
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // The service can be revoked or stopped while the TUN read is blocked.
+        } finally {
+            try { input.close() } catch (_: Exception) {}
+            try { output.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun handleDnsPacket(packet: ByteArray, length: Int): ByteArray? {
+        if (length < 28) return null
+        val version = (packet[0].toInt() ushr 4) and 0x0F
+        if (version != 4) return null
+        val ipHeaderLength = (packet[0].toInt() and 0x0F) * 4
+        if (ipHeaderLength < 20 || length < ipHeaderLength + 8 + 12) return null
+        if ((packet[9].toInt() and 0xFF) != IP_PROTOCOL_UDP) return null
+
+        val fragment = readU16(packet, 6)
+        if ((fragment and 0x1FFF) != 0) return null
+
+        val udpOffset = ipHeaderLength
+        val destinationPort = readU16(packet, udpOffset + 2)
+        if (destinationPort != DNS_PORT) return null
+
+        val udpLength = readU16(packet, udpOffset + 4)
+        if (udpLength < 20 || udpOffset + udpLength > length) return null
+
+        val dnsOffset = udpOffset + 8
+        val dnsLength = udpLength - 8
+        val query = packet.copyOfRange(dnsOffset, dnsOffset + dnsLength)
+        if (query.size < 12 || (query[2].toInt() and 0x80) != 0) return null
+
+        val question = readQuestion(query) ?: return null
+        val blocked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getStringSet(KEY_BLOCKED_DOMAINS, emptySet()) ?: emptySet()
+
+        val dnsResponse = if (BlockedDomain.matches(question.first, blocked)) {
+            createNameError(query, question.second)
+        } else {
+            forwardDnsQuery(query)
+        } ?: return null
+
+        return buildIpv4UdpResponse(
+            packet = packet,
+            ipHeaderLength = ipHeaderLength,
+            udpOffset = udpOffset,
+            dnsResponse = dnsResponse
+        )
+    }
+
+    private fun readQuestion(dns: ByteArray): Pair<String, Int>? {
+        if (dns.size < 17 || readU16(dns, 4) < 1) return null
+        val labels = mutableListOf<String>()
+        var offset = 12
+        while (offset < dns.size) {
+            val size = dns[offset].toInt() and 0xFF
+            offset++
+            if (size == 0) break
+            if (size and 0xC0 != 0 || size > 63 || offset + size > dns.size) return null
+            val label = dns.copyOfRange(offset, offset + size).toString(Charsets.US_ASCII)
+            labels.add(label)
+            offset += size
+        }
+        if (labels.isEmpty() || offset + 4 > dns.size) return null
+        val host = labels.joinToString(".")
+        return host to (offset + 4)
+    }
+
+    private fun createNameError(query: ByteArray, questionEnd: Int): ByteArray {
+        val question = query.copyOfRange(12, questionEnd)
+        val response = ByteArray(12 + question.size)
+        response[0] = query[0]
+        response[1] = query[1]
+        // QR=1, RD=1, RA=1, RCODE=3 (NXDOMAIN).
+        response[2] = 0x81.toByte()
+        response[3] = 0x83.toByte()
+        response[5] = 1
+        question.copyInto(response, 12)
+        return response
+    }
+
+    private fun forwardDnsQuery(query: ByteArray): ByteArray? {
+        var socket: DatagramSocket? = null
+        return try {
+            socket = DatagramSocket()
+            if (!protect(socket)) return null
+            socket.soTimeout = DNS_TIMEOUT_MS
+            val resolver = InetAddress.getByName(UPSTREAM_DNS)
+            socket.send(DatagramPacket(query, query.size, resolver, DNS_PORT))
+            val buffer = ByteArray(4096)
+            val response = DatagramPacket(buffer, buffer.size)
+            socket.receive(response)
+            response.data.copyOf(response.length)
+        } catch (_: Exception) {
+            null
+        } finally {
+            try { socket?.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun buildIpv4UdpResponse(
+        packet: ByteArray,
+        ipHeaderLength: Int,
+        udpOffset: Int,
+        dnsResponse: ByteArray
+    ): ByteArray? {
+        if (dnsResponse.size > MAX_DNS_RESPONSE) return null
+
+        val originalSourceIp = packet.copyOfRange(12, 16)
+        val response = ByteArray(20 + 8 + dnsResponse.size)
+        response[0] = 0x45
+        response[1] = 0
+        writeU16(response, 2, response.size)
+        writeU16(response, 4, 0)
+        writeU16(response, 6, 0)
+        response[8] = 64
+        response[9] = IP_PROTOCOL_UDP
+        // DNS server address is the destination address used on the TUN.
+        VPN_DNS_BYTES.copyInto(response, 12)
+        originalSourceIp.copyInto(response, 16)
+        writeU16(response, 10, checksum(response, 0, 20))
+
+        val udp = 20
+        writeU16(response, udp, DNS_PORT)
+        writeU16(response, udp + 2, readU16(packet, udpOffset))
+        writeU16(response, udp + 4, 8 + dnsResponse.size)
+        writeU16(response, udp + 6, 0) // UDP checksum is optional for IPv4.
+        dnsResponse.copyInto(response, udp + 8)
+        return response
+    }
+
+    private fun checksum(data: ByteArray, offset: Int, length: Int): Int {
+        var sum = 0L
+        var index = offset
+        while (index + 1 < offset + length) {
+            sum += readU16(data, index)
+            index += 2
+        }
+        if (index < offset + length) sum += (data[index].toInt() and 0xFF) shl 8
+        while ((sum ushr 16) != 0L) sum = (sum and 0xFFFF) + (sum ushr 16)
+        return sum.inv().toInt() and 0xFFFF
+    }
+
+    private fun readU16(data: ByteArray, offset: Int): Int =
+        ((data[offset].toInt() and 0xFF) shl 8) or (data[offset + 1].toInt() and 0xFF)
+
+    private fun writeU16(data: ByteArray, offset: Int, value: Int) {
+        data[offset] = (value ushr 8).toByte()
+        data[offset + 1] = value.toByte()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "حظر المواقع",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+            )
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val open = PendingIntent.getActivity(
+            this,
+            41,
+            Intent(this, WebsiteBlockerActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stop = PendingIntent.getService(
+            this,
+            42,
+            Intent(this, VpnDnsBlockService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            Notification.Builder(this)
+        }
+        return builder
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("FocusGate · حظر المواقع مفعّل")
+            .setContentText("تصفية أسماء النطاقات من قائمة الحظر على هذا الجهاز.")
+            .setContentIntent(open)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "إيقاف الحظر", stop)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    private fun stopTunnel() {
+        running.set(false)
+        worker?.interrupt()
+        worker = null
+        try { tunnel?.close() } catch (_: Exception) {}
+        tunnel = null
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putBoolean(KEY_VPN_ACTIVE, false).apply()
+    }
+
+    override fun onRevoke() {
+        stopTunnel()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        stopTunnel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_START = "com.focusgate.app.START_DNS_BLOCK"
+        const val ACTION_STOP = "com.focusgate.app.STOP_DNS_BLOCK"
+        private const val PREFS_NAME = "focusgate_settings"
+        private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
+        private const val KEY_VPN_ACTIVE = "site_vpn_active"
+        private const val CHANNEL_ID = "site_block_vpn"
+        private const val NOTIFICATION_ID = 4201
+        private const val VPN_CLIENT_ADDRESS = "10.89.0.2"
+        private const val VPN_DNS_ADDRESS = "10.89.0.1"
+        private val VPN_DNS_BYTES = byteArrayOf(10, 89, 0, 1)
+        private const val UPSTREAM_DNS = "1.1.1.1"
+        private const val DNS_PORT = 53
+        private const val DNS_TIMEOUT_MS = 2500
+        private const val IP_PROTOCOL_UDP = 17.toByte()
+        private const val MAX_DNS_RESPONSE = 1400
+    }
+}
