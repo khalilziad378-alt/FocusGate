@@ -20,7 +20,9 @@ import java.util.Locale
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private val selectedPackages = linkedSetOf<String>()
-    private var allLaunchableApps = listOf<android.content.pm.ResolveInfo>()
+    private data class LaunchableApp(val packageName: String, val label: String, val resolveInfo: android.content.pm.ResolveInfo)
+    private var allLaunchableApps = listOf<LaunchableApp>()
+    private val appIconCache = android.util.LruCache<String, android.graphics.drawable.Drawable>(48)
     private lateinit var appSearch: EditText
     private lateinit var root: LinearLayout
     private lateinit var listContainer: LinearLayout
@@ -183,7 +185,7 @@ class MainActivity : Activity() {
 
         val appsCard = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        appHeader.addView(sectionLabel("التطبيقات المسموح بها"), LinearLayout.LayoutParams(0,-2,1f))
+        appHeader.addView(sectionLabel("قائمة التطبيقات"), LinearLayout.LayoutParams(0,-2,1f))
         saveButton = Button(this).apply {
             styleButton(this, false)
             text = "حفظ"
@@ -192,7 +194,7 @@ class MainActivity : Activity() {
         }
         appHeader.addView(saveButton)
         appsCard.addView(appHeader)
-        countLabel.text = "التطبيقات المسموح بها: 0"
+        countLabel.text = "التطبيقات المختارة: 0"
         appSearch = EditText(this).apply {
             hint = "ابحث عن تطبيق..."
             textSize = 13f
@@ -215,7 +217,7 @@ class MainActivity : Activity() {
         appsCard.addView(scroll, LinearLayout.LayoutParams(-1, dp(260)))
         root.addView(appsCard, matchHeight(-2))
         root.addView(TextView(this).apply {
-            text = "ملاحظة: حظر التطبيقات وإدارة الجهاز لم يُفعّلا بعد."
+            text = "ملاحظة: القائمة للتنظيم فقط؛ التطبيق لا يمنع فتح التطبيقات حتى الآن."
             textSize = 10f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
@@ -291,19 +293,23 @@ class MainActivity : Activity() {
         allLaunchableApps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+            .map { info ->
+                LaunchableApp(info.activityInfo.packageName, info.loadLabel(packageManager).toString(), info)
+            }
+            .sortedBy { it.label.lowercase(Locale.getDefault()) }
         renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
     }
 
     private fun renderAppList(query: String) {
         if (!::listContainer.isInitialized) return
         listContainer.removeAllViews()
-        val apps = allLaunchableApps.filter { it.loadLabel(packageManager).toString().contains(query.trim(), ignoreCase = true) }
+        val apps = allLaunchableApps.filter { it.label.contains(query.trim(), ignoreCase = true) }
         for (info in apps) {
-            val pkg = info.activityInfo.packageName
+            val pkg = info.packageName
+            val icon = appIconCache.get(pkg) ?: info.resolveInfo.loadIcon(packageManager).also { appIconCache.put(pkg, it) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(7), dp(2), dp(7)) }
-            row.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(34), dp(34)))
-            val label = TextView(this).apply { text = info.loadLabel(packageManager).toString(); textSize = 14f; setTextColor(primaryText); setPadding(dp(10), 0, dp(4), 0) }
+            row.addView(ImageView(this).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(34), dp(34)))
+            val label = TextView(this).apply { text = info.label; textSize = 14f; setTextColor(primaryText); setPadding(dp(10), 0, dp(4), 0) }
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             val check = CheckBox(this).apply {
                 isChecked = selectedPackages.contains(pkg)
