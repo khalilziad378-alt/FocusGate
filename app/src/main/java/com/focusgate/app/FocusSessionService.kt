@@ -173,7 +173,7 @@ class FocusSessionService : Service() {
             warnings.add("حظر التطبيقات غير مفعّل")
         }
         val blockedDomains = prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()
-        if (blockedDomains.isNotEmpty() && !prefs.getBoolean("site_vpn_active", false)) {
+        if (mode != "study" && blockedDomains.isNotEmpty() && !prefs.getBoolean("site_vpn_active", false)) {
             warnings.add("حظر المواقع يحتاج موافقة VPN")
         }
         return if (warnings.isEmpty()) {
