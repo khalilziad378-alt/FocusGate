@@ -79,11 +79,13 @@ class FocusProfilesActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(AlarmManager::class.java)
             val exactGranted = alarmManager.canScheduleExactAlarms()
+            val notificationsGranted = getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             content.addView(TextView(this).apply {
-                text = if (exactGranted) {
-                    "التشغيل التلقائي الدقيق: مسموح. ستبدأ الجلسات المجدولة تلقائيًا عند الموعد، مع مراعاة قيود البطارية."
-                } else {
-                    "التشغيل التلقائي الدقيق غير مسموح. ستصلك رسالة تذكير عند الموعد، وتبدأ الجلسة عند الضغط عليها."
+                text = when {
+                    exactGranted -> "التشغيل التلقائي الدقيق مسموح. ستبدأ الجلسات المجدولة تلقائيًا عند الموعد، مع مراعاة قيود البطارية."
+                    notificationsGranted -> "المنبّهات الدقيقة غير مسموحة. ستصلك رسالة تذكير، وتبدأ الجلسة عند الضغط عليها."
+                    else -> "المنبّهات الدقيقة وإشعارات التذكير غير مفعّلة. لن يعمل الجدول بصورة مفيدة حتى تمنح أحد الإذنين."
                 }
                 textSize = 12f
                 setTextColor(secondaryText)
@@ -99,6 +101,13 @@ class FocusProfilesActivity : Activity() {
                     } catch (_: Exception) {
                         Toast.makeText(this, "تعذر فتح إعدادات المنبهات الدقيقة على هذا الجهاز.", Toast.LENGTH_LONG).show()
                     }
+                })
+            }
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                content.addView(button("السماح بإشعارات التذكير", false) {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_SCHEDULE_NOTIFICATIONS)
                 })
             }
         }
