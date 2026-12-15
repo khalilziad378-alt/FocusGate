@@ -152,6 +152,50 @@ class FocusBlockPolicyTest {
         }
     }
 
+    @Test
+    fun settingsScreenRendersThemePermissionsAndNotifications() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as SettingsActivity
+        try {
+            instrumentation.waitForIdleSync()
+            assertNotNull(findText(activity.window.decorView, "إعدادات التطبيق"))
+            assertNotNull(findText(activity.window.decorView, "تبديل المظهر"))
+            assertNotNull(findText(activity.window.decorView, "إعدادات إمكانية الوصول"))
+            assertNotNull(findText(activity.window.decorView, "إدارة المواقع المحظورة"))
+            assertNotNull(findText(activity.window.decorView, "إعدادات إشعارات FocusGate"))
+        } finally {
+            activity.finish()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun websiteBlockerScreenRendersEntryListAndInactiveVpnState() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldActive = prefs.getBoolean("site_vpn_active", false)
+        val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
+        prefs.edit().putBoolean("site_vpn_active", false).putStringSet("blocked_sites", emptySet()).commit()
+
+        val intent = Intent(context, WebsiteBlockerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as WebsiteBlockerActivity
+        try {
+            instrumentation.waitForIdleSync()
+            assertNotNull(findText(activity.window.decorView, "حظر المواقع"))
+            assertNotNull(findText(activity.window.decorView, "إضافة موقع"))
+            assertNotNull(findText(activity.window.decorView, "إضافة إلى قائمة الحظر"))
+            assertNotNull(findText(activity.window.decorView, "الحالة: الحظر متوقف"))
+            assertNotNull(findText(activity.window.decorView, "لم تضف أي مواقع بعد."))
+        } finally {
+            activity.finish()
+            prefs.edit().putBoolean("site_vpn_active", oldActive).putStringSet("blocked_sites", oldDomains).commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
     private fun findText(view: View, expected: String): TextView? {
         if (view is TextView && view.text?.toString()?.contains(expected) == true) {
             return view
