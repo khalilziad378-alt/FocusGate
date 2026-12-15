@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.graphics.Typeface
+import android.net.Uri
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.Button
@@ -147,7 +148,12 @@ class SettingsActivity : Activity() {
 
     private fun openIntent(intent: Intent) {
         try { startActivity(intent) }
-        catch (_: Exception) { openSystemSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+        catch (_: Exception) {
+            val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", packageName, null))
+            try { startActivity(details) }
+            catch (_: Exception) { Toast.makeText(this, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_SHORT).show() }
+        }
     }
 
     private fun section(text: String) = TextView(this).apply {
