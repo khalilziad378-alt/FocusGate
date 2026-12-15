@@ -15,6 +15,7 @@ import java.util.Locale
 class FocusSessionService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
+    private var lastNotificationMinute = -1L
     private val tick = object : Runnable {
         override fun run() {
             val endAt = prefs.getLong("session_end_at", 0L)
@@ -25,6 +26,16 @@ class FocusSessionService : Service() {
                 return
             }
             if (remaining <= 0L) {
+                if (advancePomodoroPhase()) {
+                    lastNotificationMinute = -1L
+                    val nextEnd = prefs.getLong("session_end_at", 0L)
+                    val seconds = (nextEnd - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
+                    val nextTime = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
+                    getSystemService(NotificationManager::class.java)
+                        .notify(NOTIFICATION_ID, buildNotification(nextTime))
+                    handler.postDelayed(this, 1_000L)
+                    return
+                }
                 prefs.edit().remove("session_end_at").apply()
                 val manager = getSystemService(NotificationManager::class.java)
                 manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
@@ -34,10 +45,38 @@ class FocusSessionService : Service() {
             }
             val total = remaining / 1000L
             val time = String.format(Locale.getDefault(), "%02d:%02d", total / 60L, total % 60L)
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.notify(NOTIFICATION_ID, buildNotification(time))
-            handler.postDelayed(this, 30_000L)
+            val minute = (total + 59L) / 60L
+            if (minute != lastNotificationMinute) {
+                lastNotificationMinute = minute
+                getSystemService(NotificationManager::class.java)
+                    .notify(NOTIFICATION_ID, buildNotification(time))
+            }
+            handler.postDelayed(this, 1_000L)
         }
+    }
+
+    private fun advancePomodoroPhase(): Boolean {
+        if (!prefs.getBoolean("pomodoro_enabled", false)) return false
+        val isBreak = prefs.getBoolean("pomodoro_is_break", false)
+        var round = prefs.getInt("pomodoro_current_round", 1).coerceAtLeast(1)
+        val totalRounds = prefs.getInt("pomodoro_rounds", 4).coerceIn(1, 12)
+
+        if (isBreak) {
+            if (round >= totalRounds) return false
+            round += 1
+        }
+        val nextIsBreak = !isBreak
+        val minutes = if (nextIsBreak) {
+            prefs.getInt("pomodoro_break_minutes", 5).coerceIn(1, 60)
+        } else {
+            prefs.getInt("pomodoro_focus_minutes", 25).coerceIn(1, 180)
+        }
+        prefs.edit()
+            .putBoolean("pomodoro_is_break", nextIsBreak)
+            .putInt("pomodoro_current_round", round)
+            .putLong("session_end_at", System.currentTimeMillis() + minutes * 60_000L)
+            .apply()
+        return true
     }
 
     override fun onCreate() {
@@ -60,11 +99,9 @@ class FocusSessionService : Service() {
             return START_NOT_STICKY
         }
         val endAt = prefs.getLong("session_end_at", 0L)
-        if (endAt <= System.currentTimeMillis()) {
+        if (endAt <= 0L) {
             // A sticky service restart can arrive without an active session.
-            // Enter foreground first, then remove the transient notification safely.
             startForeground(NOTIFICATION_ID, buildNotification("00:00"))
-            prefs.edit().remove("session_end_at").apply()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -105,7 +142,14 @@ class FocusSessionService : Service() {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("FocusGate · جلسة تركيز نشطة")
+            .setContentTitle(
+                if (prefs.getBoolean("pomodoro_enabled", false)) {
+                    val isBreak = prefs.getBoolean("pomodoro_is_break", false)
+                    val round = prefs.getInt("pomodoro_current_round", 1)
+                    val rounds = prefs.getInt("pomodoro_rounds", 4)
+                    "FocusGate · " + (if (isBreak) "استراحة" else "تركيز") + " · الجولة " + round + "/" + rounds
+                } else "FocusGate · جلسة تركيز نشطة"
+            )
             .setContentText("الوقت المتبقي: $time")
             .setContentIntent(pending)
             .addAction(android.R.drawable.ic_media_pause, "إيقاف الجلسة", stopPending)
