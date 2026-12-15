@@ -118,17 +118,28 @@ object UsageLimitManager {
         }
     }
 
-    fun isLimitReached(context: Context, packageName: String): Boolean {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("usage_limits_enabled", false)) return false
+    fun isDailyLaunchLimitReached(context: Context, packageName: String): Boolean {
+        if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean("usage_limits_enabled", false)
+        ) return false
         val limit = all(context).firstOrNull { it.packageName == packageName } ?: return false
-        val timeReached = limit.minutesPerDay > 0 &&
+        return limit.launchesPerDay > 0 &&
+            launchesToday(context, packageName) > limit.launchesPerDay
+    }
+
+    fun isDailyTimeLimitReached(context: Context, packageName: String): Boolean {
+        if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean("usage_limits_enabled", false)
+        ) return false
+        val limit = all(context).firstOrNull { it.packageName == packageName } ?: return false
+        return limit.minutesPerDay > 0 &&
             isUsageAccessGranted(context) &&
             usedMillisToday(context, packageName) >= limit.minutesPerDay * 60_000L
-        val launchesReached = limit.launchesPerDay > 0 &&
-            launchesToday(context, packageName) > limit.launchesPerDay
-        return timeReached || launchesReached
     }
+
+    fun isLimitReached(context: Context, packageName: String): Boolean =
+        isDailyLaunchLimitReached(context, packageName) ||
+            isDailyTimeLimitReached(context, packageName)
 
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
