@@ -66,12 +66,15 @@ class FocusSessionService : Service() {
     private fun buildNotification(time: String): Notification {
         val open = Intent(this, MainActivity::class.java)
         val pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val stopIntent = Intent(this, FocusSessionService::class.java).setAction(ACTION_STOP)
+        val stopPending = PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("FocusGate · جلسة تركيز نشطة")
             .setContentText("الوقت المتبقي: $time")
             .setContentIntent(pending)
+            .addAction(android.R.drawable.ic_media_pause, "إيقاف الجلسة", stopPending)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
