@@ -79,6 +79,22 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(18), dp(20), dp(14))
             setBackgroundColor(bg)
         }
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() or
+                        android.view.WindowInsets.Type.displayCutout()
+                )
+                view.setPadding(dp(20), dp(18) + bars.top, dp(20), dp(14) + bars.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                view.setPadding(
+                    dp(20), dp(18) + insets.systemWindowInsetTop,
+                    dp(20), dp(14) + insets.systemWindowInsetBottom
+                )
+            }
+            insets
+        }
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
@@ -195,8 +211,9 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listContainer)
+        scroll.isNestedScrollingEnabled = false
         appsCard.addView(scroll, LinearLayout.LayoutParams(-1, dp(260)))
-        root.addView(appsCard, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(appsCard, matchHeight(-2))
         root.addView(TextView(this).apply {
             text = "ملاحظة: حظر التطبيقات وإدارة الجهاز لم يُفعّلا بعد."
             textSize = 10f
@@ -204,7 +221,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         })
-        setContentView(root)
+        val pageScroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            setBackgroundColor(bg)
+        }
+        pageScroll.addView(root, ViewGroup.LayoutParams(-1, -2))
+        setContentView(pageScroll)
         updateModeInfo()
         renderSession()
     }
@@ -258,7 +281,7 @@ class MainActivity : Activity() {
         modeInfo.text = when(activeMode) {
             MODE_DETERMINED -> "يمنع تعديل الاختيارات أثناء المؤقت، مع بقاء إمكانية إيقاف الجلسة."
             MODE_STRICT -> "غير مفعّل بعد: يحتاج إعداد إدارة الجهاز وتنفيذ سياسة السماح بالتطبيقات."
-            else -> "مؤقت وتذكير بسيطان؛ يمكنك إيقاف الجلسة في أي وقت."
+            else -> "يمكنك تعديل قائمة التطبيقات أثناء الجلسة أو إيقافها. القائمة للتنظيم فقط ولا تمنع فتح التطبيقات."
         }
     }
 
@@ -285,21 +308,26 @@ class MainActivity : Activity() {
             val check = CheckBox(this).apply {
                 isChecked = selectedPackages.contains(pkg)
                 contentDescription = "السماح بتطبيق ${label.text}"
-                isEnabled = timer == null
+                isEnabled = canEditSelection()
                 buttonTintList = android.content.res.ColorStateList.valueOf(accent)
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
-                    if (timer == null) prefs.edit().putStringSet(KEY_ALLOWED, selectedPackages.toSet()).apply()
+                    if (canEditSelection()) prefs.edit().putStringSet(KEY_ALLOWED, selectedPackages.toSet()).apply()
                     updateCount()
                 }
             }
             row.addView(check)
-            row.setOnClickListener { if (timer == null) check.isChecked = !check.isChecked }
+            row.setOnClickListener { if (canEditSelection()) check.isChecked = !check.isChecked }
             listContainer.addView(row)
             listContainer.addView(View(this).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
         if (apps.isEmpty()) listContainer.addView(TextView(this).apply { text = "لا توجد تطبيقات مطابقة"; setTextColor(secondaryText); gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)) })
         updateCount()
+    }
+
+    private fun canEditSelection(): Boolean {
+        val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
+        return !active || activeMode == MODE_STUDY
     }
 
     private fun updateCount() { countLabel.text = "التطبيقات المختارة: ${selectedPackages.size}" }
@@ -402,6 +430,7 @@ class MainActivity : Activity() {
         sessionLabel.text = if (active) "الوقت المتبقي\n${formatTime((prefs.getLong(KEY_END_AT,0L)-System.currentTimeMillis()).coerceAtLeast(0L))}" else "جاهز لجلسة جديدة"
         sessionButton.text = if (active) "إنهاء الجلسة" else "ابدأ جلسة التركيز · ${duration} دقيقة"
         val editing = !active
+        val selectionEditing = !active || activeMode == MODE_STUDY
         modeSpinner.isEnabled = editing
         durationSpinner.isEnabled = editing
         saveButton.isEnabled = editing
@@ -409,8 +438,8 @@ class MainActivity : Activity() {
             val child = listContainer.getChildAt(i)
             if (child is LinearLayout && child.childCount > 1) {
                 val checkbox = child.getChildAt(child.childCount - 1)
-                if (checkbox is CheckBox) checkbox.isEnabled = editing
-                child.isEnabled = editing
+                if (checkbox is CheckBox) checkbox.isEnabled = selectionEditing
+                child.isEnabled = selectionEditing
             }
         }
         updateCount()
