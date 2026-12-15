@@ -127,7 +127,7 @@ object UsageLimitManager {
             isUsageAccessGranted(context) &&
             usedMillisToday(context, packageName) >= limit.minutesPerDay * 60_000L
         val launchesReached = limit.launchesPerDay > 0 &&
-            launchesToday(context, packageName) >= limit.launchesPerDay
+            launchesToday(context, packageName) > limit.launchesPerDay
         return timeReached || launchesReached
     }
 
