@@ -412,13 +412,10 @@ class MainActivity : Activity() {
         blockPermissionLabel.text = if (enabled) {
             "حالة الحظر: مفعّل — سيتم إرجاع التطبيقات غير المسموح بها للشاشة الرئيسية."
         } else {
-            "حالة الحظر: غير مفعّل — الجلسات ستعمل كمؤقت فقط."
+            "إذن الحظر غير ممنوح أو الخدمة متوقفة — الجلسة ستعمل كمؤقت فقط. راجع الإعدادات لإكمال التفعيل."
         }
-        blockPermissionButton.text = if (enabled) {
-            "مراجعة إعدادات الحظر"
-        } else {
-            "تفعيل صلاحية حظر التطبيقات"
-        }
+        // Keep a review action available after denial, failed setup, or later revocation.
+        blockPermissionButton.text = "مراجعة إعدادات الحظر"
     }
 
     private fun showAccessibilitySetupDialog() {
