@@ -183,6 +183,7 @@ class UsageLimitsActivity : Activity() {
         @Suppress("DEPRECATION")
         return packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .filter { it.activityInfo.packageName != packageName }
+            .filter { !FocusBlockPolicy.isEssentialPackage(it.activityInfo.packageName, packageName) }
             .distinctBy { it.activityInfo.packageName }
             .map {
                 AppItem(
