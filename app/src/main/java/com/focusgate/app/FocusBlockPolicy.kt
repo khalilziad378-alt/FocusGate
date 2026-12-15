@@ -27,6 +27,17 @@ internal object FocusBlockPolicy {
         "com.google.android.inputmethod.latin"
     )
 
+    fun isEssentialPackage(
+        packageName: String?,
+        ownPackage: String,
+        additionalEssentialPackages: Set<String> = emptySet()
+    ): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        return packageName == ownPackage ||
+            packageName in essentialPackages ||
+            packageName in additionalEssentialPackages
+    }
+
     fun shouldBlockFromSelection(
         packageName: String?,
         ownPackage: String,
@@ -35,8 +46,7 @@ internal object FocusBlockPolicy {
         essentialPackages: Set<String> = emptySet()
     ): Boolean {
         if (packageName.isNullOrBlank()) return false
-        if (packageName == ownPackage) return false
-        if (packageName in essentialPackages || packageName in this.essentialPackages) return false
+        if (isEssentialPackage(packageName, ownPackage, essentialPackages)) return false
         return if (blockSelectedPackages) {
             packageName in selectedPackages
         } else {
@@ -62,9 +72,8 @@ internal object FocusBlockPolicy {
         essentialPackages: Set<String> = emptySet()
     ): Boolean {
         if (packageName.isNullOrBlank()) return false
-        if (packageName == ownPackage) return false
+        if (isEssentialPackage(packageName, ownPackage, essentialPackages)) return false
         if (packageName in allowedPackages) return false
-        if (packageName in essentialPackages || packageName in this.essentialPackages) return false
         return true
     }
 }
