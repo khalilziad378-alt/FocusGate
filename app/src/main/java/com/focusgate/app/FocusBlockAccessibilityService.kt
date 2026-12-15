@@ -58,12 +58,14 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         val safetyExempt = isSafetyExempt(foregroundPackage)
         val launchLimitBlocked = !safetyExempt &&
             UsageLimitManager.isDailyLaunchLimitReached(applicationContext, foregroundPackage)
-        val allowedPackages: Set<String> =
+        val selectedPackages: Set<String> =
             sessionPrefs.getStringSet(KEY_ALLOWED, emptySet<String>())?.toSet() ?: emptySet()
-        val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlock(
+        val blockSelectedPackages = sessionPrefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) == MODE_BLOCK_LIST
+        val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlockFromSelection(
             foregroundPackage,
             packageName,
-            allowedPackages,
+            selectedPackages,
+            blockSelectedPackages,
             essentialPackages()
         )
 
@@ -163,6 +165,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_ALLOWED = "allowed_packages"
         private const val KEY_MODE = "focus_mode"
+        private const val KEY_APP_LIST_MODE = "app_list_mode"
+        private const val MODE_ALLOW_LIST = "allow"
+        private const val MODE_BLOCK_LIST = "block"
         private const val MODE_STUDY = "study"
         private const val DEBOUNCE_MS = 900L
         private const val USAGE_LIMIT_POLL_MS = 15_000L
