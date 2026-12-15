@@ -18,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
+import java.util.Calendar
 
 @RunWith(AndroidJUnit4::class)
 class FocusBlockPolicyTest {
@@ -315,6 +316,113 @@ class FocusBlockPolicyTest {
                 if (oldCounts == null) remove("app_launch_counts") else putString("app_launch_counts", oldCounts)
                 if (oldDay == null) remove("app_launch_counts_day") else putString("app_launch_counts_day", oldDay)
             }.commit()
+        }
+    }
+
+    @Test
+    fun scheduledProfilesCannotOverlap() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldProfiles = prefs.getString("focus_profiles", null)
+        try {
+            val now = Calendar.getInstance()
+            val currentMinute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+            val firstTime = (currentMinute + 120) % 1440
+            val secondTime = (firstTime + 30) % 1440
+            val existing = FocusProfile(
+                id = "existing-schedule",
+                name = "جلسة قائمة",
+                mode = "determined",
+                durationMinutes = 60,
+                allowedPackages = emptySet(),
+                blockedDomains = emptySet(),
+                pomodoroEnabled = false,
+                focusMinutes = 25,
+                breakMinutes = 5,
+                rounds = 4,
+                scheduleEnabled = true,
+                scheduleTimeMinutes = secondTime,
+                scheduleDaysMask = 0x7F
+            )
+            val candidate = existing.copy(
+                id = "candidate-schedule",
+                name = "جلسة متعارضة",
+                scheduleTimeMinutes = firstTime
+            )
+            FocusProfileStore.save(context, existing)
+            assertEquals(existing.id, FocusScheduleManager.findOverlappingProfile(context, candidate)?.id)
+        } finally {
+            prefs.edit().apply {
+                if (oldProfiles == null) remove("focus_profiles") else putString("focus_profiles", oldProfiles)
+            }.commit()
+            FocusScheduleManager.scheduleNext(context)
+        }
+    }
+
+    @Test
+    fun sessionStatisticsRecordCompletionAndAreIdempotent() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val keys = listOf(
+            "session_start_at",
+            "stats_sessions_started",
+            "stats_sessions_completed",
+            "stats_sessions_stopped",
+            "stats_total_elapsed_seconds",
+            "stats_today_key",
+            "stats_today_sessions",
+            "stats_today_elapsed_seconds"
+        )
+        val old = keys.associateWith { key ->
+            when (key) {
+                "session_start_at", "stats_total_elapsed_seconds", "stats_today_elapsed_seconds" ->
+                    prefs.getLong(key, Long.MIN_VALUE)
+                "stats_sessions_started", "stats_sessions_completed", "stats_sessions_stopped", "stats_today_sessions" ->
+                    prefs.getInt(key, Int.MIN_VALUE)
+                else -> prefs.getString(key, null) ?: "__NULL__"
+            }
+        }
+        try {
+            val start = System.currentTimeMillis()
+            FocusStatsManager.start(context, start)
+            FocusStatsManager.finish(context, completed = true, finishedAt = start + 125_000L)
+            FocusStatsManager.finish(context, completed = false, finishedAt = start + 130_000L)
+
+            val stats = FocusStatsManager.read(context)
+            assertEquals(1, stats.sessionsStarted)
+            assertEquals(1, stats.sessionsCompleted)
+            assertEquals(0, stats.sessionsStoppedEarly)
+            assertEquals(125L, stats.totalElapsedSeconds)
+        } finally {
+            prefs.edit().apply {
+                keys.forEach { key ->
+                    when (val value = old[key]) {
+                        Long.MIN_VALUE -> remove(key)
+                        Int.MIN_VALUE -> remove(key)
+                        "__NULL__" -> remove(key)
+                        is Long -> putLong(key, value)
+                        is Int -> putInt(key, value)
+                        is String -> putString(key, value)
+                    }
+                }
+            }.commit()
+        }
+    }
+
+    @Test
+    fun focusStatisticsScreenIsRegisteredAndRendersLocalSessionCounts() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = Intent(context, FocusStatsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as FocusStatsActivity
+        try {
+            instrumentation.waitForIdleSync()
+            assertNotNull(findText(activity.window.decorView, "إحصائيات التركيز"))
+            assertNotNull(findText(activity.window.decorView, "إجمالي الجلسات التي بدأت"))
+            assertNotNull(findText(activity.window.decorView, "جلسات اكتملت"))
+        } finally {
+            activity.finish()
+            instrumentation.waitForIdleSync()
         }
     }
 
