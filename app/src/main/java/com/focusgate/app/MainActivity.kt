@@ -3,6 +3,8 @@ package com.focusgate.app
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -304,6 +306,7 @@ class MainActivity : Activity() {
         prefs.edit().putInt(KEY_DURATION, minutes).apply()
         remainingMs = minutes * 60_000L
         prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs).apply()
+        startSessionService()
         startTimer()
     }
 
@@ -318,7 +321,14 @@ class MainActivity : Activity() {
             renderSession()
             return
         }
+        startSessionService()
         startTimer()
+    }
+
+    private fun startSessionService() {
+        val serviceIntent = Intent(this, FocusSessionService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+        else startService(serviceIntent)
     }
 
     private fun startTimer() {
@@ -347,6 +357,7 @@ class MainActivity : Activity() {
         timer = null
         remainingMs = 0L
         prefs.edit().remove(KEY_END_AT).apply()
+        stopService(Intent(this, FocusSessionService::class.java))
         loadLaunchableApps()
         renderSession()
         Toast.makeText(this, "تم إيقاف الجلسة", Toast.LENGTH_SHORT).show()
