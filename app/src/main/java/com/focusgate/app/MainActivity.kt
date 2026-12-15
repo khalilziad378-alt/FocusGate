@@ -574,7 +574,13 @@ class MainActivity : Activity() {
             .apply()
 
         if (activeMode != MODE_STUDY && !isAccessibilityBlockingEnabled()) {
-            Toast.makeText(this, "بدأ المؤقت، لكن حظر التطبيقات غير مفعّل. اضغط «مراجعة إعدادات الحظر» لإكمال التفعيل.", Toast.LENGTH_LONG).show()
+            AlertDialog.Builder(this)
+                .setTitle("حظر التطبيقات غير مفعّل")
+                .setMessage("لا يمكن بدء وضع الحظر قبل تفعيل خدمة FocusGate. امنح الإذن من الإعدادات، ثم ارجع إلى التطبيق للتحقق من حالته.")
+                .setPositiveButton("مراجعة إعدادات الحظر") { _, _ -> showAccessibilitySetupDialog() }
+                .setNegativeButton("ليس الآن", null)
+                .show()
+            return
         } else if (activeMode != MODE_STUDY && selectedPackages.isEmpty()) {
             Toast.makeText(this, "قائمة السماح فارغة؛ التطبيقات غير الأساسية ستُعاد للشاشة الرئيسية.", Toast.LENGTH_LONG).show()
         }
