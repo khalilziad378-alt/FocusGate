@@ -28,9 +28,13 @@ object FocusStatsManager {
     @Synchronized
     fun start(context: Context, startedAt: Long = System.currentTimeMillis()) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.edit()
+        if (prefs.getLong(KEY_START_AT, 0L) > 0L) {
+            finish(context, completed = false, finishedAt = startedAt)
+        }
+        val refreshed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        refreshed.edit()
             .putLong(KEY_START_AT, startedAt)
-            .putInt(KEY_STARTED, prefs.getInt(KEY_STARTED, 0) + 1)
+            .putInt(KEY_STARTED, refreshed.getInt(KEY_STARTED, 0) + 1)
             .apply()
     }
 
