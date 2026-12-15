@@ -117,7 +117,7 @@ class FocusProfilesActivity : Activity() {
             })
             val modeName = when (profile.mode) {
                 "determined" -> "وضع الحظر"
-                "strict" -> "الوضع الصارم (مع مخرج طوارئ)"
+                "strict" -> "وضع الالتزام (مع خروج طارئ)"
                 else -> "وضع المذاكرة"
             }
             card.addView(TextView(this).apply {
@@ -128,7 +128,7 @@ class FocusProfilesActivity : Activity() {
                 setPadding(0, dp(4), 0, dp(9))
             })
             val scheduleText = if (profile.scheduleEnabled) {
-                "مجدول " + formatTime(profile.scheduleTimeMinutes) + " · " +
+                "موعد تقريبي " + formatTime(profile.scheduleTimeMinutes) + " · " +
                     daysSummary(profile.scheduleDaysMask)
             } else {
                 "غير مجدول"
