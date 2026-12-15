@@ -69,6 +69,9 @@
             android:name=".UsageLimitsActivity"
             android:exported="false" />
         <activity
+            android:name=".FocusStatsActivity"
+            android:exported="false" />
+        <activity
             android:name=".WebsiteBlockerActivity"
             android:exported="false" />
         <activity
