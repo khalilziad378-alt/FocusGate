@@ -216,9 +216,13 @@ class FocusProfilesActivity : Activity() {
                 "strict" -> "وضع الالتزام (مع خروج طارئ)"
                 else -> "وضع المذاكرة"
             }
+            val listSummary = if (profile.appListMode == "block") {
+                profile.allowedPackages.size.toString() + " تطبيق محظور"
+            } else {
+                profile.allowedPackages.size.toString() + " تطبيق مسموح"
+            }
             card.addView(TextView(this).apply {
-                text = modeName + " · " + profile.durationMinutes + " دقيقة · " +
-                    profile.allowedPackages.size + " تطبيق مسموح"
+                text = modeName + " · " + profile.durationMinutes + " دقيقة · " + listSummary
                 textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(4), 0, dp(9))
