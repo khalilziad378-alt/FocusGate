@@ -3,11 +3,13 @@ package com.focusgate.app
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Watches foreground package changes for active focus sessions and explicitly
@@ -17,17 +19,17 @@ import android.widget.Toast
 class FocusBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedPackage: String? = null
     private var lastBlockedAt = 0L
-    private var lastForegroundPackage: String? = null
+    @Volatile private var lastForegroundPackage: String? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val usageWorker = HandlerThread("FocusGate-UsageStats").apply { start() }
+    private val usageWorkerHandler = Handler(usageWorker.looper)
+    private val usageChecksPending = ConcurrentHashMap.newKeySet<String>()
 
     private val usageLimitPoller = object : Runnable {
         override fun run() {
             val target = lastForegroundPackage
-            if (!target.isNullOrBlank() &&
-                !isSafetyExempt(target) &&
-                UsageLimitManager.isLimitReached(applicationContext, target)
-            ) {
-                blockForegroundPackage(target, "بلوغ الحد اليومي")
+            if (!target.isNullOrBlank() && !isSafetyExempt(target)) {
+                checkDailyTimeLimitInBackground(target)
             }
             handler.postDelayed(this, USAGE_LIMIT_POLL_MS)
         }
@@ -53,8 +55,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             UsageLimitManager.recordLaunch(applicationContext, foregroundPackage)
         }
 
-        val usageLimitBlocked = !isSafetyExempt(foregroundPackage) &&
-            UsageLimitManager.isLimitReached(applicationContext, foregroundPackage)
+        val safetyExempt = isSafetyExempt(foregroundPackage)
+        val launchLimitBlocked = !safetyExempt &&
+            UsageLimitManager.isDailyLaunchLimitReached(applicationContext, foregroundPackage)
         val allowedPackages: Set<String> =
             sessionPrefs.getStringSet(KEY_ALLOWED, emptySet<String>())?.toSet() ?: emptySet()
         val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlock(
@@ -64,13 +67,33 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             essentialPackages()
         )
 
-        if (sessionBlocked || usageLimitBlocked) {
+        if (sessionBlocked || launchLimitBlocked) {
             blockForegroundPackage(
                 foregroundPackage,
-                if (usageLimitBlocked) "بلوغ الحد اليومي" else "جلسة التركيز"
+                if (launchLimitBlocked) "بلوغ عدد مرات الفتح اليومي" else "جلسة التركيز"
             )
         } else {
             lastBlockedPackage = null
+            if (!safetyExempt) checkDailyTimeLimitInBackground(foregroundPackage)
+        }
+    }
+
+    private fun checkDailyTimeLimitInBackground(target: String) {
+        if (!usageChecksPending.add(target)) return
+        usageWorkerHandler.post {
+            val reached = try {
+                UsageLimitManager.isDailyTimeLimitReached(applicationContext, target)
+            } catch (_: Exception) {
+                false
+            }
+            usageChecksPending.remove(target)
+            if (reached) {
+                handler.post {
+                    if (lastForegroundPackage == target && !isSafetyExempt(target)) {
+                        blockForegroundPackage(target, "بلوغ حد الوقت اليومي")
+                    }
+                }
+            }
         }
     }
 
@@ -130,6 +153,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(usageLimitPoller)
+        usageWorkerHandler.removeCallbacksAndMessages(null)
+        usageWorker.quitSafely()
         super.onDestroy()
     }
 
