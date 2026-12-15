@@ -48,7 +48,15 @@ object FocusStatsManager {
         val startedAt = prefs.getLong(KEY_START_AT, 0L)
         if (startedAt <= 0L) return
 
-        val elapsedSeconds = ((finishedAt - startedAt).coerceAtLeast(0L) / 1_000L)
+        // A stale service must not make a session appear to last beyond its
+        // planned end time if Android recreates the activity much later.
+        val plannedEndAt = prefs.getLong("session_end_at", 0L)
+        val effectiveFinishAt = if (plannedEndAt > 0L) {
+            minOf(finishedAt, plannedEndAt)
+        } else {
+            finishedAt
+        }
+        val elapsedSeconds = ((effectiveFinishAt - startedAt).coerceAtLeast(0L) / 1_000L)
         val today = dayKey(Date(startedAt))
         val todayKey = prefs.getString(KEY_TODAY, null)
         val sameDay = todayKey == today
