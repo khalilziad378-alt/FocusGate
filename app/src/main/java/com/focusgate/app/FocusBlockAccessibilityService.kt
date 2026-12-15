@@ -55,10 +55,12 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
         val usageLimitBlocked = !isSafetyExempt(foregroundPackage) &&
             UsageLimitManager.isLimitReached(applicationContext, foregroundPackage)
+        val allowedPackages: Set<String> =
+            sessionPrefs.getStringSet(KEY_ALLOWED, emptySet<String>())?.toSet() ?: emptySet()
         val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlock(
             foregroundPackage,
             packageName,
-            sessionPrefs.getString(KEY_ALLOWED, emptySet()) ?: emptySet(),
+            allowedPackages,
             essentialPackages()
         )
 
