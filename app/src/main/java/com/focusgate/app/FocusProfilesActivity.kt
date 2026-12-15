@@ -119,7 +119,7 @@ class FocusProfilesActivity : Activity() {
 
     private fun activateProfile(profile: FocusProfile) {
         FocusProfileStore.apply(this, profile)
-        if (profile.blockedDomains.isEmpty()) {
+        if (profile.mode == "study" || profile.blockedDomains.isEmpty()) {
             FocusProfileVpnController.stop(this)
             Toast.makeText(this, "تم تفعيل الملف الشخصي.", Toast.LENGTH_LONG).show()
             finish()
