@@ -62,7 +62,7 @@ class FocusStatsActivity : Activity() {
         val todayCard = card()
         todayCard.addView(section("اليوم"))
         todayCard.addView(value(stats.todaySessions.toString(), "جلسة بدأت اليوم"))
-        todayCard.addView(value(formatDuration(stats.todayElapsedSeconds), "مدة الجلسات اليوم"))
+        todayCard.addView(value(formatDuration(stats.todayElapsedSeconds), "مدة الجلسات التي بدأت اليوم"))
         content.addView(todayCard)
 
         val totalCard = card()
@@ -74,7 +74,7 @@ class FocusStatsActivity : Activity() {
         content.addView(totalCard)
 
         content.addView(TextView(this).apply {
-            text = "ملاحظة: مدة الجلسة تشمل فترات الاستراحة في وضع Pomodoro؛ لذلك هي مدة الجلسة الكاملة وليست صافي وقت الدراسة."
+            text = "ملاحظة: مدة الجلسة تشمل فترات الاستراحة في وضع Pomodoro؛ لذلك هي مدة الجلسة الكاملة وليست صافي وقت الدراسة. تُنسب الجلسة وإجمالي مدتها إلى يوم بدايتها حتى لو انتهت بعد منتصف الليل."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(dp(3), dp(6), dp(3), dp(12))
