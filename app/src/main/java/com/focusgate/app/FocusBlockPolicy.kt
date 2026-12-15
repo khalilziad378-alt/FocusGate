@@ -1,0 +1,40 @@
+package com.focusgate.app
+
+/**
+ * Pure package policy shared by the accessibility service and tests.
+ * Only explicitly selected apps and essential system destinations remain open.
+ */
+internal object FocusBlockPolicy {
+    val essentialPackages = setOf(
+        "com.android.systemui",
+        "com.android.settings",
+        "com.google.android.settings",
+        "com.android.phone",
+        "com.android.server.telecom",
+        "com.android.incallui",
+        "com.android.dialer",
+        "com.google.android.dialer",
+        "com.android.emergency",
+        "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.android.launcher3",
+        "com.google.android.apps.nexuslauncher",
+        "com.android.inputmethod.latin",
+        "com.google.android.inputmethod.latin"
+    )
+
+    fun shouldBlock(
+        packageName: String?,
+        ownPackage: String,
+        allowedPackages: Set<String>,
+        essentialPackages: Set<String> = emptySet()
+    ): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        if (packageName == ownPackage) return false
+        if (packageName in allowedPackages) return false
+        if (packageName in essentialPackages || packageName in this.essentialPackages) return false
+        return true
+    }
+}
