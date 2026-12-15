@@ -608,6 +608,13 @@ class MainActivity : Activity() {
             pomoRoundsInput.error = "عدد الجولات من 1 إلى 12"
             return
         }
+        if (pomodoro) {
+            val totalSessionMinutes = minutes * rounds + breakMinutes * (rounds - 1)
+            if (totalSessionMinutes > 720) {
+                Toast.makeText(this, "إجمالي جلسة Pomodoro لا يمكن أن يتجاوز 12 ساعة. قلّل المدة أو عدد الجولات.", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
 
         durationInput.error = null
         pomoFocusInput.error = null
