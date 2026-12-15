@@ -125,6 +125,7 @@ class MainActivity : Activity() {
                 buildScreen()
                 loadLaunchableApps()
                 restoreSession()
+                updateBlockPermissionUi()
             }
         }
         header.addView(themeButton)
