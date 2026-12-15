@@ -62,9 +62,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
         activeMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
-        if (activeMode == MODE_STUDY && prefs.getBoolean("site_vpn_active", false)) {
-            FocusProfileVpnController.stop(this)
-        }
         loadedSettingsSnapshot = settingsSnapshot()
         buildScreen()
         loadLaunchableApps()
@@ -408,7 +405,7 @@ class MainActivity : Activity() {
         modeInfo.text = when(activeMode) {
             MODE_DETERMINED -> "وضع الحظر: التطبيقات غير المسموح بها تُعاد للشاشة الرئيسية، وتُقفل تعديلات القائمة حتى انتهاء الجلسة."
             MODE_STRICT -> "وضع الالتزام يجمّد تعديل إعدادات FocusGate أثناء الجلسة ويضيف مهلة 30 ثانية قبل الإنهاء العادي. يوجد خروج طارئ فوري دائمًا. لا يمنع إيقاف الخدمة أو إزالة التطبيق من إعدادات Android."
-            else -> "وضع المذاكرة: مؤقت وPomodoro فقط، دون حظر جلسة. حدود الاستخدام اليومية المستقلة تظل سارية إذا فعّلتها."
+            else -> "وضع المذاكرة: مؤقت وPomodoro دون حظر تطبيقات الجلسة. حظر المواقع المستقل وحدود الاستخدام اليومية يظلان حسب إعداداتهما."
         }
         if (::appsCardView.isInitialized) {
             appsCardView.visibility = if (activeMode == MODE_STUDY) View.GONE else View.VISIBLE
