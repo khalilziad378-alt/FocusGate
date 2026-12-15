@@ -2,6 +2,7 @@ package com.focusgate.app
 
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -9,7 +10,9 @@ import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.Settings
 import android.Manifest
+import android.app.AlertDialog
 import android.os.CountDownTimer
 import android.view.Gravity
 import android.view.View
@@ -32,6 +35,8 @@ class MainActivity : Activity() {
     private lateinit var modeSpinner: Spinner
     private lateinit var durationSpinner: Spinner
     private lateinit var saveButton: Button
+    private lateinit var blockPermissionLabel: TextView
+    private lateinit var blockPermissionButton: Button
     private lateinit var modeInfo: TextView
     private lateinit var themeButton: Button
     private var timer: CountDownTimer? = null
@@ -66,7 +71,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::sessionLabel.isInitialized) restoreSession()
+        if (::sessionLabel.isInitialized) {
+            restoreSession()
+            updateBlockPermissionUi()
+        }
     }
 
     override fun onDestroy() {
@@ -185,7 +193,7 @@ class MainActivity : Activity() {
 
         val appsCard = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        appHeader.addView(sectionLabel("قائمة التطبيقات"), LinearLayout.LayoutParams(0,-2,1f))
+        appHeader.addView(sectionLabel("التطبيقات المسموح بها أثناء الجلسة"), LinearLayout.LayoutParams(0,-2,1f))
         saveButton = Button(this).apply {
             styleButton(this, false)
             text = "حفظ"
@@ -194,6 +202,24 @@ class MainActivity : Activity() {
         }
         appHeader.addView(saveButton)
         appsCard.addView(appHeader)
+        blockPermissionLabel = TextView(this).apply {
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(8), 0, dp(3))
+        }
+        appsCard.addView(blockPermissionLabel)
+        blockPermissionButton = Button(this).apply {
+            styleButton(this, false)
+            textSize = 12f
+            setOnClickListener { showAccessibilitySetupDialog() }
+        }
+        appsCard.addView(blockPermissionButton, matchHeight(44))
+        appsCard.addView(TextView(this).apply {
+            text = "علّم التطبيقات التي تريد السماح بها أثناء الجلسة. التطبيقات غير المحددة ستُعاد إلى الشاشة الرئيسية. الهاتف والإعدادات وتطبيق FocusGate تظل متاحة."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, dp(8))
+        })
         countLabel.text = "التطبيقات المختارة: 0"
         appSearch = EditText(this).apply {
             hint = "ابحث عن تطبيق..."
@@ -217,7 +243,7 @@ class MainActivity : Activity() {
         appsCard.addView(scroll, LinearLayout.LayoutParams(-1, dp(260)))
         root.addView(appsCard, matchHeight(-2))
         root.addView(TextView(this).apply {
-            text = "ملاحظة: القائمة للتنظيم فقط؛ التطبيق لا يمنع فتح التطبيقات حتى الآن."
+            text = "الحظر يحتاج إلى تفعيل خدمة FocusGate من إعدادات إمكانية الوصول. يمكنك إيقاف الجلسة أو تعطيل الخدمة في أي وقت."
             textSize = 10f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
@@ -281,9 +307,9 @@ class MainActivity : Activity() {
 
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
-            MODE_DETERMINED -> "يمنع تعديل الاختيارات أثناء المؤقت، مع بقاء إمكانية إيقاف الجلسة."
-            MODE_STRICT -> "غير مفعّل بعد: يحتاج إعداد إدارة الجهاز وتنفيذ سياسة السماح بالتطبيقات."
-            else -> "يمكنك تعديل قائمة التطبيقات أثناء الجلسة أو إيقافها. القائمة للتنظيم فقط ولا تمنع فتح التطبيقات."
+            MODE_DETERMINED -> "أثناء الجلسة تُعاد التطبيقات غير المحددة للشاشة الرئيسية، ولا يمكنك تعديل القائمة حتى تنتهي الجلسة."
+            MODE_STRICT -> "غير متاح حاليًا؛ لم يتم تنفيذ إدارة الجهاز. استخدم الوضع الصارف مع تفعيل إذن الحظر."
+            else -> "أثناء الجلسة تُعاد التطبيقات غير المحددة للشاشة الرئيسية، ويمكنك تعديل القائمة. يتطلب ذلك تفعيل إذن إمكانية الوصول."
         }
     }
 
@@ -331,6 +357,49 @@ class MainActivity : Activity() {
         updateCount()
     }
 
+    private fun isAccessibilityBlockingEnabled(): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val target = ComponentName(this, FocusBlockAccessibilityService::class.java)
+        return enabledServices.split(':').any { component ->
+            ComponentName.unflattenFromString(component) == target
+        }
+    }
+
+    private fun updateBlockPermissionUi() {
+        if (!::blockPermissionLabel.isInitialized || !::blockPermissionButton.isInitialized) return
+        val enabled = isAccessibilityBlockingEnabled()
+        blockPermissionLabel.text = if (enabled) {
+            "حالة الحظر: مفعّل — سيتم إرجاع التطبيقات غير المسموح بها للشاشة الرئيسية."
+        } else {
+            "حالة الحظر: غير مفعّل — الجلسات ستعمل كمؤقت فقط."
+        }
+        blockPermissionButton.text = if (enabled) {
+            "مراجعة إعدادات الحظر"
+        } else {
+            "تفعيل صلاحية حظر التطبيقات"
+        }
+    }
+
+    private fun showAccessibilitySetupDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("صلاحية حظر التطبيقات")
+            .setMessage(
+                "يحتاج FocusGate إلى خدمة إمكانية الوصول لرصد اسم التطبيق الذي يظهر في المقدمة أثناء جلسة نشطة فقط، ثم إعادة التطبيقات غير المحددة إلى الشاشة الرئيسية. لا يقرأ نصوص الشاشة أو محتواها أو كلمات المرور، ولا يرسل بياناتك.\n\nAndroid يتطلب منك تشغيل الخدمة يدويًا من صفحة إمكانية الوصول. يمكنك إيقافها من الصفحة نفسها في أي وقت."
+            )
+            .setPositiveButton("فتح إعدادات إمكانية الوصول") { _, _ ->
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "تعذر فتح إعدادات إمكانية الوصول على هذا الجهاز.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("ليس الآن", null)
+            .show()
+    }
+
     private fun canEditSelection(): Boolean {
         val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
         return !active || activeMode == MODE_STUDY
@@ -359,6 +428,11 @@ class MainActivity : Activity() {
         }
         val minutes = listOf(25,45,60,90)[durationSpinner.selectedItemPosition]
         prefs.edit().putInt(KEY_DURATION, minutes).apply()
+        if (!isAccessibilityBlockingEnabled()) {
+            Toast.makeText(this, "المؤقت سيعمل، لكن الحظر غير مفعّل حتى تمنح FocusGate إذن إمكانية الوصول.", Toast.LENGTH_LONG).show()
+        } else if (selectedPackages.isEmpty()) {
+            Toast.makeText(this, "قائمة السماح فارغة؛ التطبيقات غير الأساسية ستُعاد للشاشة الرئيسية.", Toast.LENGTH_LONG).show()
+        }
         remainingMs = minutes * 60_000L
         prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs).apply()
         startSessionService()
