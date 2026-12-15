@@ -424,6 +424,54 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun sessionStatisticsNeverCountBeyondPlannedSessionEnd() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val keys = listOf(
+            "session_start_at",
+            "session_end_at",
+            "stats_sessions_started",
+            "stats_sessions_completed",
+            "stats_sessions_stopped",
+            "stats_total_elapsed_seconds",
+            "stats_today_key",
+            "stats_today_sessions",
+            "stats_today_elapsed_seconds"
+        )
+        val old = keys.associateWith { key ->
+            when (key) {
+                "session_start_at", "session_end_at",
+                "stats_total_elapsed_seconds", "stats_today_elapsed_seconds" ->
+                    prefs.getLong(key, Long.MIN_VALUE)
+                "stats_sessions_started", "stats_sessions_completed",
+                "stats_sessions_stopped", "stats_today_sessions" ->
+                    prefs.getInt(key, Int.MIN_VALUE)
+                else -> prefs.getString(key, null) ?: "__NULL__"
+            }
+        }
+        try {
+            val start = System.currentTimeMillis()
+            FocusStatsManager.start(context, start)
+            prefs.edit().putLong("session_end_at", start + 60_000L).commit()
+            FocusStatsManager.finish(context, completed = false, finishedAt = start + 3_600_000L)
+            assertEquals(60L, FocusStatsManager.read(context).totalElapsedSeconds)
+        } finally {
+            prefs.edit().apply {
+                keys.forEach { key ->
+                    when (val value = old[key]) {
+                        Long.MIN_VALUE -> remove(key)
+                        Int.MIN_VALUE -> remove(key)
+                        "__NULL__" -> remove(key)
+                        is Long -> putLong(key, value)
+                        is Int -> putInt(key, value)
+                        is String -> putString(key, value)
+                    }
+                }
+            }.commit()
+        }
+    }
+
+    @Test
     fun focusStatisticsScreenIsRegisteredAndRendersLocalSessionCounts() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
