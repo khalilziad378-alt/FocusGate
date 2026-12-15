@@ -43,7 +43,7 @@ class WebsiteBlockerActivity : Activity() {
     private fun buildScreen() {
         val scrollPage = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scrollPage.addView(content, ScrollView.LayoutParams(-1, -2))
+        scrollPage.addView(content, android.view.ViewGroup.LayoutParams(-1, -2))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
