@@ -18,38 +18,64 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun focusModeBlocksUnselectedApps() {
+    fun allowlistModeBlocksUnselectedAppsAndAllowsSelectedApps() {
         assertTrue(
-            FocusBlockPolicy.shouldBlockForMode(
-                mode = "determined",
+            FocusBlockPolicy.shouldBlockFromSelection(
                 packageName = "com.example.social",
                 ownPackage = "com.focusgate.app",
-                allowedPackages = emptySet()
+                selectedPackages = setOf("com.example.study"),
+                blockSelectedPackages = false
             )
         )
-    }
-
-    @Test
-    fun focusModeAllowsSelectedApps() {
         assertFalse(
-            FocusBlockPolicy.shouldBlockForMode(
-                mode = "determined",
+            FocusBlockPolicy.shouldBlockFromSelection(
                 packageName = "com.example.study",
                 ownPackage = "com.focusgate.app",
-                allowedPackages = setOf("com.example.study")
+                selectedPackages = setOf("com.example.study"),
+                blockSelectedPackages = false
             )
         )
     }
 
     @Test
-    fun essentialPackagesRemainAvailable() {
-        assertFalse(
-            FocusBlockPolicy.shouldBlockForMode(
-                mode = "determined",
-                packageName = "com.android.settings",
+    fun blocklistModeBlocksSelectedAppsAndAllowsOthers() {
+        assertTrue(
+            FocusBlockPolicy.shouldBlockFromSelection(
+                packageName = "com.example.social",
                 ownPackage = "com.focusgate.app",
-                allowedPackages = emptySet()
+                selectedPackages = setOf("com.example.social"),
+                blockSelectedPackages = true
             )
         )
+        assertFalse(
+            FocusBlockPolicy.shouldBlockFromSelection(
+                packageName = "com.example.study",
+                ownPackage = "com.focusgate.app",
+                selectedPackages = setOf("com.example.social"),
+                blockSelectedPackages = true
+            )
+        )
+    }
+
+    @Test
+    fun essentialAndOwnPackagesRemainAvailableInBothListModes() {
+        for (blockSelected in listOf(false, true)) {
+            assertFalse(
+                FocusBlockPolicy.shouldBlockFromSelection(
+                    packageName = "com.android.settings",
+                    ownPackage = "com.focusgate.app",
+                    selectedPackages = setOf("com.android.settings"),
+                    blockSelectedPackages = blockSelected
+                )
+            )
+            assertFalse(
+                FocusBlockPolicy.shouldBlockFromSelection(
+                    packageName = "com.focusgate.app",
+                    ownPackage = "com.focusgate.app",
+                    selectedPackages = setOf("com.focusgate.app"),
+                    blockSelectedPackages = blockSelected
+                )
+            )
+        }
     }
 }
