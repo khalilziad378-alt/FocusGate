@@ -180,10 +180,17 @@ class UsageLimitsActivity : Activity() {
 
     private fun loadApps(): List<AppItem> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val essentialPackages = EssentialAppPackages.resolve(this)
         @Suppress("DEPRECATION")
         return packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .filter { it.activityInfo.packageName != packageName }
-            .filter { !FocusBlockPolicy.isEssentialPackage(it.activityInfo.packageName, packageName) }
+            .filter {
+                !FocusBlockPolicy.isEssentialPackage(
+                    it.activityInfo.packageName,
+                    packageName,
+                    essentialPackages
+                )
+            }
             .distinctBy { it.activityInfo.packageName }
             .map {
                 AppItem(
