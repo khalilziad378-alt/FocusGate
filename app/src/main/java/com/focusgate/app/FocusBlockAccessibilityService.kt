@@ -14,6 +14,7 @@ import android.view.inputmethod.InputMethodManager
 class FocusBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedPackage: String? = null
     private var lastBlockedAt = 0L
+    private var lastForegroundPackage: String? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -21,24 +22,30 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
         val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
-
-        // Study mode is intentionally timer-only. App blocking is opt-in in Focus mode.
-        if (mode == MODE_STUDY || endAt <= System.currentTimeMillis()) {
-            lastBlockedPackage = null
-            return
-        }
+        val sessionActive = mode != MODE_STUDY && endAt > System.currentTimeMillis()
 
         val foregroundPackage = event.packageName?.toString() ?: return
-        val allowedPackages = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()
+        if (foregroundPackage != lastForegroundPackage) {
+            lastForegroundPackage = foregroundPackage
+            UsageLimitManager.recordLaunch(applicationContext, foregroundPackage)
+        }
 
-        if (!FocusBlockPolicy.shouldBlock(
-                foregroundPackage,
-                packageName,
-                allowedPackages,
-                essentialPackages()
-            )
-        ) {
+        val safetyExempt = !FocusBlockPolicy.shouldBlock(
+            foregroundPackage,
+            packageName,
+            emptySet(),
+            essentialPackages()
+        )
+        val usageLimitBlocked = !safetyExempt &&
+            UsageLimitManager.isLimitReached(applicationContext, foregroundPackage)
+        val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlock(
+            foregroundPackage,
+            packageName,
+            sessionPrefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet(),
+            essentialPackages()
+        )
+
+        if (!sessionBlocked && !usageLimitBlocked) {
             lastBlockedPackage = null
             return
         }
