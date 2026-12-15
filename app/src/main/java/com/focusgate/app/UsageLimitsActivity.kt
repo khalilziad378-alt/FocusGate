@@ -165,7 +165,12 @@ class UsageLimitsActivity : Activity() {
                     this@UsageLimitsActivity,
                     AppUsageLimit(app.packageName, minutes, launches)
                 )
-                Toast.makeText(this, "تم حفظ الحدود اليومية لـ " + app.label, Toast.LENGTH_SHORT).show()
+                val message = if (minutes > 0 && !UsageLimitManager.isUsageAccessGranted(this@UsageLimitsActivity)) {
+                    "تم حفظ الحد، لكن حد الوقت لن يُطبق حتى تمنح صلاحية إحصائيات الاستخدام."
+                } else {
+                    "تم حفظ الحدود اليومية لـ " + app.label
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 refreshStatus()
             })
             list.addView(row)
