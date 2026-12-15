@@ -61,10 +61,8 @@ class FocusSessionService : Service() {
         var round = prefs.getInt("pomodoro_current_round", 1).coerceAtLeast(1)
         val totalRounds = prefs.getInt("pomodoro_rounds", 4).coerceIn(1, 12)
 
-        if (isBreak) {
-            if (round >= totalRounds) return false
-            round += 1
-        }
+        if (!isBreak && round >= totalRounds) return false
+        if (isBreak) round += 1
         val nextIsBreak = !isBreak
         val minutes = if (nextIsBreak) {
             prefs.getInt("pomodoro_break_minutes", 5).coerceIn(1, 60)
