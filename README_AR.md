@@ -13,10 +13,10 @@
 
 ## البناء المجاني عبر GitHub Actions
 1. أنشئ مستودع GitHub خاصًا (Private).
-2. ارفع محتويات هذا المجلد إلى المستودع، بحيث يكون ملف `.github/workflows/android-build.yml` في المسار نفسه داخل المستودع.
+2. ارفع محتويات هذا المجلد إلى المستودع، بحيث يكون ملف `.github/workflows/build-apk.yml` في المسار نفسه داخل المستودع.
 3. افتح تبويب Actions في المستودع، ووافق على تفعيل Actions إذا طُلب منك.
 4. عند رفع الملفات إلى الفرع `main` يبدأ البناء تلقائيًا. ويمكنك أيضًا اختيار `Build FocusGate APK` ثم `Run workflow`.
-5. عند نجاح البناء افتح تشغيل Workflow، وانزل إلى Artifacts، وحمّل `FocusGate-debug-apk`.
+5. عند نجاح البناء افتح تشغيل Workflow، وانزل إلى Artifacts، وحمّل `FocusGate-debug`.
 
 ## ملاحظات
 - البناء يستخدم GitHub-hosted runner وقد يستهلك من دقائق GitHub Actions المجانية المتاحة للحساب.
