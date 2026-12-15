@@ -5,9 +5,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
-import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
-import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import java.util.concurrent.ConcurrentHashMap
 
@@ -21,6 +19,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedAt = 0L
     @Volatile private var lastForegroundPackage: String? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val essentialPackages by lazy { EssentialAppPackages.resolve(this) }
     private val usageWorker = HandlerThread("FocusGate-UsageStats").apply { start() }
     private val usageWorkerHandler = Handler(usageWorker.looper)
     private val usageChecksPending = ConcurrentHashMap.newKeySet<String>()
@@ -66,7 +65,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             packageName,
             selectedPackages,
             blockSelectedPackages,
-            essentialPackages()
+            essentialPackages
         )
 
         if (sessionBlocked || launchLimitBlocked) {
@@ -100,7 +99,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     }
 
     private fun isSafetyExempt(target: String): Boolean =
-        !FocusBlockPolicy.shouldBlock(target, packageName, emptySet(), essentialPackages())
+        !FocusBlockPolicy.isEssentialPackage(target, packageName, essentialPackages)
 
     private fun blockForegroundPackage(target: String, reason: String) {
         val now = System.currentTimeMillis()
@@ -115,38 +114,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         ).show()
         // Return to the launcher; do not close apps or interfere with emergency/system screens.
         performGlobalAction(GLOBAL_ACTION_HOME)
-    }
-
-    private fun essentialPackages(): Set<String> {
-        val packages = FocusBlockPolicy.essentialPackages.toMutableSet()
-
-        fun addResolvedPackage(intent: Intent) {
-            try {
-                packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName?.let(packages::add)
-            } catch (_: Exception) {
-                // Keep the static essential package list if a role is unavailable.
-            }
-        }
-
-        addResolvedPackage(Intent(Settings.ACTION_SETTINGS))
-        addResolvedPackage(Intent(Intent.ACTION_DIAL))
-        addResolvedPackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-
-        // Keep every enabled input method available so the user can always type.
-        try {
-            val inputManager = getSystemService(InputMethodManager::class.java)
-            inputManager?.enabledInputMethodList?.forEach { method ->
-                packages.add(method.packageName)
-            }
-        } catch (_: Exception) {
-            val defaultIme = Settings.Secure.getString(
-                contentResolver,
-                Settings.Secure.DEFAULT_INPUT_METHOD
-            )?.substringBefore('/')
-            if (!defaultIme.isNullOrBlank()) packages.add(defaultIme)
-        }
-
-        return packages
     }
 
     override fun onInterrupt() {
