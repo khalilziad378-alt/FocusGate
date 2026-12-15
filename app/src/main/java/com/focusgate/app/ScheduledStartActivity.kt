@@ -252,6 +252,7 @@ class ScheduledStartActivity : Activity() {
 
     companion object {
         private const val REQUEST_VPN_CONSENT = 7501
+        private const val MODE_STUDY = "study"
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_POMODORO_ENABLED = "pomodoro_enabled"
         private const val KEY_POMODORO_FOCUS = "pomodoro_focus_minutes"
