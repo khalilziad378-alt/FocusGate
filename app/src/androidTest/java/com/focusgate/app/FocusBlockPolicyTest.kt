@@ -149,7 +149,7 @@ class FocusBlockPolicyTest {
         try {
             instrumentation.waitForIdleSync()
             assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
-            assertNotNull(findText(activity.window.decorView, "حالة الحظر:"))
+            assertNotNull(findText(activity.window.decorView, "إذن الحظر غير ممنوح"))
             assertNotNull(findText(activity.window.decorView, "مراجعة إعدادات الحظر"))
         } finally {
             activity.finish()
@@ -359,6 +359,7 @@ class FocusBlockPolicyTest {
     }
 
     private fun findText(view: View, expected: String): TextView? {
+        if (view.visibility != View.VISIBLE) return null
         if (view is TextView && view.text?.toString()?.contains(expected) == true) {
             return view
         }
