@@ -2,7 +2,6 @@ package com.focusgate.app
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
-import android.app.role.RoleManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
@@ -71,13 +70,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         addResolvedPackage(Intent(Settings.ACTION_SETTINGS))
         addResolvedPackage(Intent(Intent.ACTION_DIAL))
         addResolvedPackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-
-        try {
-            val roleManager = getSystemService(RoleManager::class.java)
-            roleManager?.getRoleHolders(RoleManager.ROLE_DIALER)?.let(packages::addAll)
-        } catch (_: Exception) {
-            // Dialer remains covered by the static package list and ACTION_DIAL resolution.
-        }
 
         return packages
     }
