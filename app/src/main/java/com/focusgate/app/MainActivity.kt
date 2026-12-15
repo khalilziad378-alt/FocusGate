@@ -64,7 +64,7 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(12))
+            setPadding(dp(20), dp(18), dp(20), dp(14))
             setBackgroundColor(bg)
         }
         val header = LinearLayout(this).apply {
@@ -73,11 +73,12 @@ class MainActivity : Activity() {
         }
         header.addView(TextView(this).apply {
             text = "FocusGate"
-            textSize = 27f
+            textSize = 29f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         themeButton = Button(this).apply {
+            styleButton(this, false)
             text = if (dark) "☀ فاتح" else "☾ داكن"
             textSize = 12f
             setOnClickListener {
@@ -137,7 +138,7 @@ class MainActivity : Activity() {
         }
         sessionCard.addView(countLabel)
         sessionLabel = TextView(this).apply {
-            textSize = 30f
+            textSize = 38f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
             gravity = Gravity.CENTER
@@ -145,6 +146,7 @@ class MainActivity : Activity() {
         }
         sessionCard.addView(sessionLabel)
         sessionButton = Button(this).apply {
+            styleButton(this, true)
             textSize = 15f
             setOnClickListener { toggleSession() }
         }
@@ -155,6 +157,7 @@ class MainActivity : Activity() {
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         appHeader.addView(sectionLabel("التطبيقات المسموح بها"), LinearLayout.LayoutParams(0,-2,1f))
         saveButton = Button(this).apply {
+            styleButton(this, false)
             text = "حفظ"
             textSize = 12f
             setOnClickListener { saveSelection() }
@@ -181,15 +184,15 @@ class MainActivity : Activity() {
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(12), dp(14), dp(12))
+        setPadding(dp(17), dp(16), dp(17), dp(16))
         background = GradientDrawable().apply {
             setColor(surface)
-            cornerRadius = dp(18).toFloat()
+            cornerRadius = dp(22).toFloat()
             setStroke(dp(1), line)
         }
         elevation = dp(2).toFloat()
         val lp = LinearLayout.LayoutParams(-1, -2)
-        lp.bottomMargin = dp(10)
+        lp.bottomMargin = dp(14)
         layoutParams = lp
     }
 
@@ -203,6 +206,23 @@ class MainActivity : Activity() {
 
     private fun themedAdapter(items: List<String>) = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items).also {
         it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+    }
+
+    
+    private fun styleButton(button: Button, primary: Boolean) {
+        button.apply {
+            isAllCaps = false
+            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
+            background = GradientDrawable().apply {
+                setColor(if (primary) accent else surface)
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), if (primary) accent else line)
+            }
+            stateListAnimator = null
+            elevation = if (primary) dp(2).toFloat() else 0f
+            minimumHeight = dp(if (primary) 54 else 44)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
     }
 
     private fun matchHeight(height: Int) = LinearLayout.LayoutParams(-1, if (height == -2) -2 else dp(height))
