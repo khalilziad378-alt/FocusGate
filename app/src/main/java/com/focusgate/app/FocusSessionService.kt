@@ -19,8 +19,15 @@ class FocusSessionService : Service() {
         override fun run() {
             val endAt = prefs.getLong("session_end_at", 0L)
             val remaining = endAt - System.currentTimeMillis()
-            if (endAt <= 0L || remaining <= 0L) {
+            if (endAt <= 0L) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return
+            }
+            if (remaining <= 0L) {
                 prefs.edit().remove("session_end_at").apply()
+                val manager = getSystemService(NotificationManager::class.java)
+                manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return
@@ -38,6 +45,9 @@ class FocusSessionService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "جلسة التركيز", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(
+                NotificationChannel(COMPLETION_CHANNEL, "انتهاء جلسة التركيز", NotificationManager.IMPORTANCE_DEFAULT)
+            )
         }
     }
 
@@ -68,6 +78,25 @@ class FocusSessionService : Service() {
         return START_STICKY
     }
 
+    private fun buildCompletionNotification(): Notification {
+        val open = Intent(this, MainActivity::class.java)
+        val pending = PendingIntent.getActivity(
+            this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, COMPLETION_CHANNEL)
+        } else {
+            Notification.Builder(this)
+        }
+        return builder
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("انتهت جلسة التركيز")
+            .setContentText("أكملت الوقت المحدد لجلسة المذاكرة.")
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+    }
+
     private fun buildNotification(time: String): Notification {
         val open = Intent(this, MainActivity::class.java)
         val pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -96,5 +125,7 @@ class FocusSessionService : Service() {
         const val ACTION_STOP = "com.focusgate.app.STOP_SESSION"
         private const val CHANNEL_ID = "focus_session"
         private const val NOTIFICATION_ID = 4107
+        private const val COMPLETION_CHANNEL = "focus_session_complete"
+        private const val COMPLETION_NOTIFICATION_ID = 4109
     }
 }
