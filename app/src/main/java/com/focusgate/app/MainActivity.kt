@@ -72,6 +72,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::sessionLabel.isInitialized) {
+            val savedDark = prefs.getBoolean(KEY_DARK, true)
+            if (savedDark != dark) {
+                dark = savedDark
+                buildScreen()
+                loadLaunchableApps()
+            }
             restoreSession()
             updateBlockPermissionUi()
         }
