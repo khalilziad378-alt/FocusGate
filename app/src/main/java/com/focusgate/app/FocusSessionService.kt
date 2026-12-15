@@ -155,7 +155,11 @@ class FocusSessionService : Service() {
             )
             .setContentText(notificationStatusText(time))
             .setContentIntent(pending)
-            .addAction(android.R.drawable.ic_media_pause, "إيقاف الجلسة", stopPending)
+            .addAction(
+                android.R.drawable.ic_media_pause,
+                if ((prefs.getString("focus_mode", "study") ?: "study") == "strict") "خروج طارئ" else "إيقاف الجلسة",
+                stopPending
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
