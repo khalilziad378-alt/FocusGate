@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.net.VpnService
+import android.content.Intent
 import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
@@ -63,6 +65,50 @@ class FocusProfilesActivity : Activity() {
         content.addView(list)
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(page)
+    }
+
+    private fun activateProfile(profile: FocusProfile) {
+        FocusProfileStore.apply(this, profile)
+        if (profile.blockedDomains.isEmpty()) {
+            FocusProfileVpnController.stop(this)
+            Toast.makeText(this, "تم تفعيل الملف الشخصي.", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
+        val consent = FocusProfileVpnController.consentIntent(this)
+        if (consent != null) {
+            pendingProfileVpnStart = true
+            startActivityForResult(consent, REQUEST_PROFILE_VPN)
+        } else {
+            FocusProfileVpnController.startIfAlreadyAuthorized(this)
+            Toast.makeText(this, "تم تفعيل الملف وقائمة المواقع.", Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+
+    private var pendingProfileVpnStart = false
+
+    @Deprecated("Handled for Android VPN consent activity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_PROFILE_VPN) return
+        if (pendingProfileVpnStart && resultCode == RESULT_OK) {
+            val started = FocusProfileVpnController.startIfAlreadyAuthorized(this)
+            Toast.makeText(
+                this,
+                if (started) "تم تفعيل حظر المواقع." else "تعذر تشغيل حظر المواقع؛ راجع إعداداته.",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            Toast.makeText(
+                this,
+                "تم تفعيل الملف، لكن حظر المواقع لم يبدأ لأن إذن VPN لم يُمنح.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        pendingProfileVpnStart = false
+        finish()
     }
 
     private fun promptCreateProfile() {
@@ -141,9 +187,7 @@ class FocusProfilesActivity : Activity() {
             })
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(button("تفعيل", true) {
-                FocusProfileStore.apply(this@FocusProfilesActivity, profile)
-                Toast.makeText(this@FocusProfilesActivity, "تم تفعيل الملف. ارجع إلى الشاشة الرئيسية لبدء الجلسة.", Toast.LENGTH_LONG).show()
-                finish()
+                activateProfile(profile)
             }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
             actions.addView(button("جدولة", false) {
                 showScheduleDialog(profile)
@@ -284,4 +328,8 @@ class FocusProfilesActivity : Activity() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val REQUEST_PROFILE_VPN = 7401
+    }
 }
