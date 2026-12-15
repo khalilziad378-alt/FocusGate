@@ -26,6 +26,23 @@ internal object FocusBlockPolicy {
         "com.google.android.inputmethod.latin"
     )
 
+    fun shouldBlockFromSelection(
+        packageName: String?,
+        ownPackage: String,
+        selectedPackages: Set<String>,
+        blockSelectedPackages: Boolean,
+        essentialPackages: Set<String> = emptySet()
+    ): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        if (packageName == ownPackage) return false
+        if (packageName in essentialPackages || packageName in this.essentialPackages) return false
+        return if (blockSelectedPackages) {
+            packageName in selectedPackages
+        } else {
+            packageName !in selectedPackages
+        }
+    }
+
     fun shouldBlockForMode(
         mode: String,
         packageName: String?,
