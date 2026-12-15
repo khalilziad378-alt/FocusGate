@@ -38,6 +38,7 @@ class FocusSessionService : Service() {
                     handler.postDelayed(this, 1_000L)
                     return
                 }
+                FocusStatsManager.finish(this, completed = true)
                 prefs.edit().remove("session_end_at").apply()
                 val manager = getSystemService(NotificationManager::class.java)
                 manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
@@ -92,6 +93,7 @@ class FocusSessionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            FocusStatsManager.finish(this, completed = false)
             prefs.edit().remove("session_end_at").apply()
             handler.removeCallbacks(tick)
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -102,6 +104,7 @@ class FocusSessionService : Service() {
         if (endAt <= 0L) {
             // A sticky service restart can arrive without an active session.
             startForeground(NOTIFICATION_ID, buildNotification("00:00"))
+            FocusStatsManager.finish(this, completed = false)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
