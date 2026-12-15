@@ -8,14 +8,12 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.util.Locale
 
 class WebsiteBlockerActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
@@ -26,7 +24,6 @@ class WebsiteBlockerActivity : Activity() {
     private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
     private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
     private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
-    private lateinit var root: LinearLayout
     private lateinit var domainInput: EditText
     private lateinit var listContainer: LinearLayout
     private lateinit var statusLabel: TextView
@@ -44,19 +41,6 @@ class WebsiteBlockerActivity : Activity() {
     }
 
     private fun buildScreen() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(18))
-            setBackgroundColor(bg)
-        }
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
-                view.setPadding(dp(20), dp(18) + bars.top, dp(20), dp(18) + bars.bottom)
-            }
-            insets
-        }
-
         val scrollPage = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scrollPage.addView(content, ScrollView.LayoutParams(-1, -2))
@@ -134,7 +118,6 @@ class WebsiteBlockerActivity : Activity() {
             setPadding(dp(2), dp(5), dp(2), dp(12))
         })
 
-        root.addView(content, LinearLayout.LayoutParams(-1, -2))
         setContentView(scrollPage)
         refreshList()
     }
@@ -169,7 +152,7 @@ class WebsiteBlockerActivity : Activity() {
     private fun toggleVpn() {
         if (prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
             startService(Intent(this, VpnDnsBlockService::class.java).setAction(VpnDnsBlockService.ACTION_STOP))
-            refreshList()
+            statusLabel.postDelayed({ refreshList() }, 350)
             return
         }
         if (getDomains().isEmpty()) {
@@ -202,7 +185,7 @@ class WebsiteBlockerActivity : Activity() {
         } catch (_: Exception) {
             Toast.makeText(this, "تعذر بدء خدمة حظر المواقع. تحقق من عدم تشغيل VPN آخر.", Toast.LENGTH_LONG).show()
         }
-        root.postDelayed({ refreshList() }, 700)
+        statusLabel.postDelayed({ refreshList() }, 700)
     }
 
     private fun refreshList() {
