@@ -762,7 +762,7 @@ class MainActivity : Activity() {
         }
         sessionLabel.text = if (active) "الوقت المتبقي\n${formatTime((prefs.getLong(KEY_END_AT,0L)-System.currentTimeMillis()).coerceAtLeast(0L))}" else "جاهز لجلسة جديدة"
         sessionButton.text = if (active) {
-            if (activeMode == MODE_STRICT) "إنهاء اضطراري" else "إنهاء الجلسة"
+            if (activeMode == MODE_STRICT) "طلب إنهاء الجلسة" else "إنهاء الجلسة"
         } else {
             "ابدأ جلسة التركيز · " + (if (pomodoroCheck.isChecked) prefs.getInt(KEY_POMODORO_FOCUS, 25) else duration) + " دقيقة"
         }
