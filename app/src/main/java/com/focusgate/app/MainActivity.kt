@@ -1,7 +1,6 @@
 package com.focusgate.app
 
 import android.app.Activity
-import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -34,6 +33,10 @@ class MainActivity : Activity() {
     private lateinit var sessionButton: Button
     private lateinit var modeSpinner: Spinner
     private lateinit var durationInput: EditText
+    private lateinit var pomodoroCheck: CheckBox
+    private lateinit var pomoFocusInput: EditText
+    private lateinit var pomoBreakInput: EditText
+    private lateinit var pomoRoundsInput: EditText
     private lateinit var appsCardView: LinearLayout
     private lateinit var saveButton: Button
     private lateinit var blockPermissionLabel: TextView
@@ -74,8 +77,15 @@ class MainActivity : Activity() {
         super.onResume()
         if (::sessionLabel.isInitialized) {
             val savedDark = prefs.getBoolean(KEY_DARK, true)
-            if (savedDark != dark) {
-                dark = savedDark
+            val savedMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
+            val savedAllowed = prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()
+            val mustRebuild = savedDark != dark || savedMode != activeMode ||
+                savedAllowed != selectedPackages
+            dark = savedDark
+            activeMode = savedMode
+            if (mustRebuild) {
+                selectedPackages.clear()
+                selectedPackages.addAll(savedAllowed)
                 buildScreen()
                 loadLaunchableApps()
             }
@@ -190,6 +200,49 @@ class MainActivity : Activity() {
             }
         }
         setup.addView(durationInput, matchHeight(48))
+
+        pomodoroCheck = CheckBox(this).apply {
+            text = "تفعيل مؤقت بومودورو"
+            textSize = 14f
+            setTextColor(primaryText)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            isChecked = prefs.getBoolean(KEY_POMODORO_ENABLED, false)
+        }
+        setup.addView(pomodoroCheck)
+        val pomoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun pomoField(hintText: String, value: Int): EditText = EditText(this).apply {
+            hint = hintText
+            setText(value.toString())
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            textSize = 12f
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = GradientDrawable().apply {
+                setColor(bg)
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), line)
+            }
+        }
+        pomoFocusInput = pomoField("تركيز", prefs.getInt(KEY_POMODORO_FOCUS, 25))
+        pomoBreakInput = pomoField("راحة", prefs.getInt(KEY_POMODORO_BREAK, 5))
+        pomoRoundsInput = pomoField("جولات", prefs.getInt(KEY_POMODORO_ROUNDS, 4))
+        pomoRow.addView(pomoFocusInput, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+        pomoRow.addView(pomoBreakInput, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+        pomoRow.addView(pomoRoundsInput, LinearLayout.LayoutParams(0, dp(46), 1f))
+        setup.addView(pomoRow)
+        val updatePomodoroFields = {
+            val enabled = pomodoroCheck.isChecked
+            pomoFocusInput.isEnabled = enabled
+            pomoBreakInput.isEnabled = enabled
+            pomoRoundsInput.isEnabled = enabled
+            durationInput.isEnabled = !enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
+        }
+        pomodoroCheck.setOnCheckedChangeListener { _, _ -> updatePomodoroFields() }
+        updatePomodoroFields()
         root.addView(setup, matchHeight(-2))
 
         modeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -343,7 +396,7 @@ class MainActivity : Activity() {
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
             MODE_DETERMINED -> "وضع الحظر: التطبيقات غير المسموح بها تُعاد للشاشة الرئيسية، وتُقفل تعديلات القائمة حتى انتهاء الجلسة."
-            MODE_STRICT -> "الصرامة الشديدة غير مفعّلة بعد؛ إدارة الجهاز لم تُنفذ أو تُختبر. لن ندّعي أن هذا الوضع يحمي الهاتف حاليًا."
+            MODE_STRICT -> "الوضع الصارم يقفل تعديل إعدادات الجلسة وقائمة السماح حتى انتهاء المؤقت. لا يقفل إعدادات النظام أو الاتصال بالطوارئ، ويظل الإيقاف الاضطراري متاحًا."
             else -> "وضع المذاكرة: مؤقت واستراحات فقط، دون حظر التطبيقات أو المواقع."
         }
         if (::appsCardView.isInitialized) {
@@ -450,30 +503,78 @@ class MainActivity : Activity() {
 
     private fun toggleSession() {
         if (prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()) {
-            stopSession()
+            if (activeMode == MODE_STRICT) {
+                AlertDialog.Builder(this)
+                    .setTitle("إنهاء اضطراري")
+                    .setMessage("سيتم إنهاء جلسة الوضع الصارم الآن وإلغاء حظر التطبيقات المرتبط بها. هل تريد المتابعة؟")
+                    .setPositiveButton("إنهاء الجلسة") { _, _ -> stopSession() }
+                    .setNegativeButton("متابعة الجلسة", null)
+                    .show()
+            } else {
+                stopSession()
+            }
             return
         }
+
         if (activeMode == MODE_STRICT) {
-            val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            val message = if (!dpm.isDeviceOwnerApp(packageName))
-                "الصرامة الشديدة غير متاحة: لم يتم إعداد إدارة الجهاز."
-            else "إدارة الجهاز موجودة، لكن سياسة الحظر لم تُنفّذ أو تُختبر بعد."
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            AlertDialog.Builder(this)
+                .setTitle("تفعيل الوضع الصارم")
+                .setMessage("سيتم قفل تعديل وضع الجلسة وقائمة التطبيقات حتى انتهاء المؤقت. تظل إعدادات النظام والاتصال بالطوارئ متاحة، ويمكنك إنهاء الجلسة اضطراريًا من داخل التطبيق.")
+                .setPositiveButton("بدء الوضع الصارم") { _, _ -> startConfiguredSession() }
+                .setNegativeButton("رجوع", null)
+                .show()
+        } else {
+            startConfiguredSession()
+        }
+    }
+
+    private fun startConfiguredSession() {
+        val pomodoro = pomodoroCheck.isChecked
+        val minutes = if (pomodoro) {
+            pomoFocusInput.text.toString().trim().toIntOrNull()
+        } else {
+            durationInput.text.toString().trim().toIntOrNull()
+        }
+        if (minutes == null || minutes !in 1..if (pomodoro) 180 else 720) {
+            if (pomodoro) pomoFocusInput.error = "أدخل مدة تركيز من 1 إلى 180 دقيقة"
+            else durationInput.error = "أدخل عددًا صحيحًا من 1 إلى 720 دقيقة"
             return
         }
-        val minutes = durationInput.text.toString().trim().toIntOrNull()
-        if (minutes == null || minutes !in 1..720) {
-            durationInput.error = "أدخل عددًا صحيحًا من 1 إلى 720 دقيقة"
+
+        val breakMinutes = pomoBreakInput.text.toString().trim().toIntOrNull() ?: 5
+        val rounds = pomoRoundsInput.text.toString().trim().toIntOrNull() ?: 4
+        if (pomodoro && breakMinutes !in 1..60) {
+            pomoBreakInput.error = "مدة الراحة من 1 إلى 60 دقيقة"
             return
         }
+        if (pomodoro && rounds !in 1..12) {
+            pomoRoundsInput.error = "عدد الجولات من 1 إلى 12"
+            return
+        }
+
         durationInput.error = null
-        prefs.edit().putInt(KEY_DURATION, minutes).apply()
-        if (!isAccessibilityBlockingEnabled()) {
-            Toast.makeText(this, "المؤقت سيعمل، لكن الحظر غير مفعّل حتى تمنح FocusGate إذن إمكانية الوصول.", Toast.LENGTH_LONG).show()
-        } else if (selectedPackages.isEmpty()) {
+        pomoFocusInput.error = null
+        pomoBreakInput.error = null
+        pomoRoundsInput.error = null
+
+        val sessionMinutes = minutes
+        prefs.edit()
+            .putInt(KEY_DURATION, if (pomodoro) sessionMinutes else minutes)
+            .putBoolean(KEY_POMODORO_ENABLED, pomodoro)
+            .putInt(KEY_POMODORO_FOCUS, if (pomodoro) minutes else prefs.getInt(KEY_POMODORO_FOCUS, 25))
+            .putInt(KEY_POMODORO_BREAK, if (pomodoro) breakMinutes else prefs.getInt(KEY_POMODORO_BREAK, 5))
+            .putInt(KEY_POMODORO_ROUNDS, if (pomodoro) rounds else prefs.getInt(KEY_POMODORO_ROUNDS, 4))
+            .putInt(KEY_POMODORO_CURRENT_ROUND, 1)
+            .putBoolean(KEY_POMODORO_IS_BREAK, false)
+            .apply()
+
+        if (activeMode != MODE_STUDY && !isAccessibilityBlockingEnabled()) {
+            Toast.makeText(this, "بدأ المؤقت، لكن حظر التطبيقات غير مفعّل. اضغط «مراجعة إعدادات الحظر» لإكمال التفعيل.", Toast.LENGTH_LONG).show()
+        } else if (activeMode != MODE_STUDY && selectedPackages.isEmpty()) {
             Toast.makeText(this, "قائمة السماح فارغة؛ التطبيقات غير الأساسية ستُعاد للشاشة الرئيسية.", Toast.LENGTH_LONG).show()
         }
-        remainingMs = minutes * 60_000L
+
+        remainingMs = sessionMinutes * 60_000L
         prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs).apply()
         startSessionService()
         startTimer()
@@ -520,11 +621,13 @@ class MainActivity : Activity() {
             override fun onFinish() {
                 timer = null
                 remainingMs = 0L
-                prefs.edit().remove(KEY_END_AT).apply()
-                notifySessionFinished()
-                stopService(Intent(this@MainActivity, FocusSessionService::class.java))
-                renderSession()
-                Toast.makeText(this@MainActivity, "انتهت جلسة التركيز", Toast.LENGTH_LONG).show()
+                // The foreground service owns phase transitions and final completion.
+                sessionLabel.postDelayed({
+                    restoreSession()
+                    if (prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) {
+                        renderSession()
+                    }
+                }, 1_500L)
             }
         }.start()
         renderSession()
@@ -584,12 +687,29 @@ class MainActivity : Activity() {
             timer = null
         }
         val duration = prefs.getInt(KEY_DURATION, 25)
+        val pomoEnabled = prefs.getBoolean(KEY_POMODORO_ENABLED, false)
+        if (active && pomoEnabled) {
+            val round = prefs.getInt(KEY_POMODORO_CURRENT_ROUND, 1)
+            val rounds = prefs.getInt(KEY_POMODORO_ROUNDS, 4)
+            val isBreak = prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
+            countLabel.text = (if (isBreak) "استراحة" else "تركيز") + " · الجولة " + round + "/" + rounds
+        } else {
+            countLabel.text = if (active) "جلسة تركيز نشطة" else "جاهز"
+        }
         sessionLabel.text = if (active) "الوقت المتبقي\n${formatTime((prefs.getLong(KEY_END_AT,0L)-System.currentTimeMillis()).coerceAtLeast(0L))}" else "جاهز لجلسة جديدة"
-        sessionButton.text = if (active) "إنهاء الجلسة" else "ابدأ جلسة التركيز · ${duration} دقيقة"
+        sessionButton.text = if (active) {
+            if (activeMode == MODE_STRICT) "إنهاء اضطراري" else "إنهاء الجلسة"
+        } else {
+            "ابدأ جلسة التركيز · " + (if (pomodoroCheck.isChecked) prefs.getInt(KEY_POMODORO_FOCUS, 25) else duration) + " دقيقة"
+        }
         val editing = !active
         val selectionEditing = !active || activeMode == MODE_STUDY
         modeSpinner.isEnabled = editing
-        durationInput.isEnabled = editing
+        durationInput.isEnabled = editing && !pomodoroCheck.isChecked
+        pomodoroCheck.isEnabled = editing
+        pomoFocusInput.isEnabled = editing && pomodoroCheck.isChecked
+        pomoBreakInput.isEnabled = editing && pomodoroCheck.isChecked
+        pomoRoundsInput.isEnabled = editing && pomodoroCheck.isChecked
         saveButton.isEnabled = editing
         for (i in 0 until listContainer.childCount) {
             val child = listContainer.getChildAt(i)
@@ -618,6 +738,12 @@ class MainActivity : Activity() {
         private const val KEY_MODE = "focus_mode"
         private const val KEY_DURATION = "session_duration_minutes"
         private const val KEY_DARK = "dark_theme"
+        private const val KEY_POMODORO_ENABLED = "pomodoro_enabled"
+        private const val KEY_POMODORO_FOCUS = "pomodoro_focus_minutes"
+        private const val KEY_POMODORO_BREAK = "pomodoro_break_minutes"
+        private const val KEY_POMODORO_ROUNDS = "pomodoro_rounds"
+        private const val KEY_POMODORO_CURRENT_ROUND = "pomodoro_current_round"
+        private const val KEY_POMODORO_IS_BREAK = "pomodoro_is_break"
         private const val COMPLETION_CHANNEL = "focus_session_complete"
         private const val COMPLETION_NOTIFICATION_ID = 4109
     }
