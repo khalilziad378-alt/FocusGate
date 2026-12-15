@@ -2,11 +2,17 @@ package com.focusgate.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.AlarmManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.net.VpnService
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.Manifest
+import android.content.pm.PackageManager
 import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
@@ -32,6 +38,15 @@ class FocusProfilesActivity : Activity() {
         dark = prefs.getBoolean("dark_theme", true)
         buildScreen()
         renderProfiles()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        FocusScheduleManager.scheduleNext(this)
+        if (::list.isInitialized) {
+            buildScreen()
+            renderProfiles()
+        }
     }
 
     private fun buildScreen() {
@@ -61,6 +76,32 @@ class FocusProfilesActivity : Activity() {
             setPadding(0, dp(7), 0, dp(14))
         })
         content.addView(button("حفظ الإعدادات الحالية كملف", true) { promptCreateProfile() })
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = getSystemService(AlarmManager::class.java)
+            val exactGranted = alarmManager.canScheduleExactAlarms()
+            content.addView(TextView(this).apply {
+                text = if (exactGranted) {
+                    "التشغيل التلقائي الدقيق: مسموح. ستبدأ الجلسات المجدولة تلقائيًا عند الموعد، مع مراعاة قيود البطارية."
+                } else {
+                    "التشغيل التلقائي الدقيق غير مسموح. ستصلك رسالة تذكير عند الموعد، وتبدأ الجلسة عند الضغط عليها."
+                }
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(10), 0, dp(5))
+            })
+            if (!exactGranted) {
+                content.addView(button("السماح بالتشغيل التلقائي", false) {
+                    try {
+                        startActivity(
+                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                .setData(Uri.parse("package:" + packageName))
+                        )
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "تعذر فتح إعدادات المنبهات الدقيقة على هذا الجهاز.", Toast.LENGTH_LONG).show()
+                    }
+                })
+            }
+        }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
@@ -293,6 +334,11 @@ class FocusProfilesActivity : Activity() {
                 }
                 FocusProfileStore.update(this, candidate)
                 FocusScheduleManager.scheduleNext(this)
+                if (enabled.isChecked && Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_SCHEDULE_NOTIFICATIONS)
+                }
                 renderProfiles()
                 Toast.makeText(this, if (enabled.isChecked) "تم حفظ الجدول الأسبوعي." else "تم إيقاف الجدولة.", Toast.LENGTH_SHORT).show()
             }
@@ -331,5 +377,6 @@ class FocusProfilesActivity : Activity() {
 
     companion object {
         private const val REQUEST_PROFILE_VPN = 7401
+        private const val REQUEST_SCHEDULE_NOTIFICATIONS = 7402
     }
 }
