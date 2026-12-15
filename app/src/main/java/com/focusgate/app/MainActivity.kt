@@ -535,7 +535,8 @@ class MainActivity : Activity() {
         } else {
             durationInput.text.toString().trim().toIntOrNull()
         }
-        if (minutes == null || minutes !in 1..if (pomodoro) 180 else 720) {
+        val maxMinutes = if (pomodoro) 180 else 720
+        if (minutes == null || minutes !in 1..maxMinutes) {
             if (pomodoro) pomoFocusInput.error = "أدخل مدة تركيز من 1 إلى 180 دقيقة"
             else durationInput.error = "أدخل عددًا صحيحًا من 1 إلى 720 دقيقة"
             return
