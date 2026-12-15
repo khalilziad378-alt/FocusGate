@@ -17,6 +17,8 @@ android {
 
     buildTypes {
         release {
+            // Temporary test signing only; replace with a private release key before public distribution.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
