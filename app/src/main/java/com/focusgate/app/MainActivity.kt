@@ -38,6 +38,9 @@ class MainActivity : Activity() {
     private lateinit var pomoBreakInput: EditText
     private lateinit var pomoRoundsInput: EditText
     private lateinit var appsCardView: LinearLayout
+    private lateinit var appListModeSpinner: Spinner
+    private lateinit var appListTitle: TextView
+    private lateinit var appListDescription: TextView
     private lateinit var saveButton: Button
     private lateinit var blockPermissionLabel: TextView
     private lateinit var blockPermissionButton: Button
@@ -248,6 +251,19 @@ class MainActivity : Activity() {
         updatePomodoroFields()
         root.addView(setup, matchHeight(-2))
 
+        appListModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (timer == null) {
+                    val selectedMode = if (position == 1) MODE_BLOCK_LIST else MODE_ALLOW_LIST
+                    prefs.edit().putString(KEY_APP_LIST_MODE, selectedMode).apply()
+                    updateAppListModeInfo()
+                    renderAppList(appSearch.text.toString())
+                }
+            }
+        }
+        updateAppListModeInfo()
+
         modeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -289,7 +305,8 @@ class MainActivity : Activity() {
 
         appsCardView = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        appHeader.addView(sectionLabel("التطبيقات المسموح بها أثناء الجلسة"), LinearLayout.LayoutParams(0,-2,1f))
+        appListTitle = sectionLabel("قائمة التطبيقات")
+        appHeader.addView(appListTitle, LinearLayout.LayoutParams(0,-2,1f))
         saveButton = Button(this).apply {
             styleButton(this, false)
             text = "حفظ"
@@ -298,6 +315,20 @@ class MainActivity : Activity() {
         }
         appHeader.addView(saveButton)
         appsCardView.addView(appHeader)
+
+        appsCardView.addView(sectionLabel("طريقة تحديد التطبيقات"))
+        appListModeSpinner = Spinner(this).apply {
+            adapter = themedAdapter(listOf("السماح بالتطبيقات المحددة فقط", "حظر التطبيقات المحددة فقط"))
+            setSelection(if (prefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) == MODE_BLOCK_LIST) 1 else 0)
+        }
+        appsCardView.addView(appListModeSpinner, matchHeight(48))
+        appListDescription = TextView(this).apply {
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, dp(8))
+        }
+        appsCardView.addView(appListDescription)
+
         blockPermissionLabel = TextView(this).apply {
             textSize = 12f
             setTextColor(secondaryText)
@@ -310,12 +341,6 @@ class MainActivity : Activity() {
             setOnClickListener { showAccessibilitySetupDialog() }
         }
         appsCardView.addView(blockPermissionButton, matchHeight(44))
-        appsCardView.addView(TextView(this).apply {
-            text = "علّم التطبيقات التي تريد السماح بها أثناء الجلسة. التطبيقات غير المحددة ستُعاد إلى الشاشة الرئيسية. الهاتف والإعدادات وتطبيق FocusGate تظل متاحة."
-            textSize = 11f
-            setTextColor(secondaryText)
-            setPadding(0, dp(5), 0, dp(8))
-        })
         countLabel.text = "التطبيقات المختارة: 0"
         appSearch = EditText(this).apply {
             hint = "ابحث عن تطبيق..."
@@ -438,7 +463,11 @@ class MainActivity : Activity() {
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             val check = CheckBox(this).apply {
                 isChecked = selectedPackages.contains(pkg)
-                contentDescription = "السماح بتطبيق ${label.text}"
+                contentDescription = if (isBlockListMode()) {
+                    "حظر تطبيق ${label.text}"
+                } else {
+                    "السماح بتطبيق ${label.text}"
+                }
                 isEnabled = canEditSelection()
                 buttonTintList = android.content.res.ColorStateList.valueOf(accent)
                 setOnCheckedChangeListener { _, checked ->
@@ -496,6 +525,20 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun isBlockListMode(): Boolean =
+        (prefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) ?: MODE_ALLOW_LIST) == MODE_BLOCK_LIST
+
+    private fun updateAppListModeInfo() {
+        if (!::appListModeSpinner.isInitialized || !::appListDescription.isInitialized) return
+        if (isBlockListMode()) {
+            appListTitle.text = "التطبيقات المحظورة أثناء الجلسة"
+            appListDescription.text = "ضع علامة على التطبيقات التي تريد حظرها. بقية التطبيقات تظل متاحة، باستثناء التطبيقات الأساسية التي تبقى متاحة دائمًا."
+        } else {
+            appListTitle.text = "التطبيقات المسموح بها أثناء الجلسة"
+            appListDescription.text = "ضع علامة على التطبيقات التي تريد السماح بها. التطبيقات الأخرى ستُعاد إلى الشاشة الرئيسية، مع استثناءات النظام والطوارئ."
+        }
+    }
+
     private fun canEditSelection(): Boolean {
         val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
         return !active || activeMode == MODE_STUDY
@@ -505,7 +548,10 @@ class MainActivity : Activity() {
 
     private fun saveSelection() {
         if (timer != null) return
-        prefs.edit().putStringSet(KEY_ALLOWED, selectedPackages.toSet()).apply()
+        prefs.edit()
+            .putStringSet(KEY_ALLOWED, selectedPackages.toSet())
+            .putString(KEY_APP_LIST_MODE, if (isBlockListMode()) MODE_BLOCK_LIST else MODE_ALLOW_LIST)
+            .apply()
         Toast.makeText(this, "تم حفظ قائمة التطبيقات", Toast.LENGTH_SHORT).show()
     }
 
@@ -787,6 +833,7 @@ class MainActivity : Activity() {
         val editing = !active
         val selectionEditing = !active || activeMode == MODE_STUDY
         modeSpinner.isEnabled = editing
+        appListModeSpinner.isEnabled = editing
         durationInput.isEnabled = editing && !pomodoroCheck.isChecked
         pomodoroCheck.isEnabled = editing
         pomoFocusInput.isEnabled = editing && pomodoroCheck.isChecked
@@ -810,6 +857,7 @@ class MainActivity : Activity() {
             prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY,
             prefs.getInt(KEY_DURATION, 25).toString(),
             allowed,
+            prefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) ?: MODE_ALLOW_LIST,
             prefs.getBoolean(KEY_POMODORO_ENABLED, false).toString(),
             prefs.getInt(KEY_POMODORO_FOCUS, 25).toString(),
             prefs.getInt(KEY_POMODORO_BREAK, 5).toString(),
@@ -829,6 +877,9 @@ class MainActivity : Activity() {
         private const val MODE_DETERMINED = "determined"
         private const val MODE_STRICT = "strict"
         private const val KEY_ALLOWED = "allowed_packages"
+        private const val KEY_APP_LIST_MODE = "app_list_mode"
+        private const val MODE_ALLOW_LIST = "allow"
+        private const val MODE_BLOCK_LIST = "block"
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_DURATION = "session_duration_minutes"
