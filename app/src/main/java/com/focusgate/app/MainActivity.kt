@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.view.Gravity
@@ -16,6 +17,7 @@ import java.util.Locale
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private val selectedPackages = linkedSetOf<String>()
+    private lateinit var root: LinearLayout
     private lateinit var listContainer: LinearLayout
     private lateinit var countLabel: TextView
     private lateinit var sessionLabel: TextView
@@ -24,130 +26,188 @@ class MainActivity : Activity() {
     private lateinit var durationSpinner: Spinner
     private lateinit var saveButton: Button
     private lateinit var modeInfo: TextView
+    private lateinit var themeButton: Button
     private var timer: CountDownTimer? = null
     private var remainingMs = 0L
     private var activeMode = MODE_STUDY
+    private var dark = false
+
+    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
+    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
+    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
+    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
+    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
+    private val line get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        dark = getSharedPreferences("focusgate_settings", MODE_PRIVATE).getBoolean(KEY_DARK, false)
+        setTheme(if (dark) com.focusgate.app.R.style.AppTheme_Dark else com.focusgate.app.R.style.AppTheme)
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
-        remainingMs = prefs.getLong(KEY_REMAINING, 0L)
         activeMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
         buildScreen()
         loadLaunchableApps()
-        renderSession()
+        restoreSession()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::sessionLabel.isInitialized && prefs.getLong(KEY_END_AT, 0L) > 0L) restoreSession()
     }
 
     override fun onDestroy() {
         timer?.cancel()
+        timer = null
         super.onDestroy()
     }
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(10))
-            layoutParams = ViewGroup.LayoutParams(-1, -1)
+            setPadding(dp(18), dp(14), dp(18), dp(12))
+            setBackgroundColor(bg)
         }
-        root.addView(TextView(this).apply {
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+        }
+        header.addView(TextView(this).apply {
             text = "FocusGate"
-            textSize = 26f
+            textSize = 27f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(0xFF17213A.toInt())
-        })
+            setTextColor(primaryText)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        themeButton = Button(this).apply {
+            text = if (dark) "☀ فاتح" else "☾ داكن"
+            textSize = 12f
+            setOnClickListener {
+                prefs.edit().putBoolean(KEY_DARK, !dark).apply()
+                recreate()
+            }
+        }
+        header.addView(themeButton)
+        root.addView(header)
         root.addView(TextView(this).apply {
-            text = "حدد وضع التركيز والتطبيقات المسموح بها قبل بدء الجلسة."
-            textSize = 14f
-            setTextColor(0xFF596579.toInt())
-            setPadding(0, dp(5), 0, dp(8))
+            text = "مساحة هادئة لجلسات تركيز أكثر انتظامًا"
+            textSize = 13f
+            setTextColor(secondaryText)
+            setPadding(0, dp(2), 0, dp(12))
         })
 
-        root.addView(sectionLabel("وضع التركيز"))
+        val setup = card()
+        setup.addView(sectionLabel("وضع التركيز"))
         modeSpinner = Spinner(this)
         val modes = listOf("وضع المذاكرة — تذكير ومؤقت", "الوضع الصارف — التزام أقوى داخل التطبيق", "الصرامة الشديدة — تتطلب إعداد إدارة الجهاز")
-        modeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
+        modeSpinner.adapter = themedAdapter(modes)
         modeSpinner.setSelection(modeIndex(activeMode))
-        root.addView(modeSpinner, LinearLayout.LayoutParams(-1, dp(48)))
+        setup.addView(modeSpinner, matchHeight(48))
         modeInfo = TextView(this).apply {
             textSize = 12f
-            setTextColor(0xFF596579.toInt())
-            setPadding(0, dp(4), 0, dp(8))
+            setTextColor(secondaryText)
+            setPadding(0, dp(6), 0, dp(8))
         }
-        root.addView(modeInfo)
+        setup.addView(modeInfo)
+        setup.addView(sectionLabel("مدة الجلسة"))
+        durationSpinner = Spinner(this)
+        durationSpinner.adapter = themedAdapter(listOf("25 دقيقة", "45 دقيقة", "60 دقيقة", "90 دقيقة"))
+        val savedDuration = prefs.getInt(KEY_DURATION, 25)
+        durationSpinner.setSelection(listOf(25,45,60,90).indexOf(savedDuration).coerceAtLeast(0))
+        setup.addView(durationSpinner, matchHeight(44))
+        root.addView(setup, matchHeight(-2))
+
         modeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 if (timer == null) {
-                    activeMode = when (position) {
-                        1 -> MODE_DETERMINED
-                        2 -> MODE_STRICT
-                        else -> MODE_STUDY
-                    }
+                    activeMode = when(position) { 1 -> MODE_DETERMINED; 2 -> MODE_STRICT; else -> MODE_STUDY }
                     prefs.edit().putString(KEY_MODE, activeMode).apply()
                     updateModeInfo()
-                    renderSession()
                 }
             }
         }
 
-        root.addView(sectionLabel("مدة الجلسة"))
-        durationSpinner = Spinner(this)
-        durationSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-            listOf("25 دقيقة", "45 دقيقة", "60 دقيقة", "90 دقيقة"))
-        val savedDuration = prefs.getInt(KEY_DURATION, 25)
-        durationSpinner.setSelection(listOf(25, 45, 60, 90).indexOf(savedDuration).coerceAtLeast(0))
-        root.addView(durationSpinner, LinearLayout.LayoutParams(-1, dp(44)))
-
+        val sessionCard = card()
         countLabel = TextView(this).apply {
-            textSize = 14f
-            setTextColor(0xFF355CDE.toInt())
-            setPadding(0, dp(5), 0, dp(5))
-        }
-        root.addView(countLabel)
-        sessionLabel = TextView(this).apply {
-            textSize = 19f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(0xFF17213A.toInt())
+            textSize = 13f
+            setTextColor(accent)
             gravity = Gravity.CENTER
-            setPadding(0, dp(7), 0, dp(5))
         }
-        root.addView(sessionLabel)
-        sessionButton = Button(this)
-        sessionButton.setOnClickListener { toggleSession() }
-        root.addView(sessionButton, LinearLayout.LayoutParams(-1, dp(48)))
+        sessionCard.addView(countLabel)
+        sessionLabel = TextView(this).apply {
+            textSize = 30f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(10))
+        }
+        sessionCard.addView(sessionLabel)
+        sessionButton = Button(this).apply {
+            textSize = 15f
+            setOnClickListener { toggleSession() }
+        }
+        sessionCard.addView(sessionButton, matchHeight(50))
+        root.addView(sessionCard, matchHeight(-2))
 
+        val appsCard = card()
+        val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        appHeader.addView(sectionLabel("التطبيقات المسموح بها"), LinearLayout.LayoutParams(0,-2,1f))
         saveButton = Button(this).apply {
-            text = "حفظ التطبيقات المسموح بها"
+            text = "حفظ"
+            textSize = 12f
             setOnClickListener { saveSelection() }
         }
-        root.addView(saveButton, LinearLayout.LayoutParams(-1, dp(44)))
-
+        appHeader.addView(saveButton)
+        appsCard.addView(appHeader)
+        countLabel.text = "التطبيقات المسموح بها: 0"
         val scroll = ScrollView(this)
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listContainer)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        appsCard.addView(scroll, LinearLayout.LayoutParams(-1, dp(260)))
+        root.addView(appsCard, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(TextView(this).apply {
-            text = "تنبيه: هذه النسخة تنظم الجلسة والاختيارات فقط. حظر التطبيقات وإدارة الجهاز لم يُفعّلا بعد."
-            textSize = 11f
-            setTextColor(0xFF8A4B10.toInt())
+            text = "ملاحظة: حظر التطبيقات وإدارة الجهاز لم يُفعّلا بعد."
+            textSize = 10f
+            setTextColor(secondaryText)
             gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, 0)
+            setPadding(0, dp(8), 0, 0)
         })
         setContentView(root)
         updateModeInfo()
+        renderSession()
+    }
+
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = GradientDrawable().apply {
+            setColor(surface)
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), line)
+        }
+        elevation = dp(2).toFloat()
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = dp(10)
+        layoutParams = lp
     }
 
     private fun sectionLabel(value: String) = TextView(this).apply {
         text = value
         textSize = 14f
         setTypeface(null, Typeface.BOLD)
-        setTextColor(0xFF27344D.toInt())
+        setTextColor(primaryText)
+        setPadding(0, dp(2), 0, dp(3))
     }
 
+    private fun themedAdapter(items: List<String>) = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items).also {
+        it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+    }
+
+    private fun matchHeight(height: Int) = LinearLayout.LayoutParams(-1, if (height == -2) -2 else dp(height))
+
     private fun updateModeInfo() {
-        modeInfo.text = when (activeMode) {
+        modeInfo.text = when(activeMode) {
             MODE_DETERMINED -> "يمنع تعديل الاختيارات أثناء المؤقت، مع بقاء إمكانية إيقاف الجلسة."
-            MODE_STRICT -> "غير مفعّل بعد: يحتاج إعداد Device Owner وتنفيذ واختبار سياسة السماح بالتطبيقات."
+            MODE_STRICT -> "غير مفعّل بعد: يحتاج إعداد إدارة الجهاز وتنفيذ سياسة السماح بالتطبيقات."
             else -> "مؤقت وتذكير بسيطان؛ يمكنك تعديل اختياراتك وإيقاف الجلسة."
         }
     }
@@ -155,8 +215,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun loadLaunchableApps() {
         listContainer.removeAllViews()
-        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
-            .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
         val apps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
@@ -166,7 +225,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(5), 0, dp(5))
+                setPadding(dp(2), dp(7), dp(2), dp(7))
             }
             row.addView(ImageView(this).apply {
                 setImageDrawable(info.loadIcon(packageManager))
@@ -175,14 +234,15 @@ class MainActivity : Activity() {
             val label = TextView(this).apply {
                 text = info.loadLabel(packageManager).toString()
                 textSize = 14f
-                setTextColor(0xFF20283A.toInt())
-                setPadding(dp(8), 0, dp(4), 0)
+                setTextColor(primaryText)
+                setPadding(dp(10), 0, dp(4), 0)
             }
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             val check = CheckBox(this).apply {
                 isChecked = selectedPackages.contains(pkg)
                 contentDescription = "السماح بتطبيق ${label.text}"
                 isEnabled = timer == null
+                buttonTintList = android.content.res.ColorStateList.valueOf(accent)
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
                     updateCount()
@@ -191,13 +251,12 @@ class MainActivity : Activity() {
             row.addView(check)
             row.setOnClickListener { if (timer == null) check.isChecked = !check.isChecked }
             listContainer.addView(row)
-            listContainer.addView(View(this).apply { setBackgroundColor(0xFFE8EBF1.toInt()) },
-                LinearLayout.LayoutParams(-1, dp(1)))
+            listContainer.addView(View(this).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
         updateCount()
     }
 
-    private fun updateCount() { countLabel.text = "التطبيقات المسموح بها: ${selectedPackages.size}" }
+    private fun updateCount() { countLabel.text = "التطبيقات المختارة: ${selectedPackages.size}" }
 
     private fun saveSelection() {
         if (timer != null) return
@@ -206,44 +265,53 @@ class MainActivity : Activity() {
     }
 
     private fun toggleSession() {
-        if (timer != null) {
-            timer?.cancel()
-            timer = null
-            remainingMs = 0L
-            prefs.edit().remove(KEY_REMAINING).apply()
-            loadLaunchableApps()
-            renderSession()
-            Toast.makeText(this, "تم إيقاف الجلسة", Toast.LENGTH_SHORT).show()
+        if (prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()) {
+            stopSession()
             return
         }
         if (activeMode == MODE_STRICT) {
             val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            if (!dpm.isDeviceOwnerApp(packageName)) {
-                Toast.makeText(this, "وضع الصرامة الشديدة غير متاح: لم يتم إعداد التطبيق كمالك للجهاز بعد.", Toast.LENGTH_LONG).show()
-                return
-            }
-            Toast.makeText(this, "إدارة الجهاز موجودة، لكن سياسة الحظر لم تُنفّذ أو تُختبر بعد.", Toast.LENGTH_LONG).show()
+            val message = if (!dpm.isDeviceOwnerApp(packageName))
+                "الصرامة الشديدة غير متاحة: لم يتم إعداد إدارة الجهاز."
+            else "إدارة الجهاز موجودة، لكن سياسة الحظر لم تُنفّذ أو تُختبر بعد."
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             return
         }
-        val minutes = listOf(25, 45, 60, 90)[durationSpinner.selectedItemPosition]
+        val minutes = listOf(25,45,60,90)[durationSpinner.selectedItemPosition]
         prefs.edit().putInt(KEY_DURATION, minutes).apply()
         remainingMs = minutes * 60_000L
-        prefs.edit().putLong(KEY_REMAINING, remainingMs).apply()
+        prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs).apply()
+        startTimer()
+    }
+
+    private fun restoreSession() {
+        val end = prefs.getLong(KEY_END_AT, 0L)
+        if (end <= 0L) { remainingMs = 0L; renderSession(); return }
+        remainingMs = end - System.currentTimeMillis()
+        if (remainingMs <= 0L) {
+            prefs.edit().remove(KEY_END_AT).apply()
+            timer = null
+            remainingMs = 0L
+            renderSession()
+            return
+        }
         startTimer()
     }
 
     private fun startTimer() {
         timer?.cancel()
+        val end = prefs.getLong(KEY_END_AT, 0L)
+        remainingMs = end - System.currentTimeMillis()
+        if (remainingMs <= 0L) { stopSession(); return }
         timer = object : CountDownTimer(remainingMs, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
-                remainingMs = millisUntilFinished
+                remainingMs = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
                 renderSession()
             }
             override fun onFinish() {
                 timer = null
                 remainingMs = 0L
-                prefs.edit().remove(KEY_REMAINING).apply()
-                loadLaunchableApps()
+                prefs.edit().remove(KEY_END_AT).apply()
                 renderSession()
                 Toast.makeText(this@MainActivity, "انتهت جلسة التركيز", Toast.LENGTH_LONG).show()
             }
@@ -251,38 +319,42 @@ class MainActivity : Activity() {
         renderSession()
     }
 
+    private fun stopSession() {
+        timer?.cancel()
+        timer = null
+        remainingMs = 0L
+        prefs.edit().remove(KEY_END_AT).apply()
+        loadLaunchableApps()
+        renderSession()
+        Toast.makeText(this, "تم إيقاف الجلسة", Toast.LENGTH_SHORT).show()
+    }
+
     private fun renderSession() {
-        val active = timer != null
+        val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
+        if (!active) timer = null
         val duration = prefs.getInt(KEY_DURATION, 25)
-        sessionLabel.text = if (active) "الوقت المتبقي: ${formatTime(remainingMs)}" else "مدة الجلسة: ${duration} دقيقة"
-        sessionButton.text = if (active) "إيقاف الجلسة" else "ابدأ جلسة التركيز"
+        sessionLabel.text = if (active) "الوقت المتبقي\n${formatTime((prefs.getLong(KEY_END_AT,0L)-System.currentTimeMillis()).coerceAtLeast(0L))}" else "جاهز لجلسة جديدة"
+        sessionButton.text = if (active) "إنهاء الجلسة" else "ابدأ جلسة التركيز · ${duration} دقيقة"
         val editing = !active
         modeSpinner.isEnabled = editing
         durationSpinner.isEnabled = editing
         saveButton.isEnabled = editing
-        if (::listContainer.isInitialized) {
-            for (i in 0 until listContainer.childCount) {
-                val child = listContainer.getChildAt(i)
-                if (child is LinearLayout && child.childCount > 1 && child.getChildAt(1) is TextView) {
-                    val checkbox = child.getChildAt(child.childCount - 1)
-                    if (checkbox is CheckBox) checkbox.isEnabled = editing
-                }
+        for (i in 0 until listContainer.childCount) {
+            val child = listContainer.getChildAt(i)
+            if (child is LinearLayout && child.childCount > 1) {
+                val checkbox = child.getChildAt(child.childCount - 1)
+                if (checkbox is CheckBox) checkbox.isEnabled = editing
                 child.isEnabled = editing
             }
         }
+        updateCount()
     }
 
-    private fun modeIndex(mode: String) = when (mode) {
-        MODE_DETERMINED -> 1
-        MODE_STRICT -> 2
-        else -> 0
-    }
-
+    private fun modeIndex(mode: String) = when(mode) { MODE_DETERMINED -> 1; MODE_STRICT -> 2; else -> 0 }
     private fun formatTime(ms: Long): String {
         val total = (ms / 1000L).coerceAtLeast(0L)
         return String.format(Locale.getDefault(), "%02d:%02d", total / 60L, total % 60L)
     }
-
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
@@ -290,8 +362,9 @@ class MainActivity : Activity() {
         private const val MODE_DETERMINED = "determined"
         private const val MODE_STRICT = "strict"
         private const val KEY_ALLOWED = "allowed_packages"
-        private const val KEY_REMAINING = "remaining_session_ms"
+        private const val KEY_END_AT = "session_end_at"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_DURATION = "session_duration_minutes"
+        private const val KEY_DARK = "dark_theme"
     }
 }
