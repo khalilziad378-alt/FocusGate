@@ -2,10 +2,12 @@ package com.focusgate.app
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
-import android.widget.Toast
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 
 /**
  * Watches foreground package changes for active focus sessions and explicitly
@@ -16,6 +18,26 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedPackage: String? = null
     private var lastBlockedAt = 0L
     private var lastForegroundPackage: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val usageLimitPoller = object : Runnable {
+        override fun run() {
+            val target = lastForegroundPackage
+            if (!target.isNullOrBlank() &&
+                !isSafetyExempt(target) &&
+                UsageLimitManager.isLimitReached(applicationContext, target)
+            ) {
+                blockForegroundPackage(target, "بلوغ الحد اليومي")
+            }
+            handler.postDelayed(this, USAGE_LIMIT_POLL_MS)
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        handler.removeCallbacks(usageLimitPoller)
+        handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -31,40 +53,40 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             UsageLimitManager.recordLaunch(applicationContext, foregroundPackage)
         }
 
-        val safetyExempt = !FocusBlockPolicy.shouldBlock(
-            foregroundPackage,
-            packageName,
-            emptySet(),
-            essentialPackages()
-        )
-        val usageLimitBlocked = !safetyExempt &&
+        val usageLimitBlocked = !isSafetyExempt(foregroundPackage) &&
             UsageLimitManager.isLimitReached(applicationContext, foregroundPackage)
         val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlock(
             foregroundPackage,
             packageName,
-            sessionPrefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet(),
+            sessionPrefs.getString(KEY_ALLOWED, emptySet()) ?: emptySet(),
             essentialPackages()
         )
 
-        if (!sessionBlocked && !usageLimitBlocked) {
+        if (sessionBlocked || usageLimitBlocked) {
+            blockForegroundPackage(
+                foregroundPackage,
+                if (usageLimitBlocked) "بلوغ الحد اليومي" else "جلسة التركيز"
+            )
+        } else {
             lastBlockedPackage = null
-            return
         }
+    }
 
+    private fun isSafetyExempt(target: String): Boolean =
+        !FocusBlockPolicy.shouldBlock(target, packageName, emptySet(), essentialPackages())
+
+    private fun blockForegroundPackage(target: String, reason: String) {
         val now = System.currentTimeMillis()
-        if (foregroundPackage == lastBlockedPackage && now - lastBlockedAt < DEBOUNCE_MS) {
-            return
-        }
+        if (target == lastBlockedPackage && now - lastBlockedAt < DEBOUNCE_MS) return
 
-        lastBlockedPackage = foregroundPackage
+        lastBlockedPackage = target
         lastBlockedAt = now
-
         Toast.makeText(
             applicationContext,
-            "هذا التطبيق محظور حاليًا بسبب جلسة التركيز أو بلوغ الحد اليومي.",
+            "تم إيقاف التطبيق بسبب $reason.",
             Toast.LENGTH_SHORT
         ).show()
-        // Return to the launcher instead of closing or taking control of the other app.
+        // Return to the launcher; do not close apps or interfere with emergency/system screens.
         performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
@@ -104,6 +126,11 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         // No spoken or audible feedback is produced by this service.
     }
 
+    override fun onDestroy() {
+        handler.removeCallbacks(usageLimitPoller)
+        super.onDestroy()
+    }
+
     companion object {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_END_AT = "session_end_at"
@@ -111,5 +138,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val KEY_MODE = "focus_mode"
         private const val MODE_STUDY = "study"
         private const val DEBOUNCE_MS = 900L
+        private const val USAGE_LIMIT_POLL_MS = 15_000L
     }
 }
