@@ -5,6 +5,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
+import android.view.inputmethod.InputMethodManager
 
 /**
  * Watches only foreground package changes while a focus session is active.
@@ -70,6 +71,20 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         addResolvedPackage(Intent(Settings.ACTION_SETTINGS))
         addResolvedPackage(Intent(Intent.ACTION_DIAL))
         addResolvedPackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+
+        // Keep every enabled input method available so the user can always type.
+        try {
+            val inputManager = getSystemService(InputMethodManager::class.java)
+            inputManager?.enabledInputMethodList?.forEach { method ->
+                packages.add(method.packageName)
+            }
+        } catch (_: Exception) {
+            val defaultIme = Settings.Secure.getString(
+                contentResolver,
+                Settings.Secure.DEFAULT_INPUT_METHOD
+            )?.substringBefore('/')
+            if (!defaultIme.isNullOrBlank()) packages.add(defaultIme)
+        }
 
         return packages
     }
