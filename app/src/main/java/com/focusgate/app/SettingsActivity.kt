@@ -39,7 +39,7 @@ class SettingsActivity : Activity() {
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(content, ScrollView.LayoutParams(-1, -2))
+        scroll.addView(content, android.view.ViewGroup.LayoutParams(-1, -2))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
