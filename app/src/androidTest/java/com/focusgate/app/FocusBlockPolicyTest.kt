@@ -270,6 +270,7 @@ class FocusBlockPolicyTest {
         try {
             val profile = FocusProfileStore.createFromCurrent(context, "اختبار بومودورو")
                 .copy(
+                    appListMode = "block",
                     pomodoroEnabled = true,
                     focusMinutes = 40,
                     breakMinutes = 8,
@@ -281,7 +282,8 @@ class FocusBlockPolicyTest {
             FocusProfileStore.update(context, profile)
             val saved = FocusProfileStore.all(context).firstOrNull { it.id == profile.id }
             assertNotNull(saved)
-            assertEquals(40, saved!!.focusMinutes)
+            assertEquals("block", saved!!.appListMode)
+            assertEquals(40, saved.focusMinutes)
             assertEquals(8, saved.breakMinutes)
             assertEquals(3, saved.rounds)
             assertEquals(510, saved.scheduleTimeMinutes)
