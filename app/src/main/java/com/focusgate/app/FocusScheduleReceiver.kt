@@ -1,12 +1,18 @@
 package com.focusgate.app
 
 import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
 import java.util.Calendar
 
 object FocusScheduleManager {
@@ -35,12 +41,18 @@ object FocusScheduleManager {
         newlyScheduled.forEach { (_, value) ->
             val (profile, triggerAt) = value
             val operation = profilePendingIntent(context, profile.id)
+            val canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                alarmManager.canScheduleExactAlarms()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                // Inexact alarms are intentional: study schedules do not require
-                // alarm-clock precision and avoid requesting exact-alarm access.
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+                if (canUseExact) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+                } else {
+                    // Without exact-alarm access this becomes a reminder, not a
+                    // guaranteed background foreground-service start.
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+                }
             } else {
-                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, operation)
             }
         }
 
@@ -132,12 +144,69 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             val profile = FocusProfileStore.all(context).firstOrNull {
                 it.id == id && it.scheduleEnabled
             }
-            if (profile != null) startProfile(context, profile)
+            if (profile != null) {
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val canAutoStart = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    alarmManager.canScheduleExactAlarms()
+                if (canAutoStart) {
+                    startProfile(context, profile)
+                } else {
+                    postScheduledReminder(context, profile)
+                }
+            }
             FocusScheduleManager.scheduleNext(context)
         }
     }
 
-    private fun startProfile(context: Context, profile: FocusProfile) {
+    private fun postScheduledReminder(context: Context, profile: FocusProfile) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    SCHEDULE_CHANNEL,
+                    "مواعيد جلسات FocusGate",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+            )
+        }
+
+        val open = Intent(context, ScheduledStartActivity::class.java).apply {
+            putExtra(FocusScheduleManager.EXTRA_PROFILE_ID, profile.id)
+            data = Uri.parse("focusgate://start-reminder/" + profile.id)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            profile.id.hashCode(),
+            open,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(context, SCHEDULE_CHANNEL)
+        } else {
+            Notification.Builder(context)
+        }
+        manager.notify(
+            profile.id.hashCode(),
+            builder
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("حان موعد " + profile.name)
+                .setContentText("اضغط لفتح FocusGate وبدء الجلسة. فعّل المنبّهات الدقيقة للتشغيل التلقائي.")
+                .setContentIntent(pending)
+                .addAction(android.R.drawable.ic_media_play, "بدء الجلسة", pending)
+                .setAutoCancel(true)
+                .build()
+        )
+    }
+
+    companion object {
+        private const val SCHEDULE_CHANNEL = "scheduled_focus_profiles"
+    }
+\n    private fun startProfile(context: Context, profile: FocusProfile) {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val existingEnd = prefs.getLong("session_end_at", 0L)
         // A scheduled profile never silently replaces a session the user started.
