@@ -2,7 +2,8 @@ package com.focusgate.app
 
 /**
  * Pure package policy shared by the accessibility service and tests.
- * Only explicitly selected apps and essential system destinations remain open.
+ * Supports selected-app allowlists and blocklists while keeping essential
+ * system destinations and the app itself available in either policy.
  */
 internal object FocusBlockPolicy {
     val essentialPackages = setOf(
