@@ -73,6 +73,45 @@ class SettingsActivity : Activity() {
             })
         })
 
+        content.addView(section("التركيز والأتمتة"))
+        content.addView(card().apply {
+            addView(TextView(this@SettingsActivity).apply {
+                text = "ملفات التركيز والجداول"
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+            })
+            addView(TextView(this@SettingsActivity).apply {
+                text = "احفظ إعدادات مختلفة للمذاكرة والحظر، وجدول تفعيلها في أيام وأوقات تختارها."
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(4), 0, dp(8))
+            })
+            addView(Button(this@SettingsActivity).apply {
+                styleButton(this, false)
+                text = "إدارة الملفات الشخصية"
+                setOnClickListener { startActivity(Intent(this@SettingsActivity, FocusProfilesActivity::class.java)) }
+            })
+            addView(TextView(this@SettingsActivity).apply {
+                text = "حدود الاستخدام اليومية"
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+                setPadding(0, dp(10), 0, 0)
+            })
+            addView(TextView(this@SettingsActivity).apply {
+                text = "حدد وقتًا يوميًا أو عدد مرات فتح لكل تطبيق، مع صلاحية إحصائيات الاستخدام."
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(4), 0, dp(8))
+            })
+            addView(Button(this@SettingsActivity).apply {
+                styleButton(this, false)
+                text = "إدارة حدود الاستخدام"
+                setOnClickListener { startActivity(Intent(this@SettingsActivity, UsageLimitsActivity::class.java)) }
+            })
+        })
+
         content.addView(section("الأذونات والخدمات"))
         content.addView(card().apply {
             addView(TextView(this@SettingsActivity).apply {
