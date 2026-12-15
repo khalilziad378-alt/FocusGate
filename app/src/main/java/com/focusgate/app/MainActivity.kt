@@ -401,12 +401,49 @@ class MainActivity : Activity() {
                 timer = null
                 remainingMs = 0L
                 prefs.edit().remove(KEY_END_AT).apply()
+                notifySessionFinished()
                 stopService(Intent(this@MainActivity, FocusSessionService::class.java))
                 renderSession()
                 Toast.makeText(this@MainActivity, "انتهت جلسة التركيز", Toast.LENGTH_LONG).show()
             }
         }.start()
         renderSession()
+    }
+
+    private fun notifySessionFinished() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                android.app.NotificationChannel(
+                    COMPLETION_CHANNEL,
+                    "انتهاء جلسة التركيز",
+                    android.app.NotificationManager.IMPORTANCE_DEFAULT
+                )
+            )
+        }
+        val openIntent = Intent(this, MainActivity::class.java)
+        val pending = android.app.PendingIntent.getActivity(
+            this, 2, openIntent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            android.app.Notification.Builder(this, COMPLETION_CHANNEL)
+        } else {
+            android.app.Notification.Builder(this)
+        }
+        manager.notify(
+            COMPLETION_NOTIFICATION_ID,
+            builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("انتهت جلسة التركيز")
+                .setContentText("أكملت الوقت المحدد لجلسة المذاكرة.")
+                .setContentIntent(pending)
+                .setAutoCancel(true)
+                .build()
+        )
     }
 
     private fun stopSession() {
@@ -461,5 +498,7 @@ class MainActivity : Activity() {
         private const val KEY_MODE = "focus_mode"
         private const val KEY_DURATION = "session_duration_minutes"
         private const val KEY_DARK = "dark_theme"
+        private const val COMPLETION_CHANNEL = "focus_session_complete"
+        private const val COMPLETION_NOTIFICATION_ID = 4109
     }
 }
