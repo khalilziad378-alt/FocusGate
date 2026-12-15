@@ -639,7 +639,10 @@ class MainActivity : Activity() {
         }
 
         remainingMs = sessionMinutes * 60_000L
-        prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs).apply()
+        FocusStatsManager.start(this)
+        prefs.edit()
+            .putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs)
+            .apply()
         startSessionService()
         startTimer()
     }
@@ -737,6 +740,7 @@ class MainActivity : Activity() {
         timer?.cancel()
         timer = null
         remainingMs = 0L
+        FocusStatsManager.finish(this, completed = false)
         prefs.edit().remove(KEY_END_AT).apply()
         stopService(Intent(this, FocusSessionService::class.java))
         loadLaunchableApps()
