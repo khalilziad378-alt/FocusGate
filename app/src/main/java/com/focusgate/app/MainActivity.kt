@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.Manifest
 import android.os.CountDownTimer
 import android.view.Gravity
 import android.view.View
@@ -50,6 +51,13 @@ class MainActivity : Activity() {
         buildScreen()
         loadLaunchableApps()
         restoreSession()
+        requestNotificationPermissionIfNeeded()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4108)
+        }
     }
 
     override fun onResume() {
@@ -316,6 +324,7 @@ class MainActivity : Activity() {
         remainingMs = end - System.currentTimeMillis()
         if (remainingMs <= 0L) {
             prefs.edit().remove(KEY_END_AT).apply()
+            stopService(Intent(this, FocusSessionService::class.java))
             timer = null
             remainingMs = 0L
             renderSession()
@@ -345,6 +354,7 @@ class MainActivity : Activity() {
                 timer = null
                 remainingMs = 0L
                 prefs.edit().remove(KEY_END_AT).apply()
+                stopService(Intent(this@MainActivity, FocusSessionService::class.java))
                 renderSession()
                 Toast.makeText(this@MainActivity, "انتهت جلسة التركيز", Toast.LENGTH_LONG).show()
             }
