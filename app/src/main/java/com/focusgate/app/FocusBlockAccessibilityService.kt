@@ -1,0 +1,95 @@
+package com.focusgate.app
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.app.role.RoleManager
+import android.provider.Settings
+import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
+
+/**
+ * Watches only foreground package changes while a focus session is active.
+ * It does not retrieve window content, text, passwords, or screen hierarchy.
+ */
+class FocusBlockAccessibilityService : AccessibilityService() {
+    private var lastBlockedPackage: String? = null
+    private var lastBlockedAt = 0L
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+
+        val endAt = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getLong(KEY_END_AT, 0L)
+        if (endAt <= System.currentTimeMillis()) {
+            lastBlockedPackage = null
+            return
+        }
+
+        val foregroundPackage = event.packageName?.toString() ?: return
+        val allowedPackages = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()
+
+        if (!FocusBlockPolicy.shouldBlock(
+                foregroundPackage,
+                packageName,
+                allowedPackages,
+                essentialPackages()
+            )
+        ) {
+            lastBlockedPackage = null
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        if (foregroundPackage == lastBlockedPackage && now - lastBlockedAt < DEBOUNCE_MS) {
+            return
+        }
+
+        lastBlockedPackage = foregroundPackage
+        lastBlockedAt = now
+
+        Toast.makeText(
+            applicationContext,
+            "هذا التطبيق غير مسموح به أثناء جلسة التركيز",
+            Toast.LENGTH_SHORT
+        ).show()
+        // Return to the launcher instead of closing or taking control of the other app.
+        performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    private fun essentialPackages(): Set<String> {
+        val packages = FocusBlockPolicy.essentialPackages.toMutableSet()
+
+        fun addResolvedPackage(intent: Intent) {
+            try {
+                packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName?.let(packages::add)
+            } catch (_: Exception) {
+                // Keep the static essential package list if a role is unavailable.
+            }
+        }
+
+        addResolvedPackage(Intent(Settings.ACTION_SETTINGS))
+        addResolvedPackage(Intent(Intent.ACTION_DIAL))
+        addResolvedPackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+
+        try {
+            val roleManager = getSystemService(RoleManager::class.java)
+            roleManager?.getRoleHolders(RoleManager.ROLE_DIALER)?.let(packages::addAll)
+        } catch (_: Exception) {
+            // Dialer remains covered by the static package list and ACTION_DIAL resolution.
+        }
+
+        return packages
+    }
+
+    override fun onInterrupt() {
+        // No spoken or audible feedback is produced by this service.
+    }
+
+    companion object {
+        private const val PREFS_NAME = "focusgate_settings"
+        private const val KEY_END_AT = "session_end_at"
+        private const val KEY_ALLOWED = "allowed_packages"
+        private const val DEBOUNCE_MS = 900L
+    }
+}
