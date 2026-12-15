@@ -113,7 +113,7 @@ class ScheduledStartActivity : Activity() {
 
     private fun requestVpnIfNeeded() {
         val item = profile ?: return finish()
-        if (item.blockedDomains.isEmpty()) {
+        if (item.mode == MODE_STUDY || item.blockedDomains.isEmpty()) {
             FocusProfileVpnController.stop(this)
             startScheduledSession()
             return
@@ -187,13 +187,15 @@ class ScheduledStartActivity : Activity() {
         startHandled = true
         FocusProfileStore.apply(this, item)
 
-        if (item.blockedDomains.isNotEmpty() && !continuingWithoutVpn && !vpnStartAccepted) {
+        if (item.mode != MODE_STUDY && item.blockedDomains.isNotEmpty() &&
+            !continuingWithoutVpn && !vpnStartAccepted
+        ) {
             // Consent was granted, but VPN startup can still fail on a device.
             startHandled = false
             showVpnFallbackDialog()
             return
         }
-        if (item.blockedDomains.isEmpty() || continuingWithoutVpn) {
+        if (item.mode == MODE_STUDY || item.blockedDomains.isEmpty() || continuingWithoutVpn) {
             FocusProfileVpnController.stop(this)
         }
 
