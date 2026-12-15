@@ -64,7 +64,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::sessionLabel.isInitialized && prefs.getLong(KEY_END_AT, 0L) > 0L) restoreSession()
+        if (::sessionLabel.isInitialized) restoreSession()
     }
 
     override fun onDestroy() {
@@ -180,7 +180,7 @@ class MainActivity : Activity() {
         appSearch = EditText(this).apply {
             hint = "ابحث عن تطبيق..."
             textSize = 13f
-            singleLine = true
+            isSingleLine = true
             setTextColor(primaryText)
             setHintTextColor(secondaryText)
             setPadding(dp(12), dp(4), dp(12), dp(4))
@@ -329,7 +329,13 @@ class MainActivity : Activity() {
 
     private fun restoreSession() {
         val end = prefs.getLong(KEY_END_AT, 0L)
-        if (end <= 0L) { remainingMs = 0L; renderSession(); return }
+        if (end <= 0L) {
+            timer?.cancel()
+            timer = null
+            remainingMs = 0L
+            renderSession()
+            return
+        }
         remainingMs = end - System.currentTimeMillis()
         if (remainingMs <= 0L) {
             prefs.edit().remove(KEY_END_AT).apply()
@@ -384,7 +390,10 @@ class MainActivity : Activity() {
 
     private fun renderSession() {
         val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
-        if (!active) timer = null
+        if (!active) {
+            timer?.cancel()
+            timer = null
+        }
         val duration = prefs.getInt(KEY_DURATION, 25)
         sessionLabel.text = if (active) "الوقت المتبقي\n${formatTime((prefs.getLong(KEY_END_AT,0L)-System.currentTimeMillis()).coerceAtLeast(0L))}" else "جاهز لجلسة جديدة"
         sessionButton.text = if (active) "إنهاء الجلسة" else "ابدأ جلسة التركيز · ${duration} دقيقة"
