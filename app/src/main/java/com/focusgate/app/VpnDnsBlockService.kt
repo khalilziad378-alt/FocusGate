@@ -223,7 +223,7 @@ class VpnDnsBlockService : VpnService() {
         writeU16(response, 4, 0)
         writeU16(response, 6, 0)
         response[8] = 64
-        response[9] = IP_PROTOCOL_UDP
+        response[9] = IP_PROTOCOL_UDP.toByte()
         // DNS server address is the destination address used on the TUN.
         VPN_DNS_BYTES.copyInto(response, 12)
         originalSourceIp.copyInto(response, 16)
