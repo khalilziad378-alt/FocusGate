@@ -47,9 +47,12 @@ class FocusStatsActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(22))
-            setBackgroundColor(bg)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
+        }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(content, LinearLayout.LayoutParams(-1, -2))
 
@@ -170,11 +173,11 @@ class FocusStatsActivity : Activity() {
     private fun metricTile(number: String, label: String, tint: Int) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(14), dp(14), dp(14), dp(14))
-        background = GradientDrawable().apply {
-            setColor(surface)
-            cornerRadius = dp(17).toFloat()
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.cardGradient(dark)).apply {
+            cornerRadius = dp(20).toFloat()
             setStroke(dp(1), border)
         }
+        elevation = dp(3).toFloat()
         addView(View(this@FocusStatsActivity).apply {
             setBackgroundColor(tint)
         }, LinearLayout.LayoutParams(dp(28), dp(3)))
@@ -236,9 +239,11 @@ class FocusStatsActivity : Activity() {
             isAllCaps = false
             textSize = 12f
             setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = GradientDrawable().apply {
-                setColor(if (primary) FocusPalette.primaryButton(dark) else surface)
-                cornerRadius = dp(13).toFloat()
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (primary) FocusPalette.primaryButtonGradient(dark) else FocusPalette.secondaryButtonGradient(dark)
+            ).apply {
+                cornerRadius = dp(15).toFloat()
                 setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
             }
             stateListAnimator = null
