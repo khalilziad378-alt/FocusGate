@@ -60,14 +60,11 @@ class VpnDnsBlockService : VpnService() {
         }
 
         val established = try {
-            Builder()
+            val builder = Builder()
                 .setSession("FocusGate · حظر المواقع")
                 // The packet worker uses blocking FileInputStream.read().
-                // Android's TUN descriptor is non-blocking by default; without
-                // this flag read() may fail immediately with EAGAIN and kill DNS filtering.
                 .setBlocking(true)
-                // This VPN handles the IPv4 DNS endpoint only. Keep unrelated IPv6
-                // internet traffic on the underlying network instead of dropping it.
+                // Keep all unrelated internet traffic on Android's normal route.
                 .allowFamily(OsConstants.AF_INET6)
                 .setMtu(1500)
                 .addAddress(VPN_CLIENT_ADDRESS, 32)
@@ -76,7 +73,13 @@ class VpnDnsBlockService : VpnService() {
                 .addAddress(VPN_CLIENT_IPV6_ADDRESS, 128)
                 .addDnsServer(VPN_DNS_IPV6_ADDRESS)
                 .addRoute(VPN_DNS_IPV6_ADDRESS, 128)
-                .establish()
+
+            // Capture direct connections to common public encrypted-DNS resolvers.
+            // The packet worker intentionally drops these destinations, while
+            // forwardDnsQuery() uses protect(socket) for the app's own upstream DNS.
+            ENCRYPTED_DNS_IPV4_ENDPOINTS.forEach { builder.addRoute(it, 32) }
+            ENCRYPTED_DNS_IPV6_ENDPOINTS.forEach { builder.addRoute(it, 128) }
+            builder.establish()
         } catch (_: Exception) {
             null
         }
@@ -478,6 +481,21 @@ class VpnDnsBlockService : VpnService() {
             0xFD.toByte(), 0x89.toByte(), 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 1
         )
+        private val ENCRYPTED_DNS_IPV4_ENDPOINTS = listOf(
+            "1.1.1.1", "1.0.0.1", "1.1.1.2", "1.0.0.2", "1.1.1.3", "1.0.0.3",
+            "8.8.8.8", "8.8.4.4",
+            "9.9.9.9", "149.112.112.112", "9.9.9.10", "149.112.112.10",
+            "9.9.9.11", "149.112.112.11"
+        )
+        private val ENCRYPTED_DNS_IPV6_ENDPOINTS = listOf(
+            "2606:4700:4700::1111", "2606:4700:4700::1001",
+            "2606:4700:4700::1112", "2606:4700:4700::1002",
+            "2606:4700:4700::1113", "2606:4700:4700::1003",
+            "2001:4860:4860::8888", "2001:4860:4860::8844",
+            "2620:fe::fe", "2620:fe::9", "2620:fe::10", "2620:fe::fe:10",
+            "2620:fe::11", "2620:fe::fe:11"
+        )
+
         private const val UPSTREAM_DNS = "1.1.1.1"
         private const val DNS_PORT = 53
         private const val DNS_TIMEOUT_MS = 2500
