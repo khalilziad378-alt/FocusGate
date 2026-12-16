@@ -154,14 +154,6 @@ class MainActivity : Activity() {
         header.addView(themeButton)
         header.addView(Button(this).apply {
             styleButton(this, false)
-            text = "مواقع"
-            textSize = 11f
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
-            }
-        })
-        header.addView(Button(this).apply {
-            styleButton(this, false)
             text = "إعدادات"
             textSize = 11f
             setOnClickListener {
@@ -170,11 +162,77 @@ class MainActivity : Activity() {
         })
         root.addView(header)
         root.addView(TextView(this).apply {
-            text = "مساحة هادئة لجلسات تركيز أكثر انتظامًا"
+            text = "مساحة تركيزك"
+            textSize = 21f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            setPadding(0, dp(10), 0, dp(1))
+        })
+        root.addView(TextView(this).apply {
+            text = "اختر هدفك، واضبط جلستك، واترك الباقي للمؤقت."
             textSize = 13f
             setTextColor(secondaryText)
-            setPadding(0, dp(2), 0, dp(12))
+            setPadding(0, dp(1), 0, dp(12))
         })
+
+        // The session card is the primary action, following the quick-start pattern
+        // used by focus apps. Configuration stays below it instead of dominating
+        // the first screen.
+        val sessionCard = card()
+        sessionCard.addView(TextView(this).apply {
+            text = "جلستك الحالية"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(secondaryText)
+            gravity = Gravity.CENTER
+        })
+        countLabel = TextView(this).apply {
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, 0)
+        }
+        sessionCard.addView(countLabel)
+        sessionLabel = TextView(this).apply {
+            textSize = 42f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(12))
+        }
+        sessionCard.addView(sessionLabel)
+        sessionButton = Button(this).apply {
+            styleButton(this, true)
+            textSize = 15f
+            setOnClickListener { toggleSession() }
+        }
+        sessionCard.addView(sessionButton, matchHeight(54))
+        root.addView(sessionCard, matchHeight(-2))
+
+        val quickActions = card()
+        quickActions.addView(sectionLabel("وصول سريع"))
+        val quickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun quickAction(label: String, action: () -> Unit) = Button(this).apply {
+            styleButton(this, false)
+            text = label
+            textSize = 11f
+            setOnClickListener { action() }
+        }
+        quickRow.addView(quickAction("الملفات", {
+            startActivity(Intent(this@MainActivity, FocusProfilesActivity::class.java))
+        }), LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+        quickRow.addView(quickAction("المواقع", {
+            startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
+        }), LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+        quickRow.addView(quickAction("الإحصائيات", {
+            startActivity(Intent(this@MainActivity, FocusStatsActivity::class.java))
+        }), LinearLayout.LayoutParams(0, dp(46), 1f))
+        quickActions.addView(quickRow)
+        root.addView(quickActions, matchHeight(-2))
 
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
@@ -189,11 +247,23 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, dp(8))
         }
         setup.addView(modeInfo)
-        setup.addView(sectionLabel("مدة الجلسة بالدقائق"))
+        setup.addView(sectionLabel("إعداد الجلسة"))
+        pomodoroCheck = CheckBox(this).apply {
+            text = "استخدم بومودورو (تركيز + راحة)"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            isChecked = prefs.getBoolean(KEY_POMODORO_ENABLED, false)
+        }
+        setup.addView(pomodoroCheck)
+
+        val durationLabel = sectionLabel("مدة الجلسة بالدقائق")
+        setup.addView(durationLabel)
         val savedDuration = prefs.getInt(KEY_DURATION, 25)
         durationInput = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            hint = "أدخل المدة بالدقائق (1 إلى 720)"
+            hint = "مثال: 45"
             setText(savedDuration.toString())
             textSize = 16f
             setTextColor(primaryText)
@@ -207,26 +277,25 @@ class MainActivity : Activity() {
         }
         setup.addView(durationInput, matchHeight(48))
 
-        pomodoroCheck = CheckBox(this).apply {
-            text = "تفعيل مؤقت بومودورو"
-            textSize = 14f
+        val pomoOptions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        pomoOptions.addView(TextView(this).apply {
+            text = "تقسيم جلسة بومودورو"
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
-            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
-            isChecked = prefs.getBoolean(KEY_POMODORO_ENABLED, false)
-        }
-        setup.addView(pomodoroCheck)
-        val pomoRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+            setPadding(0, dp(5), 0, dp(7))
+        })
         fun pomoField(hintText: String, value: Int): EditText = EditText(this).apply {
             hint = hintText
             setText(value.toString())
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            textSize = 12f
+            textSize = 14f
+            gravity = Gravity.CENTER
             setTextColor(primaryText)
             setHintTextColor(secondaryText)
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(6), dp(4), dp(6), dp(4))
             background = GradientDrawable().apply {
                 setColor(bg)
                 cornerRadius = dp(10).toFloat()
@@ -236,16 +305,106 @@ class MainActivity : Activity() {
         pomoFocusInput = pomoField("تركيز", prefs.getInt(KEY_POMODORO_FOCUS, 25))
         pomoBreakInput = pomoField("راحة", prefs.getInt(KEY_POMODORO_BREAK, 5))
         pomoRoundsInput = pomoField("جولات", prefs.getInt(KEY_POMODORO_ROUNDS, 4))
-        pomoRow.addView(pomoFocusInput, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        pomoRow.addView(pomoBreakInput, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        pomoRow.addView(pomoRoundsInput, LinearLayout.LayoutParams(0, dp(46), 1f))
-        setup.addView(pomoRow)
+        fun pomoColumn(label: String, field: EditText) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = 11f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, dp(4))
+            })
+            addView(field, matchHeight(46))
+        }
+        val pomoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        pomoRow.addView(pomoColumn("تركيز · دقيقة", pomoFocusInput), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        pomoRow.addView(pomoColumn("راحة · دقيقة", pomoBreakInput), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        pomoRow.addView(pomoColumn("عدد الجولات", pomoRoundsInput), LinearLayout.LayoutParams(0, -2, 1f))
+        pomoOptions.addView(pomoRow)
+
+        val pomoSummary = TextView(this).apply {
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(7), 0, dp(2))
+        }
+        pomoOptions.addView(pomoSummary)
+
+        pomoOptions.addView(TextView(this).apply {
+            text = "اختيارات سريعة"
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        val presetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun presetButton(label: String, focus: Int, rest: Int) = Button(this).apply {
+            styleButton(this, false)
+            text = label
+            textSize = 11f
+            setOnClickListener {
+                pomoFocusInput.setText(focus.toString())
+                pomoBreakInput.setText(rest.toString())
+                pomodoroCheck.isChecked = true
+            }
+        }
+        presetRow.addView(presetButton("25 / 5", 25, 5), LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+        presetRow.addView(presetButton("50 / 10", 50, 10), LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+        presetRow.addView(presetButton("90 / 15", 90, 15), LinearLayout.LayoutParams(0, dp(42), 1f))
+        pomoOptions.addView(presetRow)
+        setup.addView(pomoOptions)
+
+        val updatePomodoroSummary = {
+            val focus = pomoFocusInput.text.toString().toIntOrNull()
+            val rest = pomoBreakInput.text.toString().toIntOrNull()
+            val rounds = pomoRoundsInput.text.toString().toIntOrNull()
+            pomoSummary.text = if (focus != null && rest != null && rounds != null &&
+                focus in 1..180 && rest in 1..60 && rounds in 1..12
+            ) {
+                val total = focus * rounds + rest * (rounds - 1)
+                "الإجمالي المخطط: $total دقيقة، منها $focus دقيقة تركيز في كل جولة."
+            } else {
+                "راجع قيم التركيز والراحة وعدد الجولات."
+            }
+        }
+        fun watchInput(field: EditText) {
+            field.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    updatePomodoroSummary()
+                    if (::sessionButton.isInitialized && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) {
+                        renderSession()
+                    }
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+        }
+        watchInput(pomoFocusInput)
+        watchInput(pomoBreakInput)
+        watchInput(pomoRoundsInput)
+        durationInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (::sessionButton.isInitialized && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
         val updatePomodoroFields = {
             val enabled = pomodoroCheck.isChecked
-            pomoFocusInput.isEnabled = enabled
-            pomoBreakInput.isEnabled = enabled
-            pomoRoundsInput.isEnabled = enabled
+            durationLabel.visibility = if (enabled) View.GONE else View.VISIBLE
+            durationInput.visibility = if (enabled) View.GONE else View.VISIBLE
+            pomoOptions.visibility = if (enabled) View.VISIBLE else View.GONE
             durationInput.isEnabled = !enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
+            pomoFocusInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
+            pomoBreakInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
+            pomoRoundsInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
+            updatePomodoroSummary()
+            if (::sessionButton.isInitialized && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
         }
         pomodoroCheck.setOnCheckedChangeListener { _, _ -> updatePomodoroFields() }
         updatePomodoroFields()
@@ -266,29 +425,6 @@ class MainActivity : Activity() {
                 }
             }
         }
-
-        val sessionCard = card()
-        countLabel = TextView(this).apply {
-            textSize = 13f
-            setTextColor(accent)
-            gravity = Gravity.CENTER
-        }
-        sessionCard.addView(countLabel)
-        sessionLabel = TextView(this).apply {
-            textSize = 38f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(primaryText)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(10))
-        }
-        sessionCard.addView(sessionLabel)
-        sessionButton = Button(this).apply {
-            styleButton(this, true)
-            textSize = 15f
-            setOnClickListener { toggleSession() }
-        }
-        sessionCard.addView(sessionButton, matchHeight(50))
-        root.addView(sessionCard, matchHeight(-2))
 
         appsCardView = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -837,8 +973,14 @@ class MainActivity : Activity() {
             timer?.cancel()
             timer = null
         }
-        val duration = prefs.getInt(KEY_DURATION, 25)
-        val pomoEnabled = prefs.getBoolean(KEY_POMODORO_ENABLED, false)
+        val pomoEnabled = if (active) prefs.getBoolean(KEY_POMODORO_ENABLED, false) else pomodoroCheck.isChecked
+        val duration = if (active) {
+            prefs.getInt(KEY_DURATION, 25)
+        } else if (pomoEnabled) {
+            pomoFocusInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_POMODORO_FOCUS, 25)
+        } else {
+            durationInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_DURATION, 25)
+        }
         if (active && pomoEnabled) {
             val round = prefs.getInt(KEY_POMODORO_CURRENT_ROUND, 1)
             val rounds = prefs.getInt(KEY_POMODORO_ROUNDS, 4)
@@ -851,7 +993,7 @@ class MainActivity : Activity() {
         sessionButton.text = if (active) {
             if (activeMode == MODE_STRICT) "طلب إنهاء الجلسة" else "إنهاء الجلسة"
         } else {
-            "ابدأ جلسة التركيز · " + (if (pomodoroCheck.isChecked) prefs.getInt(KEY_POMODORO_FOCUS, 25) else duration) + " دقيقة"
+            if (pomodoroCheck.isChecked) "ابدأ بومودورو · تركيز $duration دقيقة" else "ابدأ جلسة التركيز · $duration دقيقة"
         }
         val editing = !active
         val selectionEditing = !active || activeMode == MODE_STUDY
