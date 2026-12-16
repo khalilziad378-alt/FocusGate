@@ -36,12 +36,17 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putBoolean(KEY_SERVICE_CONNECTED, true).apply()
         handler.removeCallbacks(usageLimitPoller)
         handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val eventType = event?.eventType ?: return
+        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) return
 
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
@@ -112,8 +117,20 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             "تم إيقاف التطبيق بسبب $reason.",
             Toast.LENGTH_SHORT
         ).show()
-        // Return to the launcher; do not close apps or interfere with emergency/system screens.
-        performGlobalAction(GLOBAL_ACTION_HOME)
+        // Prefer the accessibility global action. Fall back to Android's Home
+        // intent on vendors where the global action is not accepted.
+        val movedHome = performGlobalAction(GLOBAL_ACTION_HOME)
+        if (!movedHome) {
+            try {
+                startActivity(
+                    Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+                Toast.makeText(applicationContext, "تعذر إرجاع التطبيق إلى الشاشة الرئيسية.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onInterrupt() {
@@ -121,6 +138,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putBoolean(KEY_SERVICE_CONNECTED, false).apply()
         handler.removeCallbacks(usageLimitPoller)
         usageWorkerHandler.removeCallbacksAndMessages(null)
         usageWorker.quitSafely()
@@ -133,6 +152,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val KEY_ALLOWED = "allowed_packages"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_APP_LIST_MODE = "app_list_mode"
+        private const val KEY_SERVICE_CONNECTED = "accessibility_service_connected"
         private const val MODE_ALLOW_LIST = "allow"
         private const val MODE_BLOCK_LIST = "block"
         private const val MODE_STUDY = "study"
