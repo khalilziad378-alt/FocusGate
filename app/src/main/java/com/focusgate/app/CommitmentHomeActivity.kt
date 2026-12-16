@@ -132,7 +132,7 @@ class CommitmentHomeActivity : Activity() {
             setTextColor(accent)
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(5), dp(14), dp(5))
-            background = GradientDrawable(
+            this.background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(FocusPalette.accentSurface(dark), FocusPalette.surface(dark))
             ).apply {
