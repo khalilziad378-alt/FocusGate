@@ -1236,13 +1236,13 @@ appsCardView.addView(appsCountLabel)
         )
     }
 
-    private fun stopSession(emergencyConfirmed: Boolean = false) {
+    private fun stopSession() {
         val strictSession = isStrictSessionActive()
         val timerReachedEnd = StrictExitPolicy.canEndNormally(
             prefs.getLong(KEY_END_AT, 0L),
             System.currentTimeMillis()
         )
-        if (strictSession && !emergencyConfirmed && !timerReachedEnd) {
+        if (strictSession && !timerReachedEnd) {
             showStrictEndDialog()
             return
         }
