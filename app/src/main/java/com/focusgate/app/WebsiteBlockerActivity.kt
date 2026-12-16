@@ -185,13 +185,13 @@ class WebsiteBlockerActivity : Activity() {
             setTextColor(primaryText)
         })
         privacyCard.addView(TextView(this).apply {
-            text = "تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1). لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. الحظر لا يستطيع رؤية DNS-over-HTTPS داخل بعض المتصفحات، أو DNS-over-TLS، أو طلبات DNS التي تستخدم IPv6، أو الاتصال المباشر بعنوان IP. نمرر حركة IPv6 العادية حتى لا ينقطع الإنترنت، لذلك يجب أن يمر DNS عبر خادم IPv4 المحلي حتى تتم تصفيته. عند عدم مرور الطلبات إلى النفق، راجع DNS الخاص في Android وخيار DNS الآمن داخل المتصفح."
+            text = "تُرسل طلبات DNS العادية غير المحظورة إلى Cloudflare (1.1.1.1)، ويعترض التطبيق أيضًا الاتصالات المباشرة إلى عناوين DNS المشفّرة العامة الشائعة من Cloudflare وGoogle وQuad9. لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. قد تظل خوادم DNS الخاصة أو غير المدرجة، وتطبيقات VPN، والاتصال المباشر بعنوان IP خارج التغطية."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
         })
         privacyCard.addView(TextView(this).apply {
-            text = "للاختبار الفعلي: أوقف DNS الخاص في Android مؤقتًا، وأوقف خيار Secure DNS داخل المتصفح. هذان المساران المشفّران قد يتجاوزان مرشح DNS المحلي."
+            text = "لأفضل تغطية أثناء جلسة الحظر، أوقف DNS الخاص في Android وخيار Secure DNS داخل المتصفح؛ اعتراض العناوين العامة الشائعة لا يشمل كل مزوّد DNS مخصص."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(6))
@@ -325,7 +325,7 @@ class WebsiteBlockerActivity : Activity() {
             seen == 0 -> "النفق يعمل، لكن لم يرصد طلب DNS بعد. قد يستخدم الهاتف أو المتصفح DNS مشفّرًا يتجاوز هذا النوع من الحظر."
             else -> "طلبات DNS التي وصلت للنفق: $seen · طلبات حُظرت: $blocked. جرّب فتح الموقع في تبويب جديد بعد التفعيل."
         } + if (active && privateDnsMayBypass) {
-            "\nملاحظة: إعداد DNS الخاص في Android قد يتجاوز التصفية المحلية."
+            "\nملاحظة: DNS الخاص مفعّل؛ قد يستخدم مزوّدًا مخصصًا غير موجود ضمن عناوين DNS المعروفة التي يعترضها التطبيق."
         } else ""
         countLabel.text = domains.size.toString() + " موقع"
         toggleButton.text = if (active) "إيقاف حظر المواقع" else "تفعيل حظر المواقع"
