@@ -19,25 +19,27 @@ import android.widget.Toast
 class SettingsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var dark = true
-    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
-    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
-    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
-    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
-    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
-    private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
+    private val bg get() = if (dark) 0xFF171C24.toInt() else 0xFFF3F1EB.toInt()
+    private val surface get() = if (dark) 0xFF222A35.toInt() else 0xFFFAF9F5.toInt()
+    private val primaryText get() = if (dark) 0xFFE8EAF0.toInt() else 0xFF29313D.toInt()
+    private val secondaryText get() = if (dark) 0xFFB5BBC6.toInt() else 0xFF68717D.toInt()
+    private val accent get() = if (dark) 0xFF9BAFD0.toInt() else 0xFF526B91.toInt()
+    private val border get() = if (dark) 0xFF394451.toInt() else 0xFFE4E0D8.toInt()
 
     private var hasResumedOnce = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        dark = prefs.getBoolean("dark_theme", true)
+        dark = ThemeMode.isDark(this)
+        prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScreen()
     }
 
     override fun onResume() {
         super.onResume()
         if (hasResumedOnce) {
-            dark = prefs.getBoolean("dark_theme", true)
+            dark = ThemeMode.isDark(this)
+            prefs.edit().putBoolean("dark_theme", dark).apply()
             buildScreen()
         }
         hasResumedOnce = true
@@ -75,31 +77,17 @@ class SettingsActivity : Activity() {
 
         val appearance = card()
         appearance.addView(TextView(this).apply {
-            text = "المظهر"
-            textSize = 16f
+            text = "المظهر يتبع إعدادات النظام"
+            textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         })
-        val appearanceRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        appearanceRow.addView(TextView(this@SettingsActivity).apply {
-            text = if (dark) "الوضع الحالي: داكن" else "الوضع الحالي: فاتح"
+        appearance.addView(TextView(this).apply {
+            text = if (dark) "الوضع الداكن مفعّل في Android." else "الوضع الفاتح مفعّل في Android."
             textSize = 12f
             setTextColor(secondaryText)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        appearanceRow.addView(Button(this).apply {
-            styleButton(this, true)
-            text = if (dark) "التبديل إلى الفاتح" else "التبديل إلى الداكن"
-            textSize = 11f
-            setOnClickListener {
-                dark = !dark
-                prefs.edit().putBoolean("dark_theme", dark).apply()
-                buildScreen()
-            }
+            setPadding(0, dp(4), 0, 0)
         })
-        appearance.addView(appearanceRow)
         content.addView(appearance)
 
         content.addView(section("إدارة التركيز"))
