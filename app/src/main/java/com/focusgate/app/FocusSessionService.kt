@@ -40,7 +40,11 @@ class FocusSessionService : Service() {
                 }
                 FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
                 FocusStatsManager.finish(this@FocusSessionService, completed = true)
-                prefs.edit().remove("session_end_at").apply()
+                prefs.edit()
+                    .remove("session_end_at")
+                    .remove(KEY_ACTIVE_SESSION_MODE)
+                    .remove("strict_exit_unlock_at")
+                    .apply()
                 val manager = getSystemService(NotificationManager::class.java)
                 manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -96,8 +100,16 @@ class FocusSessionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            if (isStrictSession()) {
+                // Ignore stale service-stop intents for commitment sessions.
+                // Their notification now opens MainActivity's delayed-exit flow.
+                val remaining = (prefs.getLong("session_end_at", 0L) - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
+                val time = String.format(Locale.getDefault(), "%02d:%02d", remaining / 60L, remaining % 60L)
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(time))
+                return START_STICKY
+            }
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove("session_end_at").apply()
+            prefs.edit().remove("session_end_at").remove(KEY_ACTIVE_SESSION_MODE).apply()
             handler.removeCallbacks(tick)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -140,11 +152,31 @@ class FocusSessionService : Service() {
             .build()
     }
 
+    private fun isStrictSession(): Boolean {
+        val mode = prefs.getString(
+            KEY_ACTIVE_SESSION_MODE,
+            prefs.getString("focus_mode", "study")
+        ) ?: "study"
+        return mode == "strict"
+    }
+
     private fun buildNotification(time: String): Notification {
         val open = Intent(this, MainActivity::class.java)
         val pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val stopIntent = Intent(this, FocusSessionService::class.java).setAction(ACTION_STOP)
-        val stopPending = PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val stopPending = if (isStrictSession()) {
+            val requestExit = Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.EXTRA_REQUEST_STRICT_EXIT, true)
+            PendingIntent.getActivity(
+                this,
+                1,
+                requestExit,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            val stopIntent = Intent(this, FocusSessionService::class.java).setAction(ACTION_STOP)
+            PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -160,7 +192,7 @@ class FocusSessionService : Service() {
             .setContentIntent(pending)
             .addAction(
                 android.R.drawable.ic_media_pause,
-                if ((prefs.getString("focus_mode", "study") ?: "study") == "strict") "خروج طارئ" else "إيقاف الجلسة",
+                if (isStrictSession()) "طلب إنهاء" else "إيقاف الجلسة",
                 stopPending
             )
             .setOngoing(true)
@@ -170,7 +202,7 @@ class FocusSessionService : Service() {
 
     private fun notificationStatusText(time: String): String {
         val warnings = mutableListOf<String>()
-        val mode = prefs.getString("focus_mode", "study") ?: "study"
+        val mode = prefs.getString(KEY_ACTIVE_SESSION_MODE, prefs.getString("focus_mode", "study")) ?: "study"
         if (mode != "study" && !isAccessibilityBlockingEnabled()) {
             warnings.add("حظر التطبيقات غير مفعّل")
         }
@@ -209,6 +241,7 @@ class FocusSessionService : Service() {
         private const val NOTIFICATION_ID = 4107
         private const val COMPLETION_CHANNEL = "focus_session_complete"
         private const val COMPLETION_NOTIFICATION_ID = 4109
+        private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
         private const val NOTIFICATION_REFRESH_MS = 60_000L
     }
 }
