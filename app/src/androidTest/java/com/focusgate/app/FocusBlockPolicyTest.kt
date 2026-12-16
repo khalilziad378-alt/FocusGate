@@ -237,7 +237,7 @@ class FocusBlockPolicyTest {
 
             assertEquals(null, findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
             instrumentation.runOnMainSync {
-                findText(activity.window.decorView, "حظر")!!.performClick()
+                modeStrip.getChildAt(1).performClick()
             }
             instrumentation.waitForIdleSync()
             assertEquals("determined", prefs.getString("focus_mode", "study"))
@@ -245,14 +245,14 @@ class FocusBlockPolicyTest {
             assertEquals(null, findText(activity.window.decorView, "🍅 تقنية بومودورو"))
 
             instrumentation.runOnMainSync {
-                findText(activity.window.decorView, "التزام")!!.performClick()
+                modeStrip.getChildAt(2).performClick()
             }
             instrumentation.waitForIdleSync()
             assertEquals("strict", prefs.getString("focus_mode", "study"))
             assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
 
             instrumentation.runOnMainSync {
-                findText(activity.window.decorView, "المذاكرة")!!.performClick()
+                modeStrip.getChildAt(0).performClick()
             }
             instrumentation.waitForIdleSync()
             assertEquals("study", prefs.getString("focus_mode", "study"))
