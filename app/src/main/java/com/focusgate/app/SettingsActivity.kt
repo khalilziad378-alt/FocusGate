@@ -19,12 +19,12 @@ import android.widget.Toast
 class SettingsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var dark = true
-    private val bg get() = if (dark) 0xFF171C24.toInt() else 0xFFF3F1EB.toInt()
-    private val surface get() = if (dark) 0xFF222A35.toInt() else 0xFFFAF9F5.toInt()
-    private val primaryText get() = if (dark) 0xFFE8EAF0.toInt() else 0xFF29313D.toInt()
-    private val secondaryText get() = if (dark) 0xFFB5BBC6.toInt() else 0xFF68717D.toInt()
-    private val accent get() = if (dark) 0xFF9BAFD0.toInt() else 0xFF526B91.toInt()
-    private val border get() = if (dark) 0xFF394451.toInt() else 0xFFE4E0D8.toInt()
+    private val bg get() = FocusPalette.background(dark)
+    private val surface get() = FocusPalette.surface(dark)
+    private val primaryText get() = FocusPalette.primaryText(dark)
+    private val secondaryText get() = FocusPalette.secondaryText(dark)
+    private val accent get() = FocusPalette.accent(dark)
+    private val border get() = FocusPalette.border(dark)
 
     private var hasResumedOnce = false
 
@@ -130,7 +130,7 @@ class SettingsActivity : Activity() {
                     soundStatus.text = "جارٍ اختبار الصوت..."
                     FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW) { success, message ->
                         soundStatus.text = message
-                        soundStatus.setTextColor(if (success) 0xFF2E7D63.toInt() else 0xFFB45345.toInt())
+                        soundStatus.setTextColor(if (success) FocusPalette.SUCCESS else FocusPalette.DANGER)
                     }
                 } else {
                     soundStatus.text = "أصوات الجلسة متوقفة."
@@ -153,11 +153,11 @@ class SettingsActivity : Activity() {
                     soundStatus.text = "جارٍ اختبار الصوت..."
                     FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW) { success, message ->
                         soundStatus.text = message
-                        soundStatus.setTextColor(if (success) 0xFF2E7D63.toInt() else 0xFFB45345.toInt())
+                        soundStatus.setTextColor(if (success) FocusPalette.SUCCESS else FocusPalette.DANGER)
                     }
                 } else {
                     soundStatus.text = "فعّل أصوات الجلسة أولًا."
-                    soundStatus.setTextColor(0xFFB45345.toInt())
+                    soundStatus.setTextColor(FocusPalette.DANGER)
                 }
             }
         })
