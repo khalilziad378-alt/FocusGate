@@ -35,12 +35,18 @@ class WebsiteBlockerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        dark = prefs.getBoolean("dark_theme", true)
+        dark = ThemeMode.isDark(this)
+        prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScreen()
     }
 
     override fun onResume() {
         super.onResume()
+        val systemDark = ThemeMode.isDark(this)
+        val themeChanged = systemDark != dark
+        dark = systemDark
+        prefs.edit().putBoolean("dark_theme", dark).apply()
+        if (themeChanged) buildScreen()
         if (::statusLabel.isInitialized) refreshList()
     }
 
