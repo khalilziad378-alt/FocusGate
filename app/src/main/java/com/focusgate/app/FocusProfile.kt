@@ -18,7 +18,8 @@ data class FocusProfile(
     val rounds: Int,
     val scheduleEnabled: Boolean = false,
     val scheduleTimeMinutes: Int = 9 * 60,
-    val scheduleDaysMask: Int = 0x7F
+    val scheduleDaysMask: Int = 0x7F,
+    val durationSeconds: Int = durationMinutes.coerceIn(1, 720) * 60
 )
 
 object FocusProfileStore {
@@ -68,6 +69,8 @@ object FocusProfileStore {
             name = name.trim().ifEmpty { "ملف تركيز جديد" }.take(32),
             mode = prefs.getString(KEY_MODE, "study") ?: "study",
             durationMinutes = prefs.getInt(KEY_DURATION, 25).coerceIn(1, 720),
+            durationSeconds = prefs.getInt("session_duration_seconds", prefs.getInt(KEY_DURATION, 25) * 60)
+                .coerceIn(1, SessionDuration.MAX_SECONDS),
             allowedPackages = prefs.getStringSet(KEY_ALLOWED, emptySet())?.toSet() ?: emptySet(),
             appListMode = prefs.getString(KEY_APP_LIST_MODE, "allow") ?: "allow",
             blockedDomains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet(),
@@ -84,7 +87,16 @@ object FocusProfileStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(KEY_MODE, profile.mode)
-            .putInt(KEY_DURATION, profile.durationMinutes.coerceIn(1, 720))
+            .putInt(KEY_DURATION, (profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS) + 59) / 60)
+            .putInt("session_duration_seconds", profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS))
+            .putString(
+                "session_duration_unit",
+                when {
+                    profile.durationSeconds % 3600 == 0 -> "hours"
+                    profile.durationSeconds % 60 == 0 -> "minutes"
+                    else -> "seconds"
+                }
+            )
             .putStringSet(KEY_ALLOWED, profile.allowedPackages)
             .putString(KEY_APP_LIST_MODE, if (profile.appListMode == "block") "block" else "allow")
             .putStringSet(KEY_BLOCKED_DOMAINS, profile.blockedDomains)
@@ -111,6 +123,7 @@ object FocusProfileStore {
         put("name", name)
         put("mode", mode)
         put("durationMinutes", durationMinutes)
+        put("durationSeconds", durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS))
         put("allowedPackages", JSONArray(allowedPackages.toList()))
         put("appListMode", if (appListMode == "block") "block" else "allow")
         put("blockedDomains", JSONArray(blockedDomains.toList()))
@@ -139,6 +152,10 @@ object FocusProfileStore {
                 if (it in setOf("study", "determined", "strict")) it else "study"
             },
             durationMinutes = optInt("durationMinutes", 25).coerceIn(1, 720),
+            durationSeconds = optInt(
+                "durationSeconds",
+                optInt("durationMinutes", 25).coerceIn(1, 720) * 60
+            ).coerceIn(1, SessionDuration.MAX_SECONDS),
             allowedPackages = stringSet("allowedPackages"),
             appListMode = optString("appListMode", "allow").let { if (it == "block") "block" else "allow" },
             blockedDomains = stringSet("blockedDomains"),
