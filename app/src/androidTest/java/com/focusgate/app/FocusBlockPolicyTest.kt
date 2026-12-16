@@ -410,6 +410,7 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(screen, "إدارة المواقع"))
             assertNotNull(findText(screen, "إعدادات الإشعارات"))
             assertNotNull(findText(screen, "أصوات الجلسة"))
+            assertNotNull(findText(screen, "زر التجربة يشغّل النغمات الأربع بالتتابع"))
             assertNotNull(findText(screen, "تجربة الصوت"))
         } finally {
             activity.finish()
