@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var sessionLabel: TextView
     private lateinit var sessionButton: Button
     private lateinit var modeSpinner: Spinner
+    private lateinit var modeChoiceButtons: List<Button>
     private lateinit var durationInput: EditText
     private lateinit var pomodoroCheck: CheckBox
     private lateinit var pomoFocusInput: EditText
@@ -240,7 +241,35 @@ class MainActivity : Activity() {
         val modes = listOf("وضع المذاكرة — مؤقت فقط", "وضع الحظر — منع التطبيقات غير المسموح بها", "وضع الالتزام — حظر مع مهلة خروج")
         modeSpinner.adapter = themedAdapter(modes)
         modeSpinner.setSelection(modeIndex(activeMode))
-        setup.addView(modeSpinner, matchHeight(48))
+        modeSpinner.visibility = View.GONE
+        setup.addView(modeSpinner, matchHeight(1))
+
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        modeChoiceButtons = listOf("مذاكرة", "حظر", "التزام").mapIndexed { index, label ->
+            Button(this).apply {
+                styleButton(this, index == modeIndex(activeMode))
+                text = label
+                textSize = 12f
+                contentDescription = "اختيار وضع $label"
+                setOnClickListener {
+                    if (timer == null && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) {
+                        modeSpinner.setSelection(index)
+                    }
+                }
+            }
+        }
+        modeChoiceButtons.forEachIndexed { index, button ->
+            modeRow.addView(
+                button,
+                LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+                    if (index < modeChoiceButtons.lastIndex) marginEnd = dp(6)
+                }
+            )
+        }
+        setup.addView(modeRow)
         modeInfo = TextView(this).apply {
             textSize = 12f
             setTextColor(secondaryText)
@@ -422,6 +451,7 @@ class MainActivity : Activity() {
                         FocusProfileVpnController.stop(this@MainActivity)
                     }
                     updateModeInfo()
+                    updateModeChoiceButtons()
                 }
             }
         }
@@ -998,6 +1028,7 @@ class MainActivity : Activity() {
         val editing = !active
         val selectionEditing = !active || activeMode == MODE_STUDY
         modeSpinner.isEnabled = editing
+        updateModeChoiceButtons()
         appListModeSpinner.isEnabled = editing
         durationInput.isEnabled = editing && !pomodoroCheck.isChecked
         pomodoroCheck.isEnabled = editing
@@ -1028,6 +1059,22 @@ class MainActivity : Activity() {
             prefs.getInt(KEY_POMODORO_BREAK, 5).toString(),
             prefs.getInt(KEY_POMODORO_ROUNDS, 4).toString()
         ).joinToString("|")
+    }
+
+    private fun updateModeChoiceButtons() {
+        if (!::modeChoiceButtons.isInitialized) return
+        val selected = modeIndex(activeMode)
+        modeChoiceButtons.forEachIndexed { index, button ->
+            val isSelected = index == selected
+            button.isEnabled = ::modeSpinner.isInitialized && modeSpinner.isEnabled
+            button.setTextColor(if (isSelected) 0xFFFFFFFF.toInt() else accent)
+            button.background = GradientDrawable().apply {
+                setColor(if (isSelected) accent else surface)
+                cornerRadius = dp(13).toFloat()
+                setStroke(dp(1), if (isSelected) accent else line)
+            }
+            button.alpha = if (button.isEnabled) 1f else 0.62f
+        }
     }
 
     private fun modeIndex(mode: String) = when(mode) { MODE_DETERMINED -> 1; MODE_STRICT -> 2; else -> 0 }
