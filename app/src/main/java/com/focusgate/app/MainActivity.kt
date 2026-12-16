@@ -1151,19 +1151,24 @@ class MainActivity : Activity() {
         val selectionEditing = !active || activeMode == MODE_STUDY
         modeSpinner.isEnabled = editing
         updateModeChoiceButtons()
-        appListModeSpinner.isEnabled = editing
+        // The app-list section can be absent while the screen is being rebuilt
+        // or restored. Guard each optional view instead of letting a timer refresh
+        // crash the whole activity through an uninitialized lateinit property.
+        if (::appListModeSpinner.isInitialized) appListModeSpinner.isEnabled = editing
         durationInput.isEnabled = editing && !pomodoroCheck.isChecked
         pomodoroCheck.isEnabled = editing
         pomoFocusInput.isEnabled = editing && pomodoroCheck.isChecked
         pomoBreakInput.isEnabled = editing && pomodoroCheck.isChecked
         pomoRoundsInput.isEnabled = editing && pomodoroCheck.isChecked
-        saveButton.isEnabled = editing
-        for (i in 0 until listContainer.childCount) {
-            val child = listContainer.getChildAt(i)
-            if (child is LinearLayout && child.childCount > 1) {
-                val checkbox = child.getChildAt(child.childCount - 1)
-                if (checkbox is CheckBox) checkbox.isEnabled = selectionEditing
-                child.isEnabled = selectionEditing
+        if (::saveButton.isInitialized) saveButton.isEnabled = editing
+        if (::listContainer.isInitialized) {
+            for (i in 0 until listContainer.childCount) {
+                val child = listContainer.getChildAt(i)
+                if (child is LinearLayout && child.childCount > 1) {
+                    val checkbox = child.getChildAt(child.childCount - 1)
+                    if (checkbox is CheckBox) checkbox.isEnabled = selectionEditing
+                    child.isEnabled = selectionEditing
+                }
             }
         }
         updateCount()
