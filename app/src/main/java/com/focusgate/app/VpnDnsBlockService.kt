@@ -61,6 +61,10 @@ class VpnDnsBlockService : VpnService() {
         val established = try {
             Builder()
                 .setSession("FocusGate · حظر المواقع")
+                // The packet worker uses blocking FileInputStream.read().
+                // Android's TUN descriptor is non-blocking by default; without
+                // this flag read() may fail immediately with EAGAIN and kill DNS filtering.
+                .setBlocking(true)
                 .setMtu(1500)
                 .addAddress(VPN_CLIENT_ADDRESS, 32)
                 .addDnsServer(VPN_DNS_ADDRESS)
