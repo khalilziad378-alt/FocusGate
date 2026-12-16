@@ -282,11 +282,12 @@ object FocusSoundController {
                 if (track.playState != AudioTrack.PLAYSTATE_PLAYING ||
                     elapsed > expectedDuration + COMPLETION_TIMEOUT_EXTRA_MS
                 ) {
+                    val callback = activeTrackCallback
                     clearTrack(track)
                     playToneGeneratorFallback(
                         preferredStreams(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager),
                         cue,
-                        activeTrackCallback
+                        callback
                     )
                     return
                 }
@@ -306,6 +307,7 @@ object FocusSoundController {
         activeTrackPoll?.let { worker.removeCallbacks(it) }
         activeTrackPoll = null
         activeTrack = null
+        activeTrackCallback = null
         try {
             if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
         } catch (_: Exception) {}
