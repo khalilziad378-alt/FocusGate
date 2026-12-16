@@ -262,7 +262,7 @@ class MainActivity : Activity() {
                 textSize = 12f
                 contentDescription = "اختيار وضع $label"
                 setOnClickListener {
-                    if (timer == null && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) {
+                    if (timer == null && prefs.getLong(KEY_END_AT, 0L) <= 0L) {
                         modeSpinner.setSelection(index)
                     }
                 }
@@ -412,7 +412,7 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     updatePomodoroSummary()
-                    if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) {
+                    if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= 0L) {
                         renderSession()
                     }
                 }
@@ -425,7 +425,7 @@ class MainActivity : Activity() {
         durationInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
+                if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= 0L) renderSession()
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
@@ -440,7 +440,7 @@ class MainActivity : Activity() {
             pomoBreakInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
             pomoRoundsInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
             updatePomodoroSummary()
-            if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
+            if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= 0L) renderSession()
         }
         pomodoroCheck.setOnCheckedChangeListener { _, _ -> updatePomodoroFields() }
         updatePomodoroFields()
@@ -1017,7 +1017,7 @@ class MainActivity : Activity() {
                 // The foreground service owns phase transitions and final completion.
                 sessionLabel.postDelayed({
                     restoreSession()
-                    if (prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) {
+                    if (prefs.getLong(KEY_END_AT, 0L) <= 0L) {
                         renderSession()
                     }
                 }, 1_500L)
@@ -1065,6 +1065,8 @@ class MainActivity : Activity() {
     private fun stopSession() {
         timer?.cancel()
         timer = null
+        phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
+        phaseBoundaryCheck = null
         remainingMs = 0L
         FocusStatsManager.finish(this, completed = false)
         prefs.edit().remove(KEY_END_AT).apply()
