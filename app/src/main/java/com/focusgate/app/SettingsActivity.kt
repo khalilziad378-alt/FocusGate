@@ -1,7 +1,9 @@
 package com.focusgate.app
 
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
 import android.content.Intent
+import android.content.ComponentName
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -232,6 +234,26 @@ class SettingsActivity : Activity() {
         })
         content.addView(permissions)
 
+        content.addView(section("حماية التطبيق"))
+        val removalProtection = card()
+        val deviceAdminActive = isRemovalProtectionActive()
+        removalProtection.addView(settingRow(
+            "حماية من الإزالة السريعة",
+            if (deviceAdminActive) {
+                "طبقة مسؤول الجهاز مفعّلة. يلزم تعطيلها من إعدادات Android قبل إزالة FocusGate. لا تمنع هذه الطبقة مالك الهاتف من استعادة التحكم."
+            } else {
+                "تضيف خطوة تأكيد من Android قبل إزالة التطبيق. لا تمنع المالك من تعطيلها، ولا تمنح التطبيق صلاحية قفل الهاتف أو مسح بياناته."
+            },
+            if (deviceAdminActive) "مراجعة إعدادات الأمان" else "تفعيل حماية الإزالة"
+        ) {
+            if (deviceAdminActive) {
+                openSystemSettings(Settings.ACTION_SECURITY_SETTINGS)
+            } else {
+                requestRemovalProtection()
+            }
+        })
+        content.addView(removalProtection)
+
         val privacy = card()
         privacy.addView(TextView(this).apply {
             text = "الخصوصية والتحكم"
@@ -256,6 +278,26 @@ class SettingsActivity : Activity() {
         })
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(page)
+    }
+
+    private fun isRemovalProtectionActive(): Boolean {
+        val manager = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        return manager.isAdminActive(ComponentName(this, FocusGateAdminReceiver::class.java))
+    }
+
+    private fun requestRemovalProtection() {
+        val component = ComponentName(this, FocusGateAdminReceiver::class.java)
+        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+            .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, component)
+            .putExtra(
+                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                "تضيف هذه الحماية خطوة تعطيل صريحة من إعدادات Android قبل إزالة FocusGate. لا يطلب التطبيق صلاحية قفل الشاشة أو مسح البيانات."
+            )
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "تعذر فتح شاشة حماية مسؤول الجهاز.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun settingRow(title: String, description: String, actionLabel: String, action: () -> Unit) =
