@@ -63,7 +63,7 @@ class FocusTimerRingView(context: Context) : View(context) {
             cx - outerRadius * 0.22f,
             cy - outerRadius * 0.28f,
             outerRadius * 1.35f,
-            intArrayOf(0xFF344C79.toInt(), 0xFF1B2B48.toInt(), 0xFF152238.toInt()),
+            intArrayOf(0xFF2B514B.toInt(), 0xFF1C3733.toInt(), 0xFF142723.toInt()),
             null,
             Shader.TileMode.CLAMP
         )
@@ -76,7 +76,7 @@ class FocusTimerRingView(context: Context) : View(context) {
         val colors = if (isRestPhase) {
             intArrayOf(0xFFFFD08A.toInt(), 0xFFFFA85B.toInt(), 0xFFFFD08A.toInt())
         } else {
-            intArrayOf(0xFF8BC5FF.toInt(), 0xFF91ACFF.toInt(), 0xFFB2D7FF.toInt())
+            intArrayOf(0xFF8FCBC4.toInt(), 0xFF369B90.toInt(), 0xFFB6E0DB.toInt())
         }
         arcPaint.strokeWidth = stroke
         arcPaint.shader = android.graphics.SweepGradient(cx, cy, colors, null)
