@@ -32,14 +32,14 @@ class FocusTimerRingView(context: Context) : View(context) {
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = 0x334F6B9E
+        color = 0x554C756E
     }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
     private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x18101827
+        color = 0x1830403D
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
