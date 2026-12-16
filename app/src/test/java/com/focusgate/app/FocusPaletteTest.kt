@@ -31,6 +31,22 @@ class FocusPaletteTest {
                 "Primary button must remain distinguishable from cards in dark=$dark",
                 contrastRatio(FocusPalette.primaryButton(dark), FocusPalette.surface(dark)) >= 3.0
             )
+            assertTrue(
+                "Success text must meet WCAG AA contrast on cards in dark=$dark",
+                contrastRatio(FocusPalette.success(dark), FocusPalette.surface(dark)) >= 4.5
+            )
+            assertTrue(
+                "Warning text must meet WCAG AA contrast on cards in dark=$dark",
+                contrastRatio(FocusPalette.warning(dark), FocusPalette.surface(dark)) >= 4.5
+            )
+            assertTrue(
+                "Danger text must meet WCAG AA contrast on cards in dark=$dark",
+                contrastRatio(FocusPalette.danger(dark), FocusPalette.surface(dark)) >= 4.5
+            )
+            assertTrue(
+                "Success tags must meet WCAG AA contrast on their tinted surface in dark=$dark",
+                contrastRatio(FocusPalette.success(dark), FocusPalette.accentSurface(dark)) >= 4.5
+            )
         }
     }
 
