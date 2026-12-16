@@ -238,14 +238,14 @@ class MainActivity : Activity() {
         })
         root.addView(header)
         root.addView(TextView(this).apply {
-            text = "مساحة تركيزك"
+            text = if (activeMode == MODE_STUDY) "مساحة بومودورو" else "مساحة تركيزك"
             textSize = 21f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
             setPadding(0, dp(10), 0, dp(1))
         })
         root.addView(TextView(this).apply {
-            text = "اختر هدفك، واضبط جلستك، واترك الباقي للمؤقت."
+            text = if (activeMode == MODE_STUDY) "ركز في جولة واحدة؛ ينتقل المؤقت تلقائيًا بين التركيز والراحة." else "اختر هدفك، واضبط جلستك، واترك الباقي للمؤقت."
             textSize = 13f
             setTextColor(secondaryText)
             setPadding(0, dp(1), 0, dp(12))
@@ -345,14 +345,14 @@ class MainActivity : Activity() {
         timerSettings.addView(sectionLabel("مدة الجلسة"))
         pomodoroPanel = card()
         pomodoroPanel.addView(TextView(this).apply {
-            text = "🍅 تقنية بومودورو"
+            text = "🍅 إعدادات بومودورو"
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
             setPadding(0, 0, 0, dp(5))
         })
         pomodoroPanel.addView(TextView(this).apply {
-            text = "قسّم المذاكرة إلى فترات تركيز وراحة، وتابع الجولات بصريًا."
+            text = "حدد مدة التركيز والراحة وعدد الجولات. ستظهر المرحلة الحالية داخل المؤقت ويتغير لونه عند الانتقال."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, 0, 0, dp(8))
