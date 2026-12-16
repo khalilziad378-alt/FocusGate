@@ -23,12 +23,12 @@ import java.util.Locale
 class UsageLimitsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var dark = true
-    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
-    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
-    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
-    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
-    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
-    private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
+    private val bg get() = FocusPalette.background(dark)
+    private val surface get() = FocusPalette.surface(dark)
+    private val primaryText get() = FocusPalette.primaryText(dark)
+    private val secondaryText get() = FocusPalette.secondaryText(dark)
+    private val accent get() = FocusPalette.accent(dark)
+    private val border get() = FocusPalette.border(dark)
     private lateinit var status: TextView
     private lateinit var enabledCheck: CheckBox
     private lateinit var list: LinearLayout
