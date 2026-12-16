@@ -1,5 +1,7 @@
 package com.focusgate.app
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.Locale
 
 /**
@@ -10,15 +12,34 @@ internal object SessionDuration {
     const val MAX_SECONDS = 12 * 60 * 60
 
     fun parse(value: String, unit: String): Int? {
-        val amount = value.trim().toIntOrNull() ?: return null
-        if (amount <= 0) return null
+        val amount = try {
+            BigDecimal(value.trim())
+        } catch (_: Exception) {
+            return null
+        }
+        if (amount <= BigDecimal.ZERO) return null
         val multiplier = when (unit) {
             "seconds" -> 1
             "hours" -> 60 * 60
             else -> 60
         }
-        val seconds = amount.toLong() * multiplier
-        return seconds.takeIf { it in 1L..MAX_SECONDS.toLong() }?.toInt()
+        val seconds = amount.multiply(BigDecimal(multiplier))
+            .setScale(0, RoundingMode.HALF_UP)
+        if (seconds < BigDecimal.ONE || seconds > BigDecimal(MAX_SECONDS)) return null
+        return seconds.toInt()
+    }
+
+    /** Keep the exact selected duration when the user changes its display unit. */
+    fun convertInput(totalSeconds: Int, unit: String): String {
+        val divisor = when (unit) {
+            "seconds" -> 1
+            "hours" -> 3600
+            else -> 60
+        }
+        return BigDecimal(totalSeconds)
+            .divide(BigDecimal(divisor), 8, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
     }
 
     fun formatLabel(totalSeconds: Int): String {
