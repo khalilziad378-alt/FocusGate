@@ -58,6 +58,28 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun dailyUsageSafetyExemptsOnlyEssentialDestinations() {
+        assertTrue(
+            FocusBlockPolicy.isSafetyExemptPackage(
+                packageName = "com.android.settings",
+                ownPackage = "com.focusgate.app"
+            )
+        )
+        assertTrue(
+            FocusBlockPolicy.isSafetyExemptPackage(
+                packageName = "com.focusgate.app",
+                ownPackage = "com.focusgate.app"
+            )
+        )
+        assertFalse(
+            FocusBlockPolicy.isSafetyExemptPackage(
+                packageName = "com.example.social",
+                ownPackage = "com.focusgate.app"
+            )
+        )
+    }
+
+    @Test
     fun essentialAndOwnPackagesRemainAvailableInBothListModes() {
         for (blockSelected in listOf(false, true)) {
             assertFalse(
