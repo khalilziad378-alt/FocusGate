@@ -89,12 +89,15 @@ class CommitmentHomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(20), dp(18), dp(20), dp(18))
-            setBackgroundColor(background)
+            this.background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                FocusPalette.backgroundGradient(dark)
+            )
         }
 
         root.addView(TextView(this).apply {
             text = "FocusGate"
-            textSize = 25f
+            textSize = 27f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primary)
             gravity = Gravity.CENTER
@@ -124,9 +127,18 @@ class CommitmentHomeActivity : Activity() {
         root.addView(timerFrame, LinearLayout.LayoutParams(-1, dp(252)))
 
         phaseText = TextView(this).apply {
-            textSize = 13f
-            setTextColor(secondary)
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
             gravity = Gravity.CENTER
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(FocusPalette.accentSurface(dark), FocusPalette.surface(dark))
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), border)
+            }
         }
         root.addView(phaseText, LinearLayout.LayoutParams(-1, dp(34)))
 
@@ -225,29 +237,42 @@ class CommitmentHomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(12), dp(8), dp(12))
-            background = GradientDrawable().apply {
-                setColor(surface)
-                cornerRadius = dp(18).toFloat()
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                FocusPalette.cardGradient(dark)
+            ).apply {
+                cornerRadius = dp(22).toFloat()
                 setStroke(dp(1), border)
             }
-            elevation = dp(1).toFloat()
+            elevation = dp(5).toFloat()
         }
-        tile.addView(TextView(this).apply {
-            text = emoji
-            textSize = 31f
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(-1, dp(46)))
+        val iconOrb = android.widget.FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(FocusPalette.accentSurface(dark), FocusPalette.cardGradient(dark)[1])
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(1), border)
+            }
+            elevation = dp(3).toFloat()
+            addView(TextView(this@CommitmentHomeActivity).apply {
+                text = emoji
+                textSize = 26f
+                gravity = Gravity.CENTER
+            }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        }
+        tile.addView(iconOrb, LinearLayout.LayoutParams(dp(56), dp(56)))
         tile.addView(TextView(this).apply {
             text = label
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primary)
             gravity = Gravity.CENTER
-            setPadding(0, dp(5), 0, 0)
+            setPadding(0, dp(7), 0, 0)
         }, LinearLayout.LayoutParams(-1, dp(30)))
         val lp = GridLayout.LayoutParams().apply {
             width = 0
-            height = dp(104)
+            height = dp(120)
             columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             setMargins(dp(5), dp(5), dp(5), dp(5))
         }
