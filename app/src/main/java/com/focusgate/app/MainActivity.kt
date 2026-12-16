@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var listContainer: LinearLayout
     private lateinit var countLabel: TextView
+    private lateinit var appsCountLabel: TextView
     private lateinit var sessionLabel: TextView
     private lateinit var sessionButton: Button
     private lateinit var modeChoiceButtons: List<Button>
@@ -255,7 +256,7 @@ class MainActivity : Activity() {
         // the first screen.
         val sessionCard = card()
         sessionCard.addView(TextView(this).apply {
-            text = "جلستك الحالية"
+            text = if (activeMode == MODE_STUDY) "جلسة بومودورو" else "جلستك الحالية"
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(secondaryText)
@@ -319,7 +320,7 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
-        val modeLabels = listOf("🍅 بومودورو", "🛡 الحظر", "🏠 الالتزام")
+        val modeLabels = listOf("🍅 مذاكرة · بومودورو", "🛡 الحظر", "🏠 الالتزام")
         modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
@@ -364,7 +365,7 @@ class MainActivity : Activity() {
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = activeMode == MODE_STUDY
         }
-        pomodoroCheck.visibility = View.GONE
+        pomodoroCheck.visibility = View.VISIBLE
         pomodoroPanel.addView(pomodoroCheck)
 
         val durationLabel = sectionLabel("أدخل مقدار الوقت")
@@ -601,7 +602,13 @@ class MainActivity : Activity() {
             setOnClickListener { showAccessibilitySetupDialog() }
         }
         appsCardView.addView(blockPermissionButton, matchHeight(44))
-        countLabel.text = "التطبيقات المختارة: 0"
+        appsCountLabel = TextView(this).apply {
+    text = "التطبيقات المختارة: 0"
+    textSize = 12f
+    setTextColor(secondaryText)
+    setPadding(0, dp(8), 0, dp(8))
+}
+appsCardView.addView(appsCountLabel)
         appSearch = EditText(this).apply {
             hint = "ابحث عن تطبيق..."
             textSize = 13f
@@ -914,7 +921,7 @@ class MainActivity : Activity() {
         return !active || activeMode == MODE_STUDY
     }
 
-    private fun updateCount() { countLabel.text = "التطبيقات المختارة: ${selectedPackages.size}" }
+    private fun updateCount() { if (::appsCountLabel.isInitialized) appsCountLabel.text = "التطبيقات المختارة: ${selectedPackages.size}" }
 
     private fun saveSelection() {
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
@@ -1335,8 +1342,12 @@ class MainActivity : Activity() {
             countLabel.text = if (active) "جلسة تركيز نشطة" else "جاهز"
         }
         val remainingForDisplay = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+        val isPomodoroBreak = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
         sessionLabel.text = if (active) {
-            "الوقت المتبقي\n" + SessionDuration.formatCountdown(remainingForDisplay)
+            (if (pomoEnabled) (if (isPomodoroBreak) "وقت الراحة" else "وقت التركيز") else "الوقت المتبقي") +
+                "\n" + SessionDuration.formatCountdown(remainingForDisplay)
+        } else if (pomoEnabled) {
+            "جاهز للجولة الأولى\nابدأ التركيز"
         } else {
             "جاهز\nابدأ وقتك"
         }
