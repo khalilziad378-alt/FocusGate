@@ -56,7 +56,7 @@ class FocusBlockPolicyTest {
                 "com.focusgate.app",
                 setOf("com.whatsapp"),
                 blockSelectedPackages = false,
-                blockSettingsInCommitment = true
+                restrictSystemManagementInCommitment = true
             )
         )
         assertFalse(
@@ -65,7 +65,16 @@ class FocusBlockPolicyTest {
                 "com.focusgate.app",
                 setOf("com.whatsapp"),
                 blockSelectedPackages = false,
-                blockSettingsInCommitment = true
+                restrictSystemManagementInCommitment = true
+            )
+        )
+        assertTrue(
+            FocusBlockPolicy.shouldBlockFromSelection(
+                "com.android.packageinstaller",
+                "com.focusgate.app",
+                setOf("com.whatsapp"),
+                blockSelectedPackages = false,
+                restrictSystemManagementInCommitment = true
             )
         )
     }
