@@ -38,6 +38,7 @@ class FocusSessionService : Service() {
                     handler.postDelayed(this, 1_000L)
                     return
                 }
+                FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
                 FocusStatsManager.finish(this@FocusSessionService, completed = true)
                 prefs.edit().remove("session_end_at").apply()
                 val manager = getSystemService(NotificationManager::class.java)
@@ -75,6 +76,10 @@ class FocusSessionService : Service() {
             .putInt("pomodoro_current_round", next.round)
             .putLong("session_end_at", System.currentTimeMillis() + next.durationMinutes * 60_000L)
             .apply()
+        FocusSoundController.play(
+            this,
+            if (next.isBreak) FocusSoundController.Cue.BREAK else FocusSoundController.Cue.FOCUS
+        )
         return true
     }
 
