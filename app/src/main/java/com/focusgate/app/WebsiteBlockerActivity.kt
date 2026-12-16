@@ -176,7 +176,7 @@ class WebsiteBlockerActivity : Activity() {
             setTextColor(primaryText)
         })
         privacyCard.addView(TextView(this).apply {
-            text = "تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1). لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. الحظر لا يستطيع رؤية DNS-over-HTTPS داخل بعض المتصفحات، أو DNS-over-TLS، أو الاتصال المباشر بعنوان IP. عند عدم مرور الطلبات إلى النفق، راجع DNS الخاص في Android وخيار DNS الآمن داخل المتصفح."
+            text = "تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1). لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. الحظر لا يستطيع رؤية DNS-over-HTTPS داخل بعض المتصفحات، أو DNS-over-TLS، أو طلبات DNS التي تستخدم IPv6، أو الاتصال المباشر بعنوان IP. نمرر حركة IPv6 العادية حتى لا ينقطع الإنترنت، لذلك يجب أن يمر DNS عبر خادم IPv4 المحلي حتى تتم تصفيته. عند عدم مرور الطلبات إلى النفق، راجع DNS الخاص في Android وخيار DNS الآمن داخل المتصفح."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
