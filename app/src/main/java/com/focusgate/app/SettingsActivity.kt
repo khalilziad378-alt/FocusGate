@@ -130,7 +130,7 @@ class SettingsActivity : Activity() {
                     soundStatus.text = "جارٍ اختبار الصوت..."
                     FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW) { success, message ->
                         soundStatus.text = message
-                        soundStatus.setTextColor(if (success) FocusPalette.SUCCESS else FocusPalette.DANGER)
+                        soundStatus.setTextColor(if (success) FocusPalette.success(dark) else FocusPalette.danger(dark))
                     }
                 } else {
                     soundStatus.text = "أصوات الجلسة متوقفة."
@@ -156,11 +156,11 @@ class SettingsActivity : Activity() {
                     FocusSoundController.playSessionSoundDemo(this@SettingsActivity) { success, message ->
                         soundTestButton.isEnabled = true
                         soundStatus.text = message
-                        soundStatus.setTextColor(if (success) FocusPalette.SUCCESS else FocusPalette.DANGER)
+                        soundStatus.setTextColor(if (success) FocusPalette.success(dark) else FocusPalette.danger(dark))
                     }
                 } else {
                     soundStatus.text = "فعّل أصوات الجلسة أولًا."
-                    soundStatus.setTextColor(FocusPalette.DANGER)
+                    soundStatus.setTextColor(FocusPalette.danger(dark))
                 }
             }
         }
