@@ -202,6 +202,7 @@ class FocusBlockPolicyTest {
         val context = instrumentation.targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val oldMode = prefs.getString("focus_mode", "study")
+        val oldPomodoro = prefs.getBoolean("pomodoro_enabled", false)
         val oldEnd = prefs.getLong("session_end_at", 0L)
         prefs.edit().putString("focus_mode", "study").remove("session_end_at").commit()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -241,7 +242,9 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "🍅 تقنية بومودورو"))
         } finally {
             activity.finish()
-            prefs.edit().putString("focus_mode", oldMode).putLong("session_end_at", oldEnd).commit()
+            prefs.edit().putString("focus_mode", oldMode)
+                .putBoolean("pomodoro_enabled", oldPomodoro)
+                .putLong("session_end_at", oldEnd).commit()
             instrumentation.waitForIdleSync()
         }
     }
@@ -303,6 +306,8 @@ class FocusBlockPolicyTest {
             "session_end_at",
             "pomodoro_enabled",
             "session_duration_minutes",
+            "session_duration_seconds",
+            "session_duration_unit",
             "pomodoro_focus_minutes",
             "pomodoro_break_minutes",
             "pomodoro_rounds"
@@ -311,8 +316,9 @@ class FocusBlockPolicyTest {
             when (key) {
                 "session_end_at" -> prefs.getLong(key, Long.MIN_VALUE)
                 "pomodoro_enabled" -> prefs.getBoolean(key, false)
-                "session_duration_minutes", "pomodoro_focus_minutes",
-                "pomodoro_break_minutes", "pomodoro_rounds" -> prefs.getInt(key, Int.MIN_VALUE)
+                "session_duration_minutes", "session_duration_seconds",
+                "pomodoro_focus_minutes", "pomodoro_break_minutes", "pomodoro_rounds" ->
+                    prefs.getInt(key, Int.MIN_VALUE)
                 else -> prefs.getString(key, null) ?: "__NULL__"
             }
         }
