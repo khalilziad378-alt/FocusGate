@@ -96,8 +96,8 @@ class FocusStatsActivity : Activity() {
         val rowOne = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        rowOne.addView(metricTile(stats.sessionsStarted.toString(), "جلسة بدأت", accent), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
-        rowOne.addView(metricTile(stats.sessionsCompleted.toString(), "جلسة اكتملت", 0xFF36A982.toInt()), LinearLayout.LayoutParams(0, -2, 1f))
+        rowOne.addView(metricTile(stats.sessionsStarted.toString(), "إجمالي الجلسات التي بدأت", accent), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+        rowOne.addView(metricTile(stats.sessionsCompleted.toString(), "جلسات اكتملت", 0xFF36A982.toInt()), LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(rowOne)
         val rowTwo = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
