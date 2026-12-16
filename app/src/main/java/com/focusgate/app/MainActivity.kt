@@ -31,8 +31,11 @@ class MainActivity : Activity() {
     private lateinit var countLabel: TextView
     private lateinit var sessionLabel: TextView
     private lateinit var sessionButton: Button
-    private lateinit var modeSpinner: Spinner
     private lateinit var modeChoiceButtons: List<Button>
+    private lateinit var durationUnitButtons: List<Button>
+    private lateinit var pomodoroPanel: LinearLayout
+    private lateinit var timerRing: FocusTimerRingView
+    private var selectedDurationUnit = "minutes"
     private lateinit var durationInput: EditText
     private lateinit var pomodoroCheck: CheckBox
     private lateinit var pomoFocusInput: EditText
@@ -70,6 +73,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
         activeMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
+        selectedDurationUnit = prefs.getString(KEY_DURATION_UNIT, "minutes")
+            ?.takeIf { it in setOf("seconds", "minutes", "hours") } ?: "minutes"
         loadedSettingsSnapshot = settingsSnapshot()
         buildScreen()
         loadLaunchableApps()
@@ -123,6 +128,7 @@ class MainActivity : Activity() {
             .putString(KEY_MODE, activeMode)
             .putStringSet(KEY_ALLOWED, selectedPackages.toSet())
             .putString(KEY_APP_LIST_MODE, if (isBlockListMode()) MODE_BLOCK_LIST else MODE_ALLOW_LIST)
+            .putString(KEY_DURATION_UNIT, selectedDurationUnit)
 
         if (pomodoroCheck.isChecked) {
             val focus = pomoFocusInput.text.toString().trim().toIntOrNull()
@@ -134,13 +140,17 @@ class MainActivity : Activity() {
             ) {
                 editor.putBoolean(KEY_POMODORO_ENABLED, true)
                     .putInt(KEY_DURATION, focus)
+                    .putInt(KEY_DURATION_SECONDS, focus * 60)
                     .putInt(KEY_POMODORO_FOCUS, focus)
                     .putInt(KEY_POMODORO_BREAK, rest)
                     .putInt(KEY_POMODORO_ROUNDS, rounds)
             }
         } else {
-            val duration = durationInput.text.toString().trim().toIntOrNull()
-            if (duration != null && duration in 1..720) editor.putInt(KEY_DURATION, duration)
+            val seconds = currentDurationSeconds()
+            if (seconds != null) {
+                editor.putInt(KEY_DURATION_SECONDS, seconds)
+                    .putInt(KEY_DURATION, (seconds + 59) / 60)
+            }
             editor.putBoolean(KEY_POMODORO_ENABLED, false)
         }
         editor.apply()
@@ -243,14 +253,20 @@ class MainActivity : Activity() {
             setPadding(0, dp(7), 0, 0)
         }
         sessionCard.addView(countLabel)
-        sessionLabel = TextView(this).apply {
-            textSize = 42f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(primaryText)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(12))
+        timerRing = FocusTimerRingView(this)
+        val timerFrame = FrameLayout(this).apply {
+            addView(timerRing, FrameLayout.LayoutParams(dp(208), dp(208), Gravity.CENTER))
+            sessionLabel = TextView(this@MainActivity).apply {
+                textSize = 29f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(0xFFF4F7FF.toInt())
+                gravity = Gravity.CENTER
+                setPadding(dp(18), dp(8), dp(18), dp(8))
+                includeFontPadding = false
+            }
+            addView(sessionLabel, FrameLayout.LayoutParams(dp(178), dp(126), Gravity.CENTER))
         }
-        sessionCard.addView(sessionLabel)
+        sessionCard.addView(timerFrame, matchHeight(220))
         sessionButton = Button(this).apply {
             styleButton(this, true)
             textSize = 15f
@@ -285,46 +301,59 @@ class MainActivity : Activity() {
 
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
-        modeSpinner = Spinner(this)
-        val modes = listOf("وضع المذاكرة — مؤقت فقط", "وضع الحظر — منع التطبيقات غير المسموح بها", "وضع الالتزام — حظر مع مهلة خروج")
-        modeSpinner.adapter = themedAdapter(modes)
-        modeSpinner.setSelection(modeIndex(activeMode))
-        modeSpinner.visibility = View.GONE
-        setup.addView(modeSpinner, matchHeight(1))
-
         val modeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        modeChoiceButtons = listOf("مذاكرة", "حظر", "التزام").mapIndexed { index, label ->
+        val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
+        val modeLabels = listOf("📚 المذاكرة", "🛡 الحظر", "⚡ الالتزام")
+        modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
                 text = label
                 textSize = 12f
-                contentDescription = "اختيار وضع $label"
-                setOnClickListener {
-                    if (timer == null && prefs.getLong(KEY_END_AT, 0L) <= 0L) {
-                        modeSpinner.setSelection(index)
-                    }
-                }
+                minWidth = dp(104)
+                contentDescription = "اختيار وضع " + label.substringAfter(" ")
+                setOnClickListener { setActiveMode(modeValues[index]) }
             }
         }
         modeChoiceButtons.forEachIndexed { index, button ->
             modeRow.addView(
                 button,
-                LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-                    if (index < modeChoiceButtons.lastIndex) marginEnd = dp(6)
+                LinearLayout.LayoutParams(dp(108), dp(54)).apply {
+                    if (index < modeChoiceButtons.lastIndex) marginEnd = dp(7)
                 }
             )
         }
-        setup.addView(modeRow)
+        val modeScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            addView(modeRow, ViewGroup.LayoutParams(-2, -2))
+        }
+        setup.addView(modeScroll)
         modeInfo = TextView(this).apply {
             textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(6), 0, dp(8))
         }
         setup.addView(modeInfo)
-        setup.addView(sectionLabel("إعداد الجلسة"))
+
+        val timerSettings = card()
+        timerSettings.addView(sectionLabel("مدة الجلسة"))
+        pomodoroPanel = card()
+        pomodoroPanel.addView(TextView(this).apply {
+            text = "🍅 تقنية بومودورو"
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            setPadding(0, 0, 0, dp(5))
+        })
+        pomodoroPanel.addView(TextView(this).apply {
+            text = "قسّم المذاكرة إلى فترات تركيز وراحة، وتابع الجولات بصريًا."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, 0, 0, dp(8))
+        })
         pomodoroCheck = CheckBox(this).apply {
             text = "تفعيل مؤقت بومودورو"
             textSize = 14f
@@ -333,15 +362,23 @@ class MainActivity : Activity() {
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_POMODORO_ENABLED, false)
         }
-        setup.addView(pomodoroCheck)
+        pomodoroPanel.addView(pomodoroCheck)
 
-        val durationLabel = sectionLabel("مدة الجلسة بالدقائق")
-        setup.addView(durationLabel)
-        val savedDuration = prefs.getInt(KEY_DURATION, 25)
+        val durationLabel = sectionLabel("أدخل مقدار الوقت")
+        timerSettings.addView(durationLabel)
+        val savedSeconds = prefs.getInt(
+            KEY_DURATION_SECONDS,
+            prefs.getInt(KEY_DURATION, 25) * 60
+        ).coerceIn(1, SessionDuration.MAX_SECONDS)
+        val savedAmount = when (selectedDurationUnit) {
+            "seconds" -> savedSeconds
+            "hours" -> ((savedSeconds + 3599) / 3600).coerceAtLeast(1)
+            else -> ((savedSeconds + 59) / 60).coerceAtLeast(1)
+        }
         durationInput = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            hint = "أدخل المدة بالدقائق (1 إلى 720)"
-            setText(savedDuration.toString())
+            hint = "اكتب العدد هنا"
+            setText(savedAmount.toString())
             textSize = 16f
             setTextColor(primaryText)
             setHintTextColor(secondaryText)
@@ -352,7 +389,39 @@ class MainActivity : Activity() {
                 setStroke(dp(1), line)
             }
         }
-        setup.addView(durationInput, matchHeight(48))
+        timerSettings.addView(durationInput, matchHeight(48))
+        val durationUnitRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val unitOptions = listOf(
+            "ثوانٍ" to "seconds",
+            "دقائق" to "minutes",
+            "ساعات" to "hours"
+        )
+        durationUnitButtons = unitOptions.map { (label, unit) ->
+            Button(this).apply {
+                styleButton(this, selectedDurationUnit == unit)
+                text = label
+                textSize = 11f
+                setOnClickListener {
+                    selectedDurationUnit = unit
+                    prefs.edit().putString(KEY_DURATION_UNIT, unit).apply()
+                    updateDurationUnitButtons()
+                    renderSession()
+                }
+            }
+        }
+        durationUnitButtons.forEachIndexed { index, button ->
+            durationUnitRow.addView(
+                button,
+                LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                    if (index < durationUnitButtons.lastIndex) marginEnd = dp(6)
+                }
+            )
+        }
+        timerSettings.addView(durationUnitRow)
+        updateDurationUnitButtons()
 
         val pomoOptions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -433,7 +502,7 @@ class MainActivity : Activity() {
         presetRow.addView(presetButton("50 / 10", 50, 10), LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
         presetRow.addView(presetButton("90 / 15", 90, 15), LinearLayout.LayoutParams(0, dp(42), 1f))
         pomoOptions.addView(presetRow)
-        setup.addView(pomoOptions)
+        pomodoroPanel.addView(pomoOptions)
 
         val updatePomodoroSummary = {
             val focus = pomoFocusInput.text.toString().toIntOrNull()
@@ -476,6 +545,7 @@ class MainActivity : Activity() {
             durationLabel.visibility = if (enabled) View.GONE else View.VISIBLE
             durationInput.visibility = if (enabled) View.GONE else View.VISIBLE
             pomoOptions.visibility = if (enabled) View.VISIBLE else View.GONE
+            durationUnitRow.visibility = if (enabled) View.GONE else View.VISIBLE
             durationInput.isEnabled = !enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
             pomoFocusInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
             pomoBreakInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
@@ -485,24 +555,10 @@ class MainActivity : Activity() {
         }
         pomodoroCheck.setOnCheckedChangeListener { _, _ -> updatePomodoroFields() }
         updatePomodoroFields()
+        updateModeInfo()
         root.addView(setup, matchHeight(-2))
-
-        modeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (prefs.getLong(KEY_END_AT, 0L) <= 0L) {
-                    activeMode = when(position) { 1 -> MODE_DETERMINED; 2 -> MODE_STRICT; else -> MODE_STUDY }
-                    prefs.edit().putString(KEY_MODE, activeMode).apply()
-                    if (activeMode == MODE_STUDY) {
-                        // Study mode is timer-only. Keep the blocked-domain list
-                        // saved, but stop the active website VPN for this mode.
-                        FocusProfileVpnController.stop(this@MainActivity)
-                    }
-                    updateModeInfo()
-                    updateModeChoiceButtons()
-                }
-            }
-        }
+        root.addView(timerSettings, matchHeight(-2))
+        root.addView(pomodoroPanel, matchHeight(-2))
 
         appsCardView = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -653,6 +709,9 @@ class MainActivity : Activity() {
         if (::appsCardView.isInitialized) {
             appsCardView.visibility = if (activeMode == MODE_STUDY) View.GONE else View.VISIBLE
         }
+        if (::pomodoroPanel.isInitialized) {
+            pomodoroPanel.visibility = if (activeMode == MODE_STUDY) View.VISIBLE else View.GONE
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -772,6 +831,33 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun setActiveMode(mode: String) {
+        if (mode !in setOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)) return
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
+        activeMode = mode
+        if (mode != MODE_STUDY && ::pomodoroCheck.isInitialized && pomodoroCheck.isChecked) {
+            pomodoroCheck.isChecked = false
+        }
+        prefs.edit().putString(KEY_MODE, mode).apply()
+        updateModeInfo()
+        updateModeChoiceButtons()
+        updateBlockPermissionUi()
+        renderSession()
+    }
+
+    private fun updateDurationUnitButtons() {
+        if (!::durationUnitButtons.isInitialized) return
+        durationUnitButtons.forEachIndexed { index, button ->
+            val unit = listOf("seconds", "minutes", "hours")[index]
+            val selected = unit == selectedDurationUnit
+            styleButton(button, selected)
+            button.alpha = if (selected) 1f else 0.78f
+        }
+    }
+
+    private fun currentDurationSeconds(): Int? =
+        SessionDuration.parse(durationInput.text.toString(), selectedDurationUnit)
+
     private fun canEditSelection(): Boolean {
         val active = prefs.getLong(KEY_END_AT, 0L) > 0L
         return !active || activeMode == MODE_STUDY
@@ -869,18 +955,21 @@ class MainActivity : Activity() {
     }
 
     private fun startConfiguredSession() {
-        val pomodoro = pomodoroCheck.isChecked
-        val minutes = if (pomodoro) {
+        val pomodoro = activeMode == MODE_STUDY && pomodoroCheck.isChecked
+        val focusMinutes = if (pomodoro) {
             pomoFocusInput.text.toString().trim().toIntOrNull()
+        } else null
+        val durationSeconds = if (pomodoro) {
+            focusMinutes?.takeIf { it in 1..180 }?.times(60)
         } else {
-            durationInput.text.toString().trim().toIntOrNull()
+            currentDurationSeconds()
         }
-        val maxMinutes = if (pomodoro) 180 else 720
-        if (minutes == null || minutes !in 1..maxMinutes) {
+        if (durationSeconds == null || durationSeconds !in 1..SessionDuration.MAX_SECONDS) {
             if (pomodoro) pomoFocusInput.error = "أدخل مدة تركيز من 1 إلى 180 دقيقة"
-            else durationInput.error = "أدخل عددًا صحيحًا من 1 إلى 720 دقيقة"
+            else durationInput.error = "راجع الوقت والوحدة؛ الحد الأقصى 12 ساعة."
             return
         }
+        val minutes = (durationSeconds + 59) / 60
 
         val breakMinutes = pomoBreakInput.text.toString().trim().toIntOrNull() ?: 5
         val rounds = pomoRoundsInput.text.toString().trim().toIntOrNull() ?: 4
@@ -908,7 +997,9 @@ class MainActivity : Activity() {
         requestNotificationPermissionIfNeeded()
         val sessionMinutes = minutes
         prefs.edit()
-            .putInt(KEY_DURATION, if (pomodoro) sessionMinutes else minutes)
+            .putInt(KEY_DURATION, sessionMinutes)
+            .putInt(KEY_DURATION_SECONDS, durationSeconds)
+            .putString(KEY_DURATION_UNIT, selectedDurationUnit)
             .putBoolean(KEY_POMODORO_ENABLED, pomodoro)
             .putInt(KEY_POMODORO_FOCUS, if (pomodoro) minutes else prefs.getInt(KEY_POMODORO_FOCUS, 25))
             .putInt(KEY_POMODORO_BREAK, if (pomodoro) breakMinutes else prefs.getInt(KEY_POMODORO_BREAK, 5))
@@ -934,7 +1025,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, emptyListMessage, Toast.LENGTH_LONG).show()
         }
 
-        remainingMs = sessionMinutes * 60_000L
+        remainingMs = durationSeconds * 1000L
         FocusStatsManager.start(this)
         prefs.edit()
             .putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs)
@@ -945,6 +1036,7 @@ class MainActivity : Activity() {
             renderSession()
             return
         }
+        FocusSoundController.play(this, FocusSoundController.Cue.START)
         startTimer()
     }
 
@@ -1141,15 +1233,39 @@ class MainActivity : Activity() {
         } else {
             countLabel.text = if (active) "جلسة تركيز نشطة" else "جاهز"
         }
-        sessionLabel.text = if (active) "الوقت المتبقي\n${formatTime((prefs.getLong(KEY_END_AT,0L)-System.currentTimeMillis()).coerceAtLeast(0L))}" else "جاهز لجلسة جديدة"
+        val remainingForDisplay = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+        sessionLabel.text = if (active) {
+            "الوقت المتبقي\n" + SessionDuration.formatCountdown(remainingForDisplay)
+        } else {
+            "جاهز\nابدأ وقتك"
+        }
+        val plannedSeconds = if (active) {
+            if (pomoEnabled) {
+                val isBreak = prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
+                (if (isBreak) prefs.getInt(KEY_POMODORO_BREAK, 5) else prefs.getInt(KEY_POMODORO_FOCUS, 25)) * 60
+            } else {
+                prefs.getInt(KEY_DURATION_SECONDS, prefs.getInt(KEY_DURATION, 25) * 60)
+            }
+        } else if (pomoEnabled) {
+            (pomoFocusInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_POMODORO_FOCUS, 25)) * 60
+        } else {
+            currentDurationSeconds() ?: 25 * 60
+        }
+        timerRing.isRestPhase = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
+        timerRing.progress = if (active && plannedSeconds > 0) {
+            (remainingForDisplay.toFloat() / (plannedSeconds * 1000f)).coerceIn(0f, 1f)
+        } else 0f
         sessionButton.text = if (active) {
             if (activeMode == MODE_STRICT) "طلب إنهاء الجلسة" else "إنهاء الجلسة"
         } else {
-            if (pomodoroCheck.isChecked) "ابدأ بومودورو · تركيز $duration دقيقة" else "ابدأ جلسة التركيز · $duration دقيقة"
+            if (pomodoroCheck.isChecked) {
+                "ابدأ بومودورو · تركيز $duration دقيقة"
+            } else {
+                "ابدأ جلسة التركيز · " + SessionDuration.formatLabel(plannedSeconds)
+            }
         }
         val editing = !active
         val selectionEditing = !active || activeMode == MODE_STUDY
-        modeSpinner.isEnabled = editing
         updateModeChoiceButtons()
         // The app-list section can be absent while the screen is being rebuilt
         // or restored. Guard each optional view instead of letting a timer refresh
@@ -1179,6 +1295,8 @@ class MainActivity : Activity() {
         return listOf(
             prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY,
             prefs.getInt(KEY_DURATION, 25).toString(),
+            prefs.getInt(KEY_DURATION_SECONDS, prefs.getInt(KEY_DURATION, 25) * 60).toString(),
+            selectedDurationUnit,
             allowed,
             prefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) ?: MODE_ALLOW_LIST,
             prefs.getBoolean(KEY_POMODORO_ENABLED, false).toString(),
@@ -1193,7 +1311,7 @@ class MainActivity : Activity() {
         val selected = modeIndex(activeMode)
         modeChoiceButtons.forEachIndexed { index, button ->
             val isSelected = index == selected
-            button.isEnabled = ::modeSpinner.isInitialized && modeSpinner.isEnabled
+            button.isEnabled = prefs.getLong(KEY_END_AT, 0L) <= 0L
             button.setTextColor(if (isSelected) 0xFFFFFFFF.toInt() else accent)
             button.background = GradientDrawable().apply {
                 setColor(if (isSelected) accent else surface)
@@ -1205,10 +1323,6 @@ class MainActivity : Activity() {
     }
 
     private fun modeIndex(mode: String) = when(mode) { MODE_DETERMINED -> 1; MODE_STRICT -> 2; else -> 0 }
-    private fun formatTime(ms: Long): String {
-        val total = (ms / 1000L).coerceAtLeast(0L)
-        return String.format(Locale.getDefault(), "%02d:%02d", total / 60L, total % 60L)
-    }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
@@ -1222,6 +1336,8 @@ class MainActivity : Activity() {
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_DURATION = "session_duration_minutes"
+        private const val KEY_DURATION_SECONDS = "session_duration_seconds"
+        private const val KEY_DURATION_UNIT = "session_duration_unit"
         private const val KEY_DARK = "dark_theme"
         private const val KEY_POMODORO_ENABLED = "pomodoro_enabled"
         private const val KEY_POMODORO_FOCUS = "pomodoro_focus_minutes"
