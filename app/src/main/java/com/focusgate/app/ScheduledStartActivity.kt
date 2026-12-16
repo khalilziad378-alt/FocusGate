@@ -219,7 +219,7 @@ class ScheduledStartActivity : Activity() {
 
     private fun showStartPrompt() {
         val item = profile ?: return finish()
-        if (prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()) {
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
             AlertDialog.Builder(this)
                 .setTitle("هناك جلسة نشطة بالفعل")
                 .setMessage("لن يستبدل FocusGate الجلسة الحالية بالملف المجدول «" + item.name + "».")
