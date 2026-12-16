@@ -51,7 +51,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
         val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
-        val sessionActive = mode != MODE_STUDY && endAt > 0L
+        val sessionMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, mode) ?: mode
+        val sessionActive = sessionMode != MODE_STUDY && endAt > 0L
 
         val foregroundPackage = event.packageName?.toString() ?: return
         if (foregroundPackage != lastForegroundPackage) {
@@ -62,9 +63,15 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         val safetyExempt = isSafetyExempt(foregroundPackage)
         val launchLimitBlocked = !safetyExempt &&
             UsageLimitManager.isDailyLaunchLimitReached(applicationContext, foregroundPackage)
-        val selectedPackages: Set<String> =
+        val selectedPackages: Set<String> = if (sessionMode == MODE_STRICT) {
+            CommitmentAllowedPackages.resolve(this)
+        } else {
             sessionPrefs.getStringSet(KEY_ALLOWED, emptySet<String>())?.toSet() ?: emptySet()
-        val blockSelectedPackages = sessionPrefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) == MODE_BLOCK_LIST
+        }
+        // Commitment mode has a fixed role-based allowlist. It must not inherit
+        // a user-selected blocklist, which would accidentally leave other apps open.
+        val blockSelectedPackages = if (sessionMode == MODE_STRICT) false
+            else sessionPrefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) == MODE_BLOCK_LIST
         val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlockFromSelection(
             foregroundPackage,
             packageName,
@@ -151,6 +158,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_ALLOWED = "allowed_packages"
         private const val KEY_MODE = "focus_mode"
+        private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
+        private const val MODE_STRICT = "strict"
         private const val KEY_APP_LIST_MODE = "app_list_mode"
         private const val KEY_SERVICE_CONNECTED = "accessibility_service_connected"
         private const val MODE_ALLOW_LIST = "allow"
