@@ -32,6 +32,7 @@ class UsageLimitsActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var enabledCheck: CheckBox
     private lateinit var list: LinearLayout
+    private lateinit var summaryLabel: TextView
     private lateinit var searchInput: EditText
     private var allApps: List<AppItem> = emptyList()
 
@@ -100,6 +101,13 @@ class UsageLimitsActivity : Activity() {
         accessCard.addView(enabledCheck)
         content.addView(accessCard)
 
+        summaryLabel = TextView(this).apply {
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(dp(2), dp(2), dp(2), dp(8))
+        }
+        content.addView(summaryLabel)
+
         val searchCard = card()
         searchCard.addView(TextView(this).apply {
             text = "ابحث عن تطبيق"
@@ -155,6 +163,9 @@ class UsageLimitsActivity : Activity() {
         list.removeAllViews()
         val query = if (::searchInput.isInitialized) searchInput.text.toString().trim() else ""
         val apps = allApps.filter { it.label.contains(query, ignoreCase = true) }
+        val currentLimits = UsageLimitManager.all(this).associateBy { it.packageName }
+        summaryLabel.text = currentLimits.size.toString() + " تطبيق عليه حدود محفوظة · " +
+            apps.size.toString() + " نتيجة"
         if (apps.isEmpty()) {
             val empty = TextView(this).apply {
                 text = if (query.isBlank()) "لم يتم العثور على تطبيقات قابلة للتشغيل."
@@ -167,7 +178,6 @@ class UsageLimitsActivity : Activity() {
             list.addView(empty)
             return
         }
-        val currentLimits = UsageLimitManager.all(this).associateBy { it.packageName }
         apps.forEach { app ->
             val existing = currentLimits[app.packageName] ?: AppUsageLimit(app.packageName)
             val row = LinearLayout(this).apply {
@@ -191,6 +201,12 @@ class UsageLimitsActivity : Activity() {
                 setTextColor(if (existing.minutesPerDay > 0 || existing.launchesPerDay > 0) accent else secondaryText)
             })
             row.addView(titleRow)
+            row.addView(TextView(this).apply {
+                text = "مرات الفتح اليوم: " + UsageLimitManager.launchesToday(this@UsageLimitsActivity, app.packageName)
+                textSize = 10f
+                setTextColor(secondaryText)
+                setPadding(0, dp(3), 0, 0)
+            })
             val fields = LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 orientation = LinearLayout.HORIZONTAL
