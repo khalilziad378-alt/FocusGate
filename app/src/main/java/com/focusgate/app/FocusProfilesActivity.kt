@@ -568,8 +568,15 @@ class FocusProfilesActivity : Activity() {
             setOnClickListener { action() }
         }
 
-    private fun rounded(color: Int, stroke: Int) = GradientDrawable().apply {
-        setColor(color)
+    private fun rounded(color: Int, stroke: Int) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        when (color) {
+            surface -> FocusPalette.cardGradient(dark)
+            bg -> FocusPalette.backgroundGradient(dark)
+            FocusPalette.accentSurface(dark) -> intArrayOf(color, surface)
+            else -> intArrayOf(color, color)
+        }
+    ).apply {
         cornerRadius = dp(14).toFloat()
         setStroke(dp(1), stroke)
     }
