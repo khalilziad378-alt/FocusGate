@@ -196,7 +196,10 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(14))
-            setBackgroundColor(bg)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                FocusPalette.backgroundGradient(dark)
+            )
         }
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
@@ -240,16 +243,20 @@ class MainActivity : Activity() {
         root.addView(header)
         root.addView(TextView(this).apply {
             text = if (activeMode == MODE_STUDY) "مساحة بومودورو" else "مساحة تركيزك"
-            textSize = 21f
+            textSize = 23f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
-            setPadding(0, dp(10), 0, dp(1))
+            letterSpacing = -0.025f
+            setPadding(0, dp(12), 0, dp(3))
         })
         root.addView(TextView(this).apply {
-            text = if (activeMode == MODE_STUDY) "ركز في جولة واحدة؛ ينتقل المؤقت تلقائيًا بين التركيز والراحة." else "اختر هدفك، واضبط جلستك، واترك الباقي للمؤقت."
+            text = if (activeMode == MODE_STUDY) "خطوة هادئة الآن… وإنجاز أكبر لاحقًا." else "اختر هدفك، واضبط جلستك، واترك الباقي للمؤقت."
             textSize = 13f
             setTextColor(secondaryText)
-            setPadding(0, dp(1), 0, dp(12))
+            setPadding(0, dp(1), 0, dp(11))
+        })
+        root.addView(FocusHeroArtworkView(this), LinearLayout.LayoutParams(-1, dp(132)).apply {
+            bottomMargin = dp(14)
         })
 
         // The session card is the primary action, following the quick-start pattern
@@ -273,7 +280,7 @@ class MainActivity : Activity() {
         sessionCard.addView(countLabel)
         timerRing = FocusTimerRingView(this)
         val timerFrame = FrameLayout(this).apply {
-            addView(timerRing, FrameLayout.LayoutParams(dp(208), dp(208), Gravity.CENTER))
+            addView(timerRing, FrameLayout.LayoutParams(dp(218), dp(218), Gravity.CENTER))
             sessionLabel = TextView(this@MainActivity).apply {
                 textSize = 29f
                 setTypeface(null, Typeface.BOLD)
@@ -295,7 +302,7 @@ class MainActivity : Activity() {
 
         quickActionsPanel = card()
         val quickActions = quickActionsPanel
-        quickActions.addView(sectionLabel("وصول سريع"))
+        quickActions.addView(sectionLabel("اختصاراتك اليومية"))
         val quickRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -306,13 +313,13 @@ class MainActivity : Activity() {
             textSize = 11f
             setOnClickListener { action() }
         }
-        quickRow.addView(quickAction("الملفات", {
+        quickRow.addView(quickAction("◈ الملفات", {
             startActivity(Intent(this@MainActivity, FocusProfilesActivity::class.java))
         }), LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        quickRow.addView(quickAction("المواقع", {
+        quickRow.addView(quickAction("◎ المواقع", {
             startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
         }), LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        quickRow.addView(quickAction("الإحصائيات", {
+        quickRow.addView(quickAction("↗ الإحصائيات", {
             startActivity(Intent(this@MainActivity, FocusStatsActivity::class.java))
         }), LinearLayout.LayoutParams(0, dp(46), 1f))
         quickActions.addView(quickRow)
@@ -668,11 +675,14 @@ appsCardView.addView(appsCountLabel)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(6), dp(5), dp(6), dp(5))
-            background = GradientDrawable().apply {
-                setColor(surface)
-                cornerRadius = dp(18).toFloat()
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                FocusPalette.secondaryButtonGradient(dark)
+            ).apply {
+                cornerRadius = dp(20).toFloat()
                 setStroke(dp(1), line)
             }
+            elevation = dp(5).toFloat()
         }
         modeChoiceButtons.forEachIndexed { index, button ->
             modeNavigation.addView(
@@ -685,7 +695,10 @@ appsCardView.addView(appsCountLabel)
 
         val screenShell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                FocusPalette.backgroundGradient(dark)
+            )
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         screenShell.setOnApplyWindowInsetsListener { view, insets ->
@@ -709,12 +722,14 @@ appsCardView.addView(appsCountLabel)
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(17), dp(16), dp(17), dp(16))
-        background = GradientDrawable().apply {
-            setColor(surface)
-            cornerRadius = dp(22).toFloat()
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            FocusPalette.cardGradient(dark)
+        ).apply {
+            cornerRadius = dp(25).toFloat()
             setStroke(dp(1), line)
         }
-        elevation = dp(2).toFloat()
+        elevation = dp(4).toFloat()
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.bottomMargin = dp(14)
         layoutParams = lp
@@ -737,9 +752,12 @@ appsCardView.addView(appsCountLabel)
         button.apply {
             isAllCaps = false
             setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = GradientDrawable().apply {
-                setColor(if (primary) FocusPalette.primaryButton(dark) else surface)
-                cornerRadius = dp(14).toFloat()
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (primary) FocusPalette.primaryButtonGradient(dark)
+                else FocusPalette.secondaryButtonGradient(dark)
+            ).apply {
+                cornerRadius = dp(if (primary) 18 else 15).toFloat()
                 setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else line)
             }
             stateListAnimator = null
@@ -1416,9 +1434,12 @@ appsCardView.addView(appsCountLabel)
             val isSelected = index == selected
             button.isEnabled = prefs.getLong(KEY_END_AT, 0L) <= 0L
             button.setTextColor(if (isSelected) 0xFFFFFFFF.toInt() else accent)
-            button.background = GradientDrawable().apply {
-                setColor(if (isSelected) FocusPalette.primaryButton(dark) else surface)
-                cornerRadius = dp(13).toFloat()
+            button.background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (isSelected) FocusPalette.primaryButtonGradient(dark)
+                else FocusPalette.secondaryButtonGradient(dark)
+            ).apply {
+                cornerRadius = dp(15).toFloat()
                 setStroke(dp(1), if (isSelected) FocusPalette.primaryButton(dark) else line)
             }
             button.alpha = if (button.isEnabled) 1f else 0.62f
