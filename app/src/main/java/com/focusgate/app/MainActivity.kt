@@ -109,7 +109,23 @@ class MainActivity : Activity() {
             }
             restoreSession()
             updateBlockPermissionUi()
+            handleStrictExitIntent()
         }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) {
+            setIntent(intent)
+            handleStrictExitIntent()
+        }
+    }
+
+    private fun handleStrictExitIntent() {
+        val current = intent ?: return
+        if (!current.getBooleanExtra(EXTRA_REQUEST_STRICT_EXIT, false)) return
+        current.removeExtra(EXTRA_REQUEST_STRICT_EXIT)
+        if (isStrictSessionActive()) showStrictEndDialog()
     }
 
     override fun onPause() {
@@ -898,11 +914,7 @@ class MainActivity : Activity() {
 
     private fun toggleSession() {
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
-            if (activeMode == MODE_STRICT) {
-                showStrictEndDialog()
-            } else {
-                stopSession()
-            }
+            if (isStrictSessionActive()) showStrictEndDialog() else stopSession()
             return
         }
 
@@ -916,6 +928,15 @@ class MainActivity : Activity() {
         } else {
             startConfiguredSession()
         }
+    }
+
+    private fun isStrictSessionActive(): Boolean {
+        if (prefs.getLong(KEY_END_AT, 0L) <= 0L) return false
+        val sessionMode = prefs.getString(
+            KEY_ACTIVE_SESSION_MODE,
+            prefs.getString(KEY_MODE, MODE_STUDY)
+        ) ?: MODE_STUDY
+        return sessionMode == MODE_STRICT
     }
 
     private fun showStrictEndDialog() {
@@ -937,7 +958,7 @@ class MainActivity : Activity() {
         }
         val emergencyButton = Button(this).apply {
             styleButton(this, false)
-            text = "خروج طارئ فوري"
+            text = "اضغط مطولًا لطلب الخروج الطارئ"
         }
         content.addView(status)
         content.addView(waitButton, matchHeight(48))
@@ -950,28 +971,58 @@ class MainActivity : Activity() {
             .create()
         var cooldown: CountDownTimer? = null
         waitButton.setOnClickListener {
+            if (!waitButton.isEnabled) return@setOnClickListener
             cooldown?.cancel()
             dialog.dismiss()
-            stopSession()
+            stopSession(strictCooldownComplete = true)
         }
         emergencyButton.setOnClickListener {
-            cooldown?.cancel()
-            dialog.dismiss()
-            stopSession()
-            Toast.makeText(this, "تم استخدام الخروج الطارئ وإنهاء الجلسة.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this@MainActivity,
+                "اضغط مطولًا على الزر لتأكيد أنك تحتاج إلى الخروج الطارئ.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        emergencyButton.setOnLongClickListener {
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("تأكيد الخروج الطارئ")
+                .setMessage("سيتم إنهاء الجلسة فورًا وتسجيلها كجلسة متوقفة. استخدم هذا المسار فقط عند وجود حاجة فعلية.")
+                .setPositiveButton("تأكيد الخروج الطارئ") { _, _ ->
+                    cooldown?.cancel()
+                    dialog.dismiss()
+                    stopSession(emergencyConfirmed = true)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "تم استخدام الخروج الطارئ وإنهاء الجلسة.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                .setNegativeButton("متابعة الجلسة", null)
+                .show()
+            true
         }
         dialog.setOnDismissListener { cooldown?.cancel() }
         dialog.setOnShowListener {
-            cooldown = object : CountDownTimer(STRICT_EXIT_COOLDOWN_MS, 1_000L) {
-                override fun onTick(millisUntilFinished: Long) {
-                    val seconds = (millisUntilFinished + 999L) / 1_000L
-                    status.text = "يمكن الإنهاء العادي بعد " + seconds + " ثانية"
-                }
-                override fun onFinish() {
-                    status.text = "انتهت المهلة. يمكنك إنهاء الجلسة الآن."
-                    waitButton.isEnabled = true
-                }
-            }.start()
+            val now = System.currentTimeMillis()
+            val savedUnlockAt = prefs.getLong(KEY_STRICT_EXIT_UNLOCK_AT, 0L)
+            val unlockAt = if (savedUnlockAt > 0L) savedUnlockAt else now + STRICT_EXIT_COOLDOWN_MS
+            prefs.edit().putLong(KEY_STRICT_EXIT_UNLOCK_AT, unlockAt).apply()
+            val remaining = (unlockAt - now).coerceAtLeast(0L)
+            if (remaining == 0L) {
+                status.text = "انتهت المهلة. يمكنك إنهاء الجلسة الآن."
+                waitButton.isEnabled = true
+            } else {
+                cooldown = object : CountDownTimer(remaining, 1_000L) {
+                    override fun onTick(millisUntilFinished: Long) {
+                        val seconds = (millisUntilFinished + 999L) / 1_000L
+                        status.text = "يمكن الإنهاء العادي بعد " + seconds + " ثانية"
+                    }
+                    override fun onFinish() {
+                        status.text = "انتهت المهلة. يمكنك إنهاء الجلسة الآن."
+                        waitButton.isEnabled = true
+                    }
+                }.start()
+            }
         }
         dialog.show()
     }
@@ -1019,6 +1070,8 @@ class MainActivity : Activity() {
         requestNotificationPermissionIfNeeded()
         val sessionMinutes = minutes
         prefs.edit()
+            .putString(KEY_ACTIVE_SESSION_MODE, activeMode)
+            .remove(KEY_STRICT_EXIT_UNLOCK_AT)
             .putInt(KEY_DURATION, sessionMinutes)
             .putInt(KEY_DURATION_SECONDS, durationSeconds)
             .putString(KEY_DURATION_UNIT, selectedDurationUnit)
@@ -1061,7 +1114,11 @@ class MainActivity : Activity() {
             .apply()
         if (!startSessionService()) {
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove(KEY_END_AT).apply()
+            prefs.edit()
+                .remove(KEY_END_AT)
+                .remove(KEY_ACTIVE_SESSION_MODE)
+                .remove(KEY_STRICT_EXIT_UNLOCK_AT)
+                .apply()
             renderSession()
             return
         }
@@ -1225,14 +1282,25 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun stopSession() {
+    private fun stopSession(
+        strictCooldownComplete: Boolean = false,
+        emergencyConfirmed: Boolean = false
+    ) {
+        if (isStrictSessionActive() && !strictCooldownComplete && !emergencyConfirmed) {
+            showStrictEndDialog()
+            return
+        }
         timer?.cancel()
         timer = null
         phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
         phaseBoundaryCheck = null
         remainingMs = 0L
         FocusStatsManager.finish(this, completed = false)
-        prefs.edit().remove(KEY_END_AT).apply()
+        prefs.edit()
+            .remove(KEY_END_AT)
+            .remove(KEY_ACTIVE_SESSION_MODE)
+            .remove(KEY_STRICT_EXIT_UNLOCK_AT)
+            .apply()
         stopService(Intent(this, FocusSessionService::class.java))
         loadLaunchableApps()
         renderSession()
@@ -1364,6 +1432,9 @@ class MainActivity : Activity() {
         private const val MODE_BLOCK_LIST = "block"
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_MODE = "focus_mode"
+        private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
+        private const val KEY_STRICT_EXIT_UNLOCK_AT = "strict_exit_unlock_at"
+        const val EXTRA_REQUEST_STRICT_EXIT = "com.focusgate.app.REQUEST_STRICT_EXIT"
         private const val KEY_DURATION = "session_duration_minutes"
         private const val KEY_DURATION_SECONDS = "session_duration_seconds"
         private const val KEY_DURATION_UNIT = "session_duration_unit"
