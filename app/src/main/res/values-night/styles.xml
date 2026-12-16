@@ -1,0 +1,11 @@
+<resources>
+    <!-- Android selects this resource automatically when system dark mode is active. -->
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#8FCBC4</item>
+        <item name="android:statusBarColor">#101518</item>
+        <item name="android:navigationBarColor">#101518</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
