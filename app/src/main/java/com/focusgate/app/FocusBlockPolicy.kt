@@ -38,6 +38,16 @@ internal object FocusBlockPolicy {
             packageName in additionalEssentialPackages
     }
 
+    /**
+     * Essential destinations must never be blocked by daily usage limits.
+     * Keep this policy shared with the accessibility service and unit tests.
+     */
+    fun isSafetyExemptPackage(
+        packageName: String?,
+        ownPackage: String,
+        additionalEssentialPackages: Set<String> = emptySet()
+    ): Boolean = isEssentialPackage(packageName, ownPackage, additionalEssentialPackages)
+
     fun shouldBlockFromSelection(
         packageName: String?,
         ownPackage: String,
