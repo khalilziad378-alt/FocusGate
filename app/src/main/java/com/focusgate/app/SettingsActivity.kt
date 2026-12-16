@@ -145,7 +145,8 @@ class SettingsActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
         })
-        val soundTestButton = Button(this).apply {
+        val soundTestButton = Button(this)
+        soundTestButton.apply {
             styleButton(this, false)
             text = "تجربة الصوت"
             setOnClickListener {
