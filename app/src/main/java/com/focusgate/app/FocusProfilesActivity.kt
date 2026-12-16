@@ -25,12 +25,12 @@ import android.widget.Toast
 class FocusProfilesActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var dark = true
-    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
-    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
-    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
-    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
-    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
-    private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
+    private val bg get() = FocusPalette.background(dark)
+    private val surface get() = FocusPalette.surface(dark)
+    private val primaryText get() = FocusPalette.primaryText(dark)
+    private val secondaryText get() = FocusPalette.secondaryText(dark)
+    private val accent get() = FocusPalette.accent(dark)
+    private val border get() = FocusPalette.border(dark)
     private lateinit var list: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,7 +78,7 @@ class FocusProfilesActivity : Activity() {
         val introCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = rounded(if (dark) 0xFF243653.toInt() else 0xFFE7EDFF.toInt(), accent)
+            background = rounded(FocusPalette.accentSurface(dark), accent)
         }
         introCard.addView(TextView(this).apply {
             text = "ملفات لكل وقت"
@@ -227,7 +227,7 @@ class FocusProfilesActivity : Activity() {
         val overview = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = rounded(if (dark) 0xFF243653.toInt() else 0xFFE7EDFF.toInt(), accent)
+            background = rounded(FocusPalette.accentSurface(dark), accent)
         }
         overview.addView(TextView(this).apply {
             text = "مساحات تركيز جاهزة"
@@ -310,7 +310,7 @@ class FocusProfilesActivity : Activity() {
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            titleRow.addView(pill(if (profile.scheduleEnabled) "مجدول" else "يدوي", if (profile.scheduleEnabled) 0xFF259B75.toInt() else accent))
+            titleRow.addView(pill(if (profile.scheduleEnabled) "مجدول" else "يدوي", if (profile.scheduleEnabled) FocusPalette.SUCCESS else accent))
             card.addView(titleRow)
 
             val modeName = when (profile.mode) {
@@ -428,7 +428,7 @@ class FocusProfilesActivity : Activity() {
         setTypeface(null, Typeface.BOLD)
         setTextColor(tint)
         setPadding(dp(9), dp(5), dp(9), dp(5))
-        background = rounded(if (dark) 0xFF17243A.toInt() else 0xFFEAF0FF.toInt(), tint)
+        background = rounded(FocusPalette.accentSurface(dark), tint)
     }
 
     private fun showScheduleDialog(profile: FocusProfile) {
