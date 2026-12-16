@@ -34,8 +34,10 @@ class WebsiteBlockerActivity : Activity() {
     private lateinit var toggleButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         dark = ThemeMode.isDark(this)
+        setTheme(ThemeMode.themeResourceId(dark))
+        super.onCreate(savedInstanceState)
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScreen()
     }
@@ -45,6 +47,7 @@ class WebsiteBlockerActivity : Activity() {
         val systemDark = ThemeMode.isDark(this)
         val themeChanged = systemDark != dark
         dark = systemDark
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         if (themeChanged) buildScreen()
         if (::statusLabel.isInitialized) refreshList()
