@@ -391,6 +391,7 @@ class ScheduledStartActivity : Activity() {
             } else {
                 startService(service)
             }
+            FocusSoundController.play(this, FocusSoundController.Cue.START)
             Toast.makeText(this, "بدأت جلسة " + item.name, Toast.LENGTH_LONG).show()
             finish()
         } catch (_: Exception) {
