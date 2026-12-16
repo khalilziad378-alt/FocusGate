@@ -61,22 +61,19 @@ class FocusSessionService : Service() {
 
     private fun advancePomodoroPhase(): Boolean {
         if (!prefs.getBoolean("pomodoro_enabled", false)) return false
-        val isBreak = prefs.getBoolean("pomodoro_is_break", false)
-        var round = prefs.getInt("pomodoro_current_round", 1).coerceAtLeast(1)
-        val totalRounds = prefs.getInt("pomodoro_rounds", 4).coerceIn(1, 12)
 
-        if (!isBreak && round >= totalRounds) return false
-        if (isBreak) round += 1
-        val nextIsBreak = !isBreak
-        val minutes = if (nextIsBreak) {
-            prefs.getInt("pomodoro_break_minutes", 5).coerceIn(1, 60)
-        } else {
-            prefs.getInt("pomodoro_focus_minutes", 25).coerceIn(1, 180)
-        }
+        val next = PomodoroPhaseLogic.next(
+            currentRound = prefs.getInt("pomodoro_current_round", 1),
+            isBreak = prefs.getBoolean("pomodoro_is_break", false),
+            totalRounds = prefs.getInt("pomodoro_rounds", 4),
+            focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25),
+            breakMinutes = prefs.getInt("pomodoro_break_minutes", 5)
+        ) ?: return false
+
         prefs.edit()
-            .putBoolean("pomodoro_is_break", nextIsBreak)
-            .putInt("pomodoro_current_round", round)
-            .putLong("session_end_at", System.currentTimeMillis() + minutes * 60_000L)
+            .putBoolean("pomodoro_is_break", next.isBreak)
+            .putInt("pomodoro_current_round", next.round)
+            .putLong("session_end_at", System.currentTimeMillis() + next.durationMinutes * 60_000L)
             .apply()
         return true
     }
