@@ -22,8 +22,10 @@ class FocusStatsActivity : Activity() {
     private val border get() = FocusPalette.border(dark)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         dark = ThemeMode.isDark(this)
+        setTheme(ThemeMode.themeResourceId(dark))
+        super.onCreate(savedInstanceState)
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         render()
     }
@@ -31,6 +33,7 @@ class FocusStatsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         dark = ThemeMode.isDark(this)
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         render()
     }
