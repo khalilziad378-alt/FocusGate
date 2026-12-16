@@ -195,6 +195,44 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun pomodoroPreviewUsesCurrentFocusValueAndHidesRegularDuration() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldMode = prefs.getString("focus_mode", "study")
+        val oldEnabled = prefs.getBoolean("pomodoro_enabled", false)
+        val oldEnd = prefs.getLong("session_end_at", 0L)
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        prefs.edit().putString("focus_mode", "study").putBoolean("pomodoro_enabled", false).remove("session_end_at").commit()
+        val activity = instrumentation.startActivitySync(intent) as MainActivity
+        try {
+            instrumentation.waitForIdleSync()
+            val toggle = findText(activity.window.decorView, "تفعيل مؤقت بومودورو") as? android.widget.CheckBox
+            val regularDuration = findEditText(activity.window.decorView, "أدخل المدة بالدقائق")
+            val focusDuration = findEditText(activity.window.decorView, "تركيز")
+            assertNotNull("Pomodoro toggle should be visible", toggle)
+            assertNotNull("Regular duration should be available outside Pomodoro", regularDuration)
+            assertNotNull("Pomodoro focus duration should be available", focusDuration)
+
+            instrumentation.runOnMainSync {
+                toggle!!.isChecked = true
+                focusDuration!!.setText("40")
+                findEditText(activity.window.decorView, "راحة")!!.setText("8")
+                findEditText(activity.window.decorView, "جولات")!!.setText("3")
+            }
+            instrumentation.waitForIdleSync()
+
+            assertEquals("Regular duration must be hidden while Pomodoro is active", View.GONE, regularDuration!!.visibility)
+            assertNotNull("Start button must preview the edited focus value", findText(activity.window.decorView, "ابدأ بومودورو · تركيز 40 دقيقة"))
+            assertNotNull("Pomodoro summary should show the planned total", findText(activity.window.decorView, "الإجمالي المخطط: 136 دقيقة"))
+        } finally {
+            activity.finish()
+            prefs.edit().putString("focus_mode", oldMode).putBoolean("pomodoro_enabled", oldEnabled).putLong("session_end_at", oldEnd).commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
     fun settingsScreenRendersThemePermissionsAndNotifications() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
