@@ -146,7 +146,14 @@ class FocusBlockPolicyTest {
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val oldMode = prefs.getString("focus_mode", "study")
         val oldListMode = prefs.getString("app_list_mode", "allow")
-        prefs.edit().putString("focus_mode", "determined").putString("app_list_mode", "allow").commit()
+        val oldPomodoro = prefs.getBoolean("pomodoro_enabled", false)
+        val oldEndAt = prefs.getLong("session_end_at", 0L)
+        prefs.edit()
+            .putString("focus_mode", "determined")
+            .putString("app_list_mode", "allow")
+            .putBoolean("pomodoro_enabled", true)
+            .remove("session_end_at")
+            .commit()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
@@ -166,7 +173,12 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "التطبيقات المحظورة أثناء الجلسة"))
         } finally {
             activity.finish()
-            prefs.edit().putString("focus_mode", oldMode).putString("app_list_mode", oldListMode).commit()
+            prefs.edit().apply {
+                putString("focus_mode", oldMode)
+                putString("app_list_mode", oldListMode)
+                putBoolean("pomodoro_enabled", oldPomodoro)
+                if (oldEndAt > 0L) putLong("session_end_at", oldEndAt) else remove("session_end_at")
+            }.commit()
             instrumentation.waitForIdleSync()
         }
     }
