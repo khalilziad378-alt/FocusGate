@@ -28,6 +28,7 @@ class WebsiteBlockerActivity : Activity() {
     private lateinit var domainInput: EditText
     private lateinit var listContainer: LinearLayout
     private lateinit var statusLabel: TextView
+    private lateinit var countLabel: TextView
     private lateinit var toggleButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,7 +44,10 @@ class WebsiteBlockerActivity : Activity() {
 
     private fun buildScreen() {
         val scrollPage = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(22))
+        }
         scrollPage.addView(content, android.view.ViewGroup.LayoutParams(-1, -2))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -53,36 +57,66 @@ class WebsiteBlockerActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        val back = Button(this).apply { styleButton(this, false); text = "رجوع"; setOnClickListener { finish() } }
-        header.addView(back)
+        header.addView(Button(this).apply {
+            styleButton(this, false)
+            text = "رجوع"
+            setOnClickListener { finish() }
+        })
         content.addView(header)
-
         content.addView(TextView(this).apply {
-            text = "أضف اسم النطاق الذي تريد منعه، مثل example.com. سيشمل الحظر النطاقات الفرعية أيضًا."
+            text = "أدر المواقع التي تريد إبعادها عن جلسات التركيز."
             textSize = 13f
             setTextColor(secondaryText)
-            setPadding(0, dp(7), 0, dp(14))
+            setPadding(0, dp(5), 0, dp(15))
         })
 
         val statusCard = card()
-        statusLabel = TextView(this).apply { textSize = 14f; setTextColor(primaryText) }
-        statusCard.addView(statusLabel)
+        val statusTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        statusLabel = TextView(this).apply {
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        }
+        statusTop.addView(statusLabel, LinearLayout.LayoutParams(0, -2, 1f))
+        countLabel = TextView(this).apply {
+            textSize = 11f
+            setTextColor(accent)
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            background = rounded(if (dark) 0xFF17243A.toInt() else 0xFFEAF0FF.toInt(), accent)
+        }
+        statusTop.addView(countLabel)
+        statusCard.addView(statusTop)
+        statusCard.addView(TextView(this).apply {
+            text = "يعمل الحظر عبر VPN محلي على طلبات DNS فقط، وليس على محتوى صفحات الويب."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(6), 0, dp(10))
+        })
         toggleButton = Button(this).apply {
             styleButton(this, true)
             setOnClickListener { toggleVpn() }
         }
-        statusCard.addView(toggleButton, matchHeight(50))
+        statusCard.addView(toggleButton, matchHeight(48))
         content.addView(statusCard)
 
         val entryCard = card()
         entryCard.addView(TextView(this).apply {
-            text = "إضافة موقع"
+            text = "أضف موقعًا"
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         })
+        entryCard.addView(TextView(this).apply {
+            text = "اكتب النطاق الأساسي مثل example.com؛ سيشمل الحظر نطاقاته الفرعية."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(4), 0, dp(8))
+        })
         domainInput = EditText(this).apply {
-            hint = "example.com أو https://example.com/path"
+            hint = "example.com"
             textSize = 14f
             isSingleLine = true
             setTextColor(primaryText)
@@ -93,31 +127,53 @@ class WebsiteBlockerActivity : Activity() {
         }
         entryCard.addView(domainInput, matchHeight(48))
         val addButton = Button(this).apply {
-            styleButton(this, false)
+            styleButton(this, true)
             text = "إضافة إلى قائمة الحظر"
             setOnClickListener { addDomain() }
         }
         entryCard.addView(addButton, matchHeight(46))
-        content.addView(entryCard)
+        val entryLp = LinearLayout.LayoutParams(-1, -2)
+        entryLp.topMargin = dp(2)
+        content.addView(entryCard, entryLp)
 
         val listCard = card()
-        listCard.addView(TextView(this).apply {
-            text = "المواقع المحظورة"
+        val listHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listHeader.addView(TextView(this).apply {
+            text = "قائمة المواقع"
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
-            setPadding(0, 0, 0, dp(8))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        listHeader.addView(TextView(this).apply {
+            text = "يمكنك حذف أي نطاق لاحقًا"
+            textSize = 10f
+            setTextColor(secondaryText)
         })
-        listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listCard.addView(listHeader)
+        listContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
         listCard.addView(listContainer)
         content.addView(listCard)
 
-        content.addView(TextView(this).apply {
-            text = "الخصوصية والحدود: يعمل الحظر محليًا على الجهاز عبر VPN من Android. تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1)، ولا يقرأ التطبيق محتوى الصفحات أو يسجل سجل التصفح. قد تتجاوز بعض المتصفحات أو التطبيقات الحظر عند استخدام DNS مشفّر خاص بها (مثل DNS-over-HTTPS) أو الاتصال بعنوان IP مباشر. قد تحتاج إلى تعطيل وضع DNS الخاص الصارم في Android حتى تصل طلبات DNS إلى عامل التصفية. ولتصفح المواقع المسموح بها أثناء جلسة التركيز، أضف المتصفح إلى قائمة التطبيقات المسموح بها في الشاشة الرئيسية."
+        val privacyCard = card()
+        privacyCard.addView(TextView(this).apply {
+            text = "الخصوصية وحدود الحظر"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        privacyCard.addView(TextView(this).apply {
+            text = "تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1). لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. قد تتجاوز بعض التطبيقات الحظر عند استخدام DNS مشفّر خاص بها أو الاتصال بعنوان IP مباشر. قد تحتاج إلى تعطيل وضع DNS الخاص الصارم في Android."
             textSize = 11f
             setTextColor(secondaryText)
-            setPadding(dp(2), dp(5), dp(2), dp(12))
+            setPadding(0, dp(5), 0, 0)
         })
+        content.addView(privacyCard)
 
         setContentView(scrollPage)
         refreshList()
@@ -210,44 +266,66 @@ class WebsiteBlockerActivity : Activity() {
         if (!::listContainer.isInitialized) return
         val domains = getDomains().sorted()
         val active = prefs.getBoolean(KEY_VPN_ACTIVE, false)
-        statusLabel.text = if (active) {
-            "الحالة: حظر المواقع مفعّل"
-        } else {
-            "الحالة: الحظر متوقف"
-        }
+        statusLabel.text = if (active) "حظر المواقع يعمل" else "حظر المواقع متوقف"
+        statusLabel.setTextColor(if (active) 0xFF36A982.toInt() else secondaryText)
+        countLabel.text = domains.size.toString() + " موقع"
         toggleButton.text = if (active) "إيقاف حظر المواقع" else "تفعيل حظر المواقع"
         toggleButton.isEnabled = active || domains.isNotEmpty()
+        toggleButton.alpha = if (toggleButton.isEnabled) 1f else 0.5f
 
         listContainer.removeAllViews()
         if (domains.isEmpty()) {
-            listContainer.addView(TextView(this).apply {
-                text = "لم تضف أي مواقع بعد."
-                textSize = 13f
-                setTextColor(secondaryText)
+            val empty = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(0, dp(15), 0, dp(15))
+                setPadding(dp(14), dp(18), dp(14), dp(18))
+                background = rounded(bg, border)
+            }
+            empty.addView(TextView(this).apply {
+                text = "قائمتك فارغة"
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
             })
+            empty.addView(TextView(this).apply {
+                text = "أضف أول نطاق لتبدأ إدارة المواقع المشتتة."
+                textSize = 11f
+                setTextColor(secondaryText)
+                setPadding(0, dp(4), 0, 0)
+            })
+            listContainer.addView(empty)
         }
         domains.forEach { domain ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(6), dp(4), dp(6))
-                background = rounded(surface, border)
+                setPadding(dp(11), dp(9), dp(7), dp(9))
+                background = rounded(bg, border)
             }
-            row.addView(TextView(this).apply {
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            details.addView(TextView(this@WebsiteBlockerActivity).apply {
                 text = domain
                 textSize = 14f
+                setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+            })
+            details.addView(TextView(this@WebsiteBlockerActivity).apply {
+                text = "يشمل النطاقات الفرعية"
+                textSize = 10f
+                setTextColor(secondaryText)
+                setPadding(0, dp(2), 0, 0)
+            })
+            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(Button(this).apply {
                 styleButton(this, false)
                 text = "حذف"
-                textSize = 12f
+                textSize = 11f
                 setOnClickListener { removeDomain(domain) }
             })
             val params = LinearLayout.LayoutParams(-1, -2)
-            params.bottomMargin = dp(6)
+            params.bottomMargin = dp(7)
             listContainer.addView(row, params)
         }
     }
