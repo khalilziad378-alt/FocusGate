@@ -40,14 +40,24 @@ class UsageLimitsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        dark = prefs.getBoolean("dark_theme", true)
+        dark = ThemeMode.isDark(this)
+        prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScreen()
         renderApps()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::status.isInitialized) refreshStatus()
+        val systemDark = ThemeMode.isDark(this)
+        val themeChanged = systemDark != dark
+        dark = systemDark
+        prefs.edit().putBoolean("dark_theme", dark).apply()
+        if (themeChanged) {
+            buildScreen()
+            renderApps()
+        } else if (::status.isInitialized) {
+            refreshStatus()
+        }
     }
 
     private fun buildScreen() {
