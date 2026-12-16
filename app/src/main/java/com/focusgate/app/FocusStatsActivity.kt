@@ -33,55 +33,157 @@ class FocusStatsActivity : Activity() {
 
     private fun render() {
         val stats = FocusStatsManager.read(this)
+        val completionRate = if (stats.sessionsStarted > 0) {
+            ((stats.sessionsCompleted * 100f) / stats.sessionsStarted).toInt().coerceIn(0, 100)
+        } else 0
+
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(18))
+            setPadding(dp(18), dp(16), dp(18), dp(22))
             setBackgroundColor(bg)
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(content, LinearLayout.LayoutParams(-1, -2))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
             text = "إحصائيات التركيز"
-            textSize = 24f
+            textSize = 25f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(button("رجوع", false) { finish() })
         content.addView(header)
-
         content.addView(TextView(this).apply {
-            text = "الأرقام محسوبة محليًا من جلسات FocusGate، ولا تتضمن الوقت الذي تقضيه داخل التطبيقات الأخرى خارج جلساتك."
+            text = "تابع انتظام جلساتك وتقدمك مع الوقت."
+            textSize = 13f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, dp(15))
+        })
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (dark) intArrayOf(0xFF263D68.toInt(), 0xFF1B2941.toInt())
+                else intArrayOf(0xFFDCE7FF.toInt(), 0xFFF0F4FF.toInt())
+            ).apply { cornerRadius = dp(22).toFloat() }
+        }
+        hero.addView(TextView(this).apply {
+            text = "وقت التركيز المسجل اليوم"
             textSize = 12f
             setTextColor(secondaryText)
-            setPadding(0, dp(7), 0, dp(14))
         })
+        hero.addView(TextView(this).apply {
+            text = formatDuration(stats.todayElapsedSeconds)
+            textSize = 32f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            setPadding(0, dp(6), 0, dp(3))
+        })
+        hero.addView(TextView(this).apply {
+            text = stats.todaySessions.toString() + " جلسة بدأت اليوم"
+            textSize = 12f
+            setTextColor(secondaryText)
+        })
+        val heroLp = LinearLayout.LayoutParams(-1, -2)
+        heroLp.bottomMargin = dp(16)
+        content.addView(hero, heroLp)
 
-        val todayCard = card()
-        todayCard.addView(section("اليوم"))
-        todayCard.addView(value(stats.todaySessions.toString(), "جلسة بدأت اليوم"))
-        todayCard.addView(value(formatDuration(stats.todayElapsedSeconds), "مدة الجلسات التي بدأت اليوم"))
-        content.addView(todayCard)
+        content.addView(section("ملخص الأداء"))
+        val rowOne = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        rowOne.addView(metricTile(stats.sessionsStarted.toString(), "جلسة بدأت", accent), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+        rowOne.addView(metricTile(stats.sessionsCompleted.toString(), "جلسة اكتملت", 0xFF36A982.toInt()), LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(rowOne)
+        val rowTwo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(7), 0, 0)
+        }
+        rowTwo.addView(metricTile(stats.sessionsStoppedEarly.toString(), "توقفت مبكرًا", 0xFFD69A42.toInt()), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+        rowTwo.addView(metricTile(formatDuration(stats.totalElapsedSeconds), "إجمالي الوقت", primaryText), LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(rowTwo)
 
-        val totalCard = card()
-        totalCard.addView(section("الإجمالي"))
-        totalCard.addView(value(stats.sessionsStarted.toString(), "إجمالي الجلسات التي بدأت"))
-        totalCard.addView(value(stats.sessionsCompleted.toString(), "جلسات اكتملت"))
-        totalCard.addView(value(stats.sessionsStoppedEarly.toString(), "جلسات أُوقفت مبكرًا"))
-        totalCard.addView(value(formatDuration(stats.totalElapsedSeconds), "إجمالي مدة الجلسات"))
-        content.addView(totalCard)
-
-        content.addView(TextView(this).apply {
-            text = "ملاحظة: مدة الجلسة تشمل فترات الاستراحة في وضع Pomodoro؛ لذلك هي مدة الجلسة الكاملة وليست صافي وقت الدراسة. تُنسب الجلسة وإجمالي مدتها إلى يوم بدايتها حتى لو انتهت بعد منتصف الليل."
+        val progressCard = card()
+        progressCard.addView(TextView(this).apply {
+            text = "معدل إكمال الجلسات"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        val progressRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(7))
+        }
+        progressRow.addView(TextView(this).apply {
+            text = completionRate.toString() + "%"
+            textSize = 24f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
+        }, LinearLayout.LayoutParams(dp(72), -2))
+        progressRow.addView(TextView(this).apply {
+            text = if (stats.sessionsStarted == 0) "ستظهر النسبة بعد تسجيل أول جلسة."
+            else "من إجمالي الجلسات التي بدأت."
             textSize = 11f
             setTextColor(secondaryText)
-            setPadding(dp(3), dp(6), dp(3), dp(12))
         })
+        progressCard.addView(progressRow)
+        val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            this.progress = completionRate
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(border)
+            minimumHeight = dp(8)
+        }
+        progressCard.addView(progress, LinearLayout.LayoutParams(-1, dp(8)))
+        content.addView(progressCard)
+
+        val note = card()
+        note.addView(TextView(this).apply {
+            text = "كيف تُحسب الأرقام؟"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        note.addView(TextView(this).apply {
+            text = "الإحصائيات محلية على جهازك. مدة الجلسة تشمل فترات الاستراحة في Pomodoro؛ لذلك فهي مدة الجلسة الكاملة وليست صافي وقت الدراسة. تُنسب الجلسة إلى يوم بدايتها حتى لو انتهت بعد منتصف الليل."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(6), 0, 0)
+        })
+        content.addView(note)
 
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(page)
+    }
+
+    private fun metricTile(number: String, label: String, tint: Int) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(14), dp(14), dp(14))
+        background = GradientDrawable().apply {
+            setColor(surface)
+            cornerRadius = dp(17).toFloat()
+            setStroke(dp(1), border)
+        }
+        addView(View(this@FocusStatsActivity).apply {
+            setBackgroundColor(tint)
+        }, LinearLayout.LayoutParams(dp(28), dp(3)))
+        addView(TextView(this@FocusStatsActivity).apply {
+            text = number
+            textSize = 22f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            setPadding(0, dp(7), 0, dp(2))
+        })
+        addView(TextView(this@FocusStatsActivity).apply {
+            text = label
+            textSize = 11f
+            setTextColor(secondaryText)
+        })
     }
 
     private fun section(text: String) = TextView(this).apply {
