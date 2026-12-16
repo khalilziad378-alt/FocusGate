@@ -43,7 +43,8 @@ class ScheduledStartActivity : Activity() {
             return
         }
 
-        dark = prefs.getBoolean("dark_theme", true)
+        dark = ThemeMode.isDark(this)
+        prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScheduleScreen(profile!!)
 
     }
