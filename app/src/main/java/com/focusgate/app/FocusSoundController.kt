@@ -23,7 +23,7 @@ object FocusSoundController {
             synchronized(lock) {
                 releaseLocked()
                 val generator = try {
-                    ToneGenerator(AudioManager.STREAM_NOTIFICATION, 72)
+                    ToneGenerator(AudioManager.STREAM_MUSIC, 88)
                 } catch (_: Exception) {
                     null
                 } ?: return@post
