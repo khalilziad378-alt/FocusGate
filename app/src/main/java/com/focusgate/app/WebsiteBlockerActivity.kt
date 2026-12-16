@@ -54,7 +54,10 @@ class WebsiteBlockerActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val scrollPage = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
+        val scrollPage = ScrollView(this).apply {
+            isFillViewport = true
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(22))
@@ -392,8 +395,11 @@ class WebsiteBlockerActivity : Activity() {
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(15), dp(14), dp(15), dp(14))
-        background = rounded(surface, border)
-        elevation = dp(1).toFloat()
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.cardGradient(dark)).apply {
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), border)
+        }
+        elevation = dp(4).toFloat()
         val params = LinearLayout.LayoutParams(-1, -2)
         params.bottomMargin = dp(12)
         layoutParams = params
@@ -403,7 +409,13 @@ class WebsiteBlockerActivity : Activity() {
         button.apply {
             isAllCaps = false
             setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = rounded(if (primary) FocusPalette.primaryButton(dark) else surface, if (primary) FocusPalette.primaryButton(dark) else border)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (primary) FocusPalette.primaryButtonGradient(dark) else FocusPalette.secondaryButtonGradient(dark)
+            ).apply {
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
+            }
             stateListAnimator = null
             setPadding(dp(12), dp(5), dp(12), dp(5))
         }
