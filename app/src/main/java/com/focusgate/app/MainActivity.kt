@@ -345,7 +345,7 @@ class MainActivity : Activity() {
         timerSettings.addView(sectionLabel("مدة الجلسة"))
         pomodoroPanel = card()
         pomodoroPanel.addView(TextView(this).apply {
-            text = "🍅 إعدادات بومودورو"
+            text = "🍅 تقنية بومودورو"
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
@@ -365,7 +365,7 @@ class MainActivity : Activity() {
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = activeMode == MODE_STUDY
         }
-        pomodoroCheck.visibility = View.VISIBLE
+        pomodoroCheck.visibility = View.GONE
         pomodoroPanel.addView(pomodoroCheck)
 
         val durationLabel = sectionLabel("أدخل مقدار الوقت")
