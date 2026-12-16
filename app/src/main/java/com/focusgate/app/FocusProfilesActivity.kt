@@ -34,8 +34,10 @@ class FocusProfilesActivity : Activity() {
     private lateinit var list: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         dark = ThemeMode.isDark(this)
+        setTheme(ThemeMode.themeResourceId(dark))
+        super.onCreate(savedInstanceState)
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScreen()
         renderProfiles()
@@ -44,6 +46,7 @@ class FocusProfilesActivity : Activity() {
     override fun onResume() {
         super.onResume()
         dark = ThemeMode.isDark(this)
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         FocusScheduleManager.scheduleNext(this)
         if (::list.isInitialized) {
