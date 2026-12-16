@@ -240,11 +240,11 @@ class FocusBlockPolicyTest {
         val activity = instrumentation.startActivitySync(intent) as SettingsActivity
         try {
             instrumentation.waitForIdleSync()
-            assertNotNull(findText(activity.window.decorView, "إعدادات التطبيق"))
-            assertNotNull(findText(activity.window.decorView, "تبديل المظهر"))
-            assertNotNull(findText(activity.window.decorView, "إعدادات إمكانية الوصول"))
-            assertNotNull(findText(activity.window.decorView, "إدارة المواقع المحظورة"))
-            assertNotNull(findText(activity.window.decorView, "إعدادات إشعارات FocusGate"))
+            assertNotNull(findText(activity.window.decorView, "الإعدادات"))
+            assertNotNull(findText(activity.window.decorView, "التبديل إلى الداكن"))
+            assertNotNull(findText(activity.window.decorView, "خدمة حظر التطبيقات"))
+            assertNotNull(findText(activity.window.decorView, "إدارة المواقع"))
+            assertNotNull(findText(activity.window.decorView, "إعدادات الإشعارات"))
         } finally {
             activity.finish()
             instrumentation.waitForIdleSync()
@@ -267,8 +267,8 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "حظر المواقع"))
             assertNotNull(findText(activity.window.decorView, "إضافة موقع"))
             assertNotNull(findText(activity.window.decorView, "إضافة إلى قائمة الحظر"))
-            assertNotNull(findText(activity.window.decorView, "الحالة: الحظر متوقف"))
-            assertNotNull(findText(activity.window.decorView, "لم تضف أي مواقع بعد."))
+            assertNotNull(findText(activity.window.decorView, "حظر المواقع متوقف"))
+            assertNotNull(findText(activity.window.decorView, "قائمتك فارغة"))
         } finally {
             activity.finish()
             prefs.edit().putBoolean("site_vpn_active", oldActive).putStringSet("blocked_sites", oldDomains).commit()
