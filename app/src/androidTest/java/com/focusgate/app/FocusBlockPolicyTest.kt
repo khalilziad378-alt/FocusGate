@@ -377,26 +377,29 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun settingsScreenRendersThemePermissionsAndNotifications() {
+    fun settingsScreenFollowsSystemThemeAndShowsCoreControls() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
-        val oldDark = prefs.getBoolean("dark_theme", true)
-        prefs.edit().putBoolean("dark_theme", false).commit()
+        val expectedThemeDescription = if (ThemeMode.isDark(context)) {
+            "الوضع الداكن مفعّل في Android."
+        } else {
+            "الوضع الفاتح مفعّل في Android."
+        }
         val intent = Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as SettingsActivity
         try {
             instrumentation.waitForIdleSync()
-            assertNotNull(findText(activity.window.decorView, "الإعدادات"))
-            assertNotNull(findText(activity.window.decorView, "التبديل إلى الداكن"))
-            assertNotNull(findText(activity.window.decorView, "خدمة حظر التطبيقات"))
-            assertNotNull(findText(activity.window.decorView, "إدارة المواقع"))
-            assertNotNull(findText(activity.window.decorView, "إعدادات الإشعارات"))
-            assertNotNull(findText(activity.window.decorView, "أصوات الجلسة"))
-            assertNotNull(findText(activity.window.decorView, "تجربة الصوت"))
+            val screen = activity.window.decorView
+            assertNotNull(findText(screen, "الإعدادات"))
+            assertNotNull(findText(screen, "المظهر يتبع إعدادات النظام"))
+            assertNotNull(findText(screen, expectedThemeDescription))
+            assertNotNull(findText(screen, "خدمة حظر التطبيقات"))
+            assertNotNull(findText(screen, "إدارة المواقع"))
+            assertNotNull(findText(screen, "إعدادات الإشعارات"))
+            assertNotNull(findText(screen, "أصوات الجلسة"))
+            assertNotNull(findText(screen, "تجربة الصوت"))
         } finally {
             activity.finish()
-            prefs.edit().putBoolean("dark_theme", oldDark).commit()
             instrumentation.waitForIdleSync()
         }
     }
