@@ -332,7 +332,7 @@ class FocusProfilesActivity : Activity() {
             val durationText = if (profile.pomodoroEnabled) {
                 profile.focusMinutes.toString() + " تركيز / " + profile.breakMinutes + " راحة"
             } else {
-                profile.durationMinutes.toString() + " دقيقة"
+                SessionDuration.formatLabel(profile.durationSeconds)
             }
             details.addView(detailTile("المدة", durationText), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
             val listText = if (profile.appListMode == "block") {
@@ -491,13 +491,13 @@ class FocusProfilesActivity : Activity() {
                     scheduleTimeMinutes = timePicker.hour * 60 + timePicker.minute,
                     scheduleDaysMask = mask
                 )
-                val totalMinutes = if (candidate.pomodoroEnabled) {
-                    candidate.focusMinutes * candidate.rounds +
-                        candidate.breakMinutes * (candidate.rounds - 1)
+                val totalSeconds = if (candidate.pomodoroEnabled) {
+                    (candidate.focusMinutes * candidate.rounds +
+                        candidate.breakMinutes * (candidate.rounds - 1)) * 60
                 } else {
-                    candidate.durationMinutes
+                    candidate.durationSeconds
                 }
-                if (enabled.isChecked && totalMinutes > 720) {
+                if (enabled.isChecked && totalSeconds > SessionDuration.MAX_SECONDS) {
                     Toast.makeText(this, "مدة الجلسة المجدولة لا يمكن أن تتجاوز 12 ساعة. قلّل الجولات أو المدد.", Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
