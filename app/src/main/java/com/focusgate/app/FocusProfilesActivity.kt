@@ -69,37 +69,62 @@ class FocusProfilesActivity : Activity() {
         header.addView(button("رجوع", false) { finish() })
         content.addView(header)
 
-        content.addView(TextView(this).apply {
-            text = "احفظ إعدادات المذاكرة أو الحظر الحالية كملف مستقل، ثم فعّله بنقرة واحدة أو جدوله لأيام الأسبوع."
-            textSize = 13f
-            setTextColor(secondaryText)
-            setPadding(0, dp(7), 0, dp(14))
-        })
-        content.addView(button("حفظ الإعدادات الحالية كملف", true) { promptCreateProfile() })
         val alarmManager = getSystemService(AlarmManager::class.java)
         val exactGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             alarmManager.canScheduleExactAlarms()
         val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        content.addView(TextView(this).apply {
+
+        val introCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+            background = rounded(if (dark) 0xFF243653.toInt() else 0xFFE7EDFF.toInt(), accent)
+        }
+        introCard.addView(TextView(this).apply {
+            text = "ملفات لكل وقت"
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        introCard.addView(TextView(this).apply {
+            text = "احفظ إعدادًا لكل مادة أو نشاط، ثم فعّله بنقرة أو اربطه بأيام الأسبوع."
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(4), 0, dp(12))
+        })
+        introCard.addView(button("حفظ الإعدادات الحالية كملف", true) { promptCreateProfile() })
+        content.addView(introCard)
+
+        val scheduleCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = rounded(surface, border)
+        }
+        scheduleCard.addView(TextView(this).apply {
+            text = "حالة الجدولة"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        scheduleCard.addView(TextView(this).apply {
             text = when {
                 exactGranted && Build.VERSION.SDK_INT < Build.VERSION_CODES.S ->
                     "التشغيل التلقائي متاح على هذا الإصدار دون إذن منبّهات إضافي."
                 exactGranted && notificationPermissionGranted ->
-                    "التشغيل التلقائي الدقيق مسموح. ستبدأ الجلسات المجدولة تلقائيًا عند الموعد، مع مراعاة قيود البطارية."
+                    "التشغيل التلقائي الدقيق مسموح. ستبدأ الجلسات عند الموعد مع مراعاة قيود البطارية."
                 exactGranted ->
-                    "التشغيل التلقائي الدقيق مسموح، لكن إشعارات الجلسات تحتاج إذن الإشعارات."
+                    "التشغيل التلقائي مسموح، لكن إشعارات الجلسات تحتاج إذن الإشعارات."
                 notificationPermissionGranted ->
-                    "المنبّهات الدقيقة غير مسموحة. ستصلك رسالة تذكير، وتبدأ الجلسة عند الضغط عليها."
+                    "المنبّهات الدقيقة غير مسموحة. سيصلك تذكير، وتبدأ الجلسة عند الضغط عليه."
                 else ->
-                    "المنبّهات الدقيقة وإشعارات التذكير غير مفعّلة. لن يعمل الجدول بصورة مفيدة حتى تمنح أحد الإذنين."
+                    "المنبّهات الدقيقة والإشعارات غير مفعّلة؛ ستحتاج إلى منح أحد الإذنين حتى يعمل الجدول بصورة مفيدة."
             }
-            textSize = 12f
+            textSize = 11f
             setTextColor(secondaryText)
-            setPadding(0, dp(10), 0, dp(5))
+            setPadding(0, dp(4), 0, dp(8))
         })
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactGranted) {
-            content.addView(button("السماح بالتشغيل التلقائي", false) {
+            scheduleCard.addView(button("السماح بالتشغيل التلقائي", false) {
                 try {
                     startActivity(
                         Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
@@ -111,10 +136,14 @@ class FocusProfilesActivity : Activity() {
             })
         }
         if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionGranted) {
-            content.addView(button("السماح بإشعارات التذكير", false) {
+            scheduleCard.addView(button("السماح بإشعارات التذكير", false) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_SCHEDULE_NOTIFICATIONS)
             })
         }
+        val scheduleLp = LinearLayout.LayoutParams(-1, -2)
+        scheduleLp.topMargin = dp(12)
+        scheduleLp.bottomMargin = dp(8)
+        content.addView(scheduleCard, scheduleLp)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
