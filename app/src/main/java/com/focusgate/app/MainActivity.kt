@@ -34,6 +34,8 @@ class MainActivity : Activity() {
     private lateinit var modeChoiceButtons: List<Button>
     private lateinit var durationUnitButtons: List<Button>
     private lateinit var pomodoroPanel: LinearLayout
+    private lateinit var timerSettingsPanel: LinearLayout
+    private lateinit var quickActionsPanel: LinearLayout
     private lateinit var timerRing: FocusTimerRingView
     private var selectedDurationUnit = "minutes"
     private lateinit var durationInput: EditText
@@ -80,6 +82,7 @@ class MainActivity : Activity() {
         buildScreen()
         loadLaunchableApps()
         restoreSession()
+        if (isStrictSessionActive()) openCommitmentHome()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -286,7 +289,8 @@ class MainActivity : Activity() {
         sessionCard.addView(sessionButton, matchHeight(54))
         root.addView(sessionCard, matchHeight(-2))
 
-        val quickActions = card()
+        quickActionsPanel = card()
+        val quickActions = quickActionsPanel
         quickActions.addView(sectionLabel("وصول سريع"))
         val quickRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -313,7 +317,7 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
-        val modeLabels = listOf("📚 المذاكرة", "🛡 الحظر", "⚡ الالتزام")
+        val modeLabels = listOf("🍅 بومودورو", "🛡 الحظر", "🏠 الالتزام")
         modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
@@ -333,7 +337,8 @@ class MainActivity : Activity() {
         }
         setup.addView(modeInfo)
 
-        val timerSettings = card()
+        timerSettingsPanel = card()
+        val timerSettings = timerSettingsPanel
         timerSettings.addView(sectionLabel("مدة الجلسة"))
         pomodoroPanel = card()
         pomodoroPanel.addView(TextView(this).apply {
@@ -355,8 +360,9 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
-            isChecked = activeMode == MODE_STUDY && prefs.getBoolean(KEY_POMODORO_ENABLED, false)
+            isChecked = activeMode == MODE_STUDY
         }
+        pomodoroCheck.visibility = View.GONE
         pomodoroPanel.addView(pomodoroCheck)
 
         val durationLabel = sectionLabel("أدخل مقدار الوقت")
@@ -736,19 +742,24 @@ class MainActivity : Activity() {
 
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
-            MODE_DETERMINED -> "وضع الحظر: يطبّق نوع القائمة المحدد أعلاه، ويقفل تعديلها أثناء الجلسة."
-            MODE_STRICT -> "وضع الالتزام: لا يوجد إنهاء عادي قبل انتهاء المؤقت، وتظل التطبيقات المختارة محظورة حتى ينتهي الوقت. يوجد مسار طوارئ منفصل للضرورة. لا يستطيع تطبيق عادي منع إيقافه أو إزالته من إعدادات Android."
-            else -> "وضع المذاكرة: مؤقت وPomodoro دون حظر تطبيقات الجلسة. حظر المواقع المستقل وحدود الاستخدام اليومية يظلان حسب إعداداتهما."
+            MODE_DETERMINED -> "وضع الحظر: اختر التطبيقات التي تريد السماح بها أو حظرها، ويمكنك إنهاء الجلسة في أي وقت."
+            MODE_STRICT -> "وضع الالتزام: يفتح واجهة مستقلة تعرض الهاتف والرسائل وواتساب والخرائط فقط. لا يوجد إنهاء عادي قبل انتهاء المؤقت، مع مسار طوارئ منفصل."
+            else -> "بومودورو: اضبط مدة التركيز والراحة وعدد الجولات، وسينتقل المؤقت تلقائيًا بينهما دون حظر تطبيقات المذاكرة."
         }
         if (::appsCardView.isInitialized) {
-            appsCardView.visibility = if (activeMode == MODE_STUDY) View.GONE else View.VISIBLE
+            appsCardView.visibility = if (activeMode == MODE_DETERMINED) View.VISIBLE else View.GONE
         }
         if (::pomodoroPanel.isInitialized) {
             pomodoroPanel.visibility = if (activeMode == MODE_STUDY) View.VISIBLE else View.GONE
         }
-        if (::timerRing.isInitialized) {
-            timerRing.isRestPhase = false
+        if (::timerSettingsPanel.isInitialized) {
+            timerSettingsPanel.visibility = if (activeMode == MODE_STUDY) View.GONE else View.VISIBLE
         }
+        if (::quickActionsPanel.isInitialized) {
+            quickActionsPanel.visibility = if (activeMode == MODE_DETERMINED) View.VISIBLE else View.GONE
+        }
+        if (::pomodoroCheck.isInitialized) pomodoroCheck.isChecked = activeMode == MODE_STUDY
+        if (::timerRing.isInitialized) timerRing.isRestPhase = false
     }
 
     @Suppress("DEPRECATION")
@@ -875,9 +886,7 @@ class MainActivity : Activity() {
         if (mode !in setOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)) return
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
         activeMode = mode
-        if (mode != MODE_STUDY && ::pomodoroCheck.isInitialized && pomodoroCheck.isChecked) {
-            pomodoroCheck.isChecked = false
-        }
+        if (::pomodoroCheck.isInitialized) pomodoroCheck.isChecked = mode == MODE_STUDY
         prefs.edit().putString(KEY_MODE, mode).apply()
         updateModeInfo()
         updateModeChoiceButtons()
@@ -923,7 +932,7 @@ class MainActivity : Activity() {
         if (activeMode == MODE_STRICT) {
             AlertDialog.Builder(this)
                 .setTitle("تفعيل وضع الالتزام")
-                .setMessage("بعد بدء وضع الالتزام لن يوجد زر إيقاف عادي أو تغيير للوضع قبل انتهاء الوقت. ستظل التطبيقات المختارة محظورة حتى ينتهي المؤقت تلقائيًا. يوجد مسار طوارئ منفصل للضرورة. لا يمنع ذلك إعدادات النظام من إيقاف التطبيق أو إزالته.")
+                .setMessage("بعد بدء وضع الالتزام ستنتقل إلى واجهة مستقلة بها الهاتف والرسائل وواتساب والخرائط. ستُمنع التطبيقات الأخرى عبر خدمة إمكانية الوصول حتى ينتهي المؤقت. لا يوجد إنهاء عادي؛ يوجد مسار طوارئ منفصل. يظل بإمكان إعدادات Android إيقاف التطبيق أو إزالته.")
                 .setPositiveButton("بدء وضع الالتزام") { _, _ -> startConfiguredSession() }
                 .setNegativeButton("رجوع", null)
                 .show()
@@ -1081,7 +1090,7 @@ class MainActivity : Activity() {
                 .setNegativeButton("ليس الآن", null)
                 .show()
             return
-        } else if (activeMode != MODE_STUDY && selectedPackages.isEmpty()) {
+        } else if (activeMode == MODE_DETERMINED && selectedPackages.isEmpty()) {
             val emptyListMessage = if (isBlockListMode()) {
                 "قائمة الحظر فارغة؛ لن يُحظر أي تطبيق عادي في هذه الجلسة."
             } else {
@@ -1107,6 +1116,7 @@ class MainActivity : Activity() {
         }
         FocusSoundController.play(this, FocusSoundController.Cue.START)
         startTimer()
+        if (activeMode == MODE_STRICT) openCommitmentHome()
     }
 
     private fun restoreSession() {
@@ -1190,6 +1200,11 @@ class MainActivity : Activity() {
         }
         phaseBoundaryCheck = check
         sessionLabel.postDelayed(check, PHASE_BOUNDARY_RETRY_MS)
+    }
+
+    private fun openCommitmentHome() {
+        if (prefs.getLong(KEY_END_AT, 0L) <= 0L || !isStrictSessionActive()) return
+        startActivity(Intent(this, CommitmentHomeActivity::class.java))
     }
 
     private fun startSessionService(): Boolean {
