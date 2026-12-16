@@ -110,14 +110,14 @@ class ScheduledStartActivity : Activity() {
             setTextColor(accent)
             setPadding(0, dp(5), 0, dp(12))
         })
-        val planned = if (item.pomodoroEnabled) {
-            item.focusMinutes * item.rounds + item.breakMinutes * (item.rounds - 1)
-        } else item.durationMinutes
+        val plannedSeconds = if (item.pomodoroEnabled) {
+            (item.focusMinutes * item.rounds + item.breakMinutes * (item.rounds - 1)) * 60
+        } else item.durationSeconds
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        details.addView(detailTile("المدة الكاملة", planned.toString() + " دقيقة"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        details.addView(detailTile("المدة الكاملة", SessionDuration.formatLabel(plannedSeconds)), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         details.addView(detailTile("التطبيقات", if (item.mode == MODE_STUDY) "غير محظورة" else item.allowedPackages.size.toString() + " محدد"), LinearLayout.LayoutParams(0, -2, 1f))
         hero.addView(details)
         if (item.pomodoroEnabled) {
@@ -231,7 +231,7 @@ class ScheduledStartActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("حان موعد " + item.name)
             .setMessage(
-                "المدة: " + scheduledDuration(item) + " دقيقة. " +
+                "المدة: " + SessionDuration.formatLabel(scheduledDurationSeconds(item)) + ". " +
                     "هل تريد بدء جلسة التركيز الآن؟"
             )
             .setPositiveButton("بدء الجلسة") { _, _ -> ensureRequiredPermissions() }
@@ -370,7 +370,7 @@ class ScheduledStartActivity : Activity() {
             FocusProfileVpnController.stop(this)
         }
 
-        val duration = scheduledDuration(item)
+        val durationSeconds = scheduledDurationSeconds(item)
         prefs.edit()
             .putBoolean(KEY_POMODORO_ENABLED, item.pomodoroEnabled)
             .putInt(KEY_POMODORO_FOCUS, item.focusMinutes.coerceIn(1, 180))
@@ -378,8 +378,9 @@ class ScheduledStartActivity : Activity() {
             .putInt(KEY_POMODORO_ROUNDS, item.rounds.coerceIn(1, 12))
             .putInt(KEY_POMODORO_CURRENT_ROUND, 1)
             .putBoolean(KEY_POMODORO_IS_BREAK, false)
-            .putInt(KEY_DURATION, duration)
-            .putLong(KEY_END_AT, System.currentTimeMillis() + duration * 60_000L)
+            .putInt(KEY_DURATION, (durationSeconds + 59) / 60)
+            .putInt(KEY_DURATION_SECONDS, durationSeconds)
+            .putLong(KEY_END_AT, System.currentTimeMillis() + durationSeconds * 1_000L)
             .apply()
         FocusStatsManager.start(this)
 
@@ -415,10 +416,10 @@ class ScheduledStartActivity : Activity() {
         }
     }
 
-    private fun scheduledDuration(item: FocusProfile): Int = if (item.pomodoroEnabled) {
-        item.focusMinutes.coerceIn(1, 180)
+    private fun scheduledDurationSeconds(item: FocusProfile): Int = if (item.pomodoroEnabled) {
+        item.focusMinutes.coerceIn(1, 180) * 60
     } else {
-        item.durationMinutes.coerceIn(1, 720)
+        item.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS)
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -427,6 +428,8 @@ class ScheduledStartActivity : Activity() {
         private const val REQUEST_VPN_CONSENT = 7501
         private const val MODE_STUDY = "study"
         private const val KEY_END_AT = "session_end_at"
+        private const val KEY_DURATION = "session_duration_minutes"
+        private const val KEY_DURATION_SECONDS = "session_duration_seconds"
         private const val KEY_POMODORO_ENABLED = "pomodoro_enabled"
         private const val KEY_POMODORO_FOCUS = "pomodoro_focus_minutes"
         private const val KEY_POMODORO_BREAK = "pomodoro_break_minutes"
