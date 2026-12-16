@@ -140,7 +140,7 @@ class SettingsActivity : Activity() {
         }
         soundCard.addView(soundSwitch)
         soundCard.addView(TextView(this).apply {
-            text = "تنبيه مختلف عند البداية والراحة والعودة للتركيز واكتمال الجلسة. يستخدم التطبيق توليدًا محليًا للصوت ولا يحتاج إلى اتصال بالإنترنت."
+            text = "تنبيه مختلف عند البداية والراحة والعودة للتركيز واكتمال الجلسة. زر التجربة يشغّل النغمات الأربع بالتتابع. الصوت يُولّد محليًا ولا يحتاج إلى إنترنت."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
@@ -150,8 +150,8 @@ class SettingsActivity : Activity() {
             text = "تجربة الصوت"
             setOnClickListener {
                 if (soundSwitch.isChecked) {
-                    soundStatus.text = "جارٍ اختبار الصوت..."
-                    FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW) { success, message ->
+                    soundStatus.text = "جارٍ اختبار نغمات الجلسة الأربع..."
+                    FocusSoundController.playSessionSoundDemo(this@SettingsActivity) { success, message ->
                         soundStatus.text = message
                         soundStatus.setTextColor(if (success) FocusPalette.SUCCESS else FocusPalette.DANGER)
                     }
