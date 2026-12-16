@@ -23,12 +23,15 @@ class FocusStatsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        dark = prefs.getBoolean("dark_theme", true)
+        dark = ThemeMode.isDark(this)
+        prefs.edit().putBoolean("dark_theme", dark).apply()
         render()
     }
 
     override fun onResume() {
         super.onResume()
+        dark = ThemeMode.isDark(this)
+        prefs.edit().putBoolean("dark_theme", dark).apply()
         render()
     }
 
