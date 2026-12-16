@@ -128,8 +128,9 @@ class MainActivity : Activity() {
             val focus = pomoFocusInput.text.toString().trim().toIntOrNull()
             val rest = pomoBreakInput.text.toString().trim().toIntOrNull()
             val rounds = pomoRoundsInput.text.toString().trim().toIntOrNull()
-            if (focus in 1..180 && rest in 1..60 && rounds in 1..12 &&
-                focus!! * rounds!! + rest!! * (rounds - 1) <= 720
+            if (focus != null && rest != null && rounds != null &&
+                focus in 1..180 && rest in 1..60 && rounds in 1..12 &&
+                focus * rounds + rest * (rounds - 1) <= 720
             ) {
                 editor.putBoolean(KEY_POMODORO_ENABLED, true)
                     .putInt(KEY_DURATION, focus)
@@ -139,7 +140,7 @@ class MainActivity : Activity() {
             }
         } else {
             val duration = durationInput.text.toString().trim().toIntOrNull()
-            if (duration in 1..720) editor.putInt(KEY_DURATION, duration!!)
+            if (duration != null && duration in 1..720) editor.putInt(KEY_DURATION, duration)
             editor.putBoolean(KEY_POMODORO_ENABLED, false)
         }
         editor.apply()
