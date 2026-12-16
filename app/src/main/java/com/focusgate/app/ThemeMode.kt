@@ -27,8 +27,13 @@ internal object FocusPalette {
     fun secondaryText(dark: Boolean) =
         if (dark) 0xFF96A6AD.toInt() else 0xFF5A686E.toInt()
 
+    /** Accent for labels, icons, and secondary actions. */
     fun accent(dark: Boolean) =
-        if (dark) 0xFF369B90.toInt() else 0xFF1E6F68.toInt()
+        if (dark) 0xFF8FCBC4.toInt() else 0xFF1E6F68.toInt()
+
+    /** Filled action surface; white labels keep AA contrast in both themes. */
+    fun primaryButton(dark: Boolean) =
+        if (dark) 0xFF267E76.toInt() else 0xFF1E6F68.toInt()
 
     fun border(dark: Boolean) =
         if (dark) 0xFF28343B.toInt() else 0xFFDCE2DF.toInt()
