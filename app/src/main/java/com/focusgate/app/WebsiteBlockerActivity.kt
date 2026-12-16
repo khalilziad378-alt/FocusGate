@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
@@ -28,6 +29,7 @@ class WebsiteBlockerActivity : Activity() {
     private lateinit var domainInput: EditText
     private lateinit var listContainer: LinearLayout
     private lateinit var statusLabel: TextView
+    private lateinit var diagnosticLabel: TextView
     private lateinit var countLabel: TextView
     private lateinit var toggleButton: Button
 
@@ -90,11 +92,17 @@ class WebsiteBlockerActivity : Activity() {
         statusTop.addView(countLabel)
         statusCard.addView(statusTop)
         statusCard.addView(TextView(this).apply {
-            text = "يعمل الحظر عبر VPN محلي على طلبات DNS فقط، وليس على محتوى صفحات الويب."
+            text = "يعمل الحظر عبر VPN محلي على طلبات DNS القياسية، وليس على محتوى صفحات الويب."
             textSize = 11f
             setTextColor(secondaryText)
-            setPadding(0, dp(6), 0, dp(10))
+            setPadding(0, dp(6), 0, dp(5))
         })
+        diagnosticLabel = TextView(this).apply {
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, 0, 0, dp(10))
+        }
+        statusCard.addView(diagnosticLabel)
         toggleButton = Button(this).apply {
             styleButton(this, true)
             setOnClickListener { toggleVpn() }
@@ -168,7 +176,7 @@ class WebsiteBlockerActivity : Activity() {
             setTextColor(primaryText)
         })
         privacyCard.addView(TextView(this).apply {
-            text = "تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1). لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. قد تتجاوز بعض التطبيقات الحظر عند استخدام DNS مشفّر خاص بها أو الاتصال بعنوان IP مباشر. قد تحتاج إلى تعطيل وضع DNS الخاص الصارم في Android."
+            text = "تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1). لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. الحظر لا يستطيع رؤية DNS-over-HTTPS داخل بعض المتصفحات، أو DNS-over-TLS، أو الاتصال المباشر بعنوان IP. عند عدم مرور الطلبات إلى النفق، راجع DNS الخاص في Android وخيار DNS الآمن داخل المتصفح."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
@@ -259,7 +267,9 @@ class WebsiteBlockerActivity : Activity() {
         } catch (_: Exception) {
             Toast.makeText(this, "تعذر بدء خدمة حظر المواقع. تحقق من عدم تشغيل VPN آخر.", Toast.LENGTH_LONG).show()
         }
-        statusLabel.postDelayed({ refreshList() }, 700)
+        listOf(350L, 900L, 1_800L, 3_000L).forEach { delay ->
+            statusLabel.postDelayed({ refreshList() }, delay)
+        }
     }
 
     private fun refreshList() {
@@ -268,6 +278,21 @@ class WebsiteBlockerActivity : Activity() {
         val active = prefs.getBoolean(KEY_VPN_ACTIVE, false)
         statusLabel.text = if (active) "حظر المواقع يعمل" else "حظر المواقع متوقف"
         statusLabel.setTextColor(if (active) 0xFF36A982.toInt() else secondaryText)
+        val seen = prefs.getInt(KEY_DNS_QUERIES, 0)
+        val blocked = prefs.getInt(KEY_DNS_BLOCKED, 0)
+        val privateDnsMode = try {
+            Settings.Global.getString(contentResolver, "private_dns_mode").orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        val privateDnsMayBypass = privateDnsMode == "hostname" || privateDnsMode == "opportunistic"
+        diagnosticLabel.text = when {
+            !active -> "بعد التفعيل، افتح الموقع المحظور من جديد لمراقبة طلبات DNS."
+            seen == 0 -> "النفق يعمل، لكن لم يرصد طلب DNS بعد. قد يستخدم الهاتف أو المتصفح DNS مشفّرًا يتجاوز هذا النوع من الحظر."
+            else -> "طلبات DNS التي وصلت للنفق: $seen · طلبات حُظرت: $blocked. جرّب فتح الموقع في تبويب جديد بعد التفعيل."
+        } + if (active && privateDnsMayBypass) {
+            "\nملاحظة: إعداد DNS الخاص في Android قد يتجاوز التصفية المحلية."
+        } else ""
         countLabel.text = domains.size.toString() + " موقع"
         toggleButton.text = if (active) "إيقاف حظر المواقع" else "تفعيل حظر المواقع"
         toggleButton.isEnabled = active || domains.isNotEmpty()
@@ -365,6 +390,8 @@ class WebsiteBlockerActivity : Activity() {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
         private const val KEY_VPN_ACTIVE = "site_vpn_active"
+        private const val KEY_DNS_QUERIES = "site_dns_queries"
+        private const val KEY_DNS_BLOCKED = "site_dns_blocked"
         private const val REQUEST_VPN_PERMISSION = 5200
     }
 }
