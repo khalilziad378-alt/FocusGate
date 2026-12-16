@@ -73,7 +73,7 @@ class PomodoroPhaseTest {
             PomodoroPhaseLogic.next(
                 currentRound = 0,
                 isBreak = false,
-                totalRounds = 0,
+                totalRounds = 4,
                 focusMinutes = 0,
                 breakMinutes = 90
             )
