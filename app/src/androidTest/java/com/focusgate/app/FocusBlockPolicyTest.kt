@@ -405,7 +405,7 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "إضافة إلى قائمة الحظر"))
             assertNotNull(findText(activity.window.decorView, "حظر المواقع متوقف"))
             assertNotNull(findText(activity.window.decorView, "قائمتك فارغة"))
-            assertNotNull(findText(activity.window.decorView, "طلبات DNS التي وصلت للنفق"))
+            assertNotNull(findText(activity.window.decorView, "بعد التفعيل"))
         } finally {
             activity.finish()
             prefs.edit().putBoolean("site_vpn_active", oldActive).putStringSet("blocked_sites", oldDomains).commit()
