@@ -49,7 +49,6 @@ class MainActivity : Activity() {
     private lateinit var blockPermissionLabel: TextView
     private lateinit var blockPermissionButton: Button
     private lateinit var modeInfo: TextView
-    private lateinit var themeButton: Button
     private var timer: CountDownTimer? = null
     private var remainingMs = 0L
     private var activeMode = MODE_STUDY
@@ -60,15 +59,16 @@ class MainActivity : Activity() {
     private var screenReady = false
     private var phaseBoundaryCheck: Runnable? = null
 
-    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
-    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
-    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
-    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
-    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
-    private val line get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
+    private val bg get() = if (dark) 0xFF171C24.toInt() else 0xFFF3F1EB.toInt()
+    private val surface get() = if (dark) 0xFF222A35.toInt() else 0xFFFAF9F5.toInt()
+    private val primaryText get() = if (dark) 0xFFE8EAF0.toInt() else 0xFF29313D.toInt()
+    private val secondaryText get() = if (dark) 0xFFB5BBC6.toInt() else 0xFF68717D.toInt()
+    private val accent get() = if (dark) 0xFF9BAFD0.toInt() else 0xFF526B91.toInt()
+    private val line get() = if (dark) 0xFF394451.toInt() else 0xFFE4E0D8.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        dark = getSharedPreferences("focusgate_settings", MODE_PRIVATE).getBoolean(KEY_DARK, true)
+        dark = ThemeMode.isDark(this)
+        prefs.edit().putBoolean(KEY_DARK, dark).apply()
         setTheme(if (dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
@@ -90,7 +90,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::sessionLabel.isInitialized) {
-            val savedDark = prefs.getBoolean(KEY_DARK, true)
+            val savedDark = ThemeMode.isDark(this)
             val savedMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
             val savedAllowed = prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()
             selectedDurationUnit = prefs.getString(KEY_DURATION_UNIT, "minutes")
@@ -199,20 +199,6 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        themeButton = Button(this).apply {
-            styleButton(this, false)
-            text = if (dark) "☀ فاتح" else "☾ داكن"
-            textSize = 12f
-            setOnClickListener {
-                dark = !dark
-                prefs.edit().putBoolean(KEY_DARK, dark).apply()
-                buildScreen()
-                loadLaunchableApps()
-                restoreSession()
-                updateBlockPermissionUi()
-            }
-        }
-        header.addView(themeButton)
         header.addView(Button(this).apply {
             styleButton(this, false)
             text = "إعدادات"
