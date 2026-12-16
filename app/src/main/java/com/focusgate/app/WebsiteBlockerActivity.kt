@@ -369,7 +369,7 @@ class WebsiteBlockerActivity : Activity() {
         button.apply {
             isAllCaps = false
             setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = rounded(if (primary) accent else surface, if (primary) accent else border)
+            background = rounded(if (primary) FocusPalette.primaryButton(dark) else surface, if (primary) FocusPalette.primaryButton(dark) else border)
             stateListAnimator = null
             setPadding(dp(12), dp(5), dp(12), dp(5))
         }
