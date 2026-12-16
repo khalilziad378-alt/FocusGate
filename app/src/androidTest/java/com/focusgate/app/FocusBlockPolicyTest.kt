@@ -49,6 +49,28 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun commitmentModeBlocksSettingsButKeepsEmergencyPhoneAvailable() {
+        assertTrue(
+            FocusBlockPolicy.shouldBlockFromSelection(
+                "com.android.settings",
+                "com.focusgate.app",
+                setOf("com.whatsapp"),
+                blockSelectedPackages = false,
+                blockSettingsInCommitment = true
+            )
+        )
+        assertFalse(
+            FocusBlockPolicy.shouldBlockFromSelection(
+                "com.android.phone",
+                "com.focusgate.app",
+                setOf("com.whatsapp"),
+                blockSelectedPackages = false,
+                blockSettingsInCommitment = true
+            )
+        )
+    }
+
+    @Test
     fun unselectedOrdinaryAppsAreBlocked() {
         assertTrue(
             FocusBlockPolicy.shouldBlock(
