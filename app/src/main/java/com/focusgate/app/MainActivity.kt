@@ -799,14 +799,17 @@ class MainActivity : Activity() {
     private fun updateBlockPermissionUi() {
         if (!::blockPermissionLabel.isInitialized || !::blockPermissionButton.isInitialized) return
         val enabled = isAccessibilityBlockingEnabled()
-        blockPermissionLabel.text = if (enabled) {
+        val connected = prefs.getBoolean("accessibility_service_connected", false)
+        blockPermissionLabel.text = if (enabled && connected) {
             if (isBlockListMode()) {
-                "حالة الحظر: مفعّل — سيتم إرجاع التطبيقات المحددة إلى الشاشة الرئيسية."
+                "حالة الحظر: الخدمة متصلة — سيتم إرجاع التطبيقات المحددة إلى الشاشة الرئيسية."
             } else {
-                "حالة الحظر: مفعّل — سيتم إرجاع التطبيقات غير المحددة إلى الشاشة الرئيسية."
+                "حالة الحظر: الخدمة متصلة — سيتم إرجاع التطبيقات غير المحددة إلى الشاشة الرئيسية."
             }
+        } else if (enabled) {
+            "الإذن مفعّل، لكن خدمة الحظر لم تتصل بعد. افتح FocusGate مجددًا وتحقق من عدم تقييد التطبيق في إعدادات البطارية."
         } else {
-            "إذن الحظر غير ممنوح أو الخدمة متوقفة — الجلسة ستعمل كمؤقت فقط. راجع الإعدادات لإكمال التفعيل."
+            "إذن الحظر غير ممنوح — الجلسة ستعمل كمؤقت فقط. راجع إعدادات إمكانية الوصول لإكمال التفعيل."
         }
         // Keep a review action available after denial, failed setup, or later revocation.
         blockPermissionButton.text = "مراجعة إعدادات الحظر"
