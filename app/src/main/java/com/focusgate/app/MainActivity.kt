@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     // Prevent listeners fired while the screen is being assembled from reading
     // lateinit views that belong to a previous or not-yet-built view hierarchy.
     private var screenReady = false
+    private var phaseBoundaryCheck: Runnable? = null
 
     private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
     private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
@@ -107,6 +108,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         timer?.cancel()
         timer = null
+        phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
+        phaseBoundaryCheck = null
         super.onDestroy()
     }
 
@@ -432,10 +435,10 @@ class MainActivity : Activity() {
             durationLabel.visibility = if (enabled) View.GONE else View.VISIBLE
             durationInput.visibility = if (enabled) View.GONE else View.VISIBLE
             pomoOptions.visibility = if (enabled) View.VISIBLE else View.GONE
-            durationInput.isEnabled = !enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
-            pomoFocusInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
-            pomoBreakInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
-            pomoRoundsInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
+            durationInput.isEnabled = !enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
+            pomoFocusInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
+            pomoBreakInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
+            pomoRoundsInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
             updatePomodoroSummary()
             if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
         }
@@ -446,7 +449,7 @@ class MainActivity : Activity() {
         modeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (timer == null) {
+                if (prefs.getLong(KEY_END_AT, 0L) <= 0L) {
                     activeMode = when(position) { 1 -> MODE_DETERMINED; 2 -> MODE_STRICT; else -> MODE_STUDY }
                     prefs.edit().putString(KEY_MODE, activeMode).apply()
                     if (activeMode == MODE_STUDY) {
@@ -525,7 +528,7 @@ class MainActivity : Activity() {
         appListModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (timer == null) {
+                if (prefs.getLong(KEY_END_AT, 0L) <= 0L) {
                     val selectedMode = if (position == 1) MODE_BLOCK_LIST else MODE_ALLOW_LIST
                     prefs.edit().putString(KEY_APP_LIST_MODE, selectedMode).apply()
                     updateAppListModeInfo()
@@ -729,14 +732,14 @@ class MainActivity : Activity() {
     }
 
     private fun canEditSelection(): Boolean {
-        val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
+        val active = prefs.getLong(KEY_END_AT, 0L) > 0L
         return !active || activeMode == MODE_STUDY
     }
 
     private fun updateCount() { countLabel.text = "التطبيقات المختارة: ${selectedPackages.size}" }
 
     private fun saveSelection() {
-        if (timer != null) return
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
         prefs.edit()
             .putStringSet(KEY_ALLOWED, selectedPackages.toSet())
             .putString(KEY_APP_LIST_MODE, if (isBlockListMode()) MODE_BLOCK_LIST else MODE_ALLOW_LIST)
@@ -745,7 +748,7 @@ class MainActivity : Activity() {
     }
 
     private fun toggleSession() {
-        if (prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()) {
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
             if (activeMode == MODE_STRICT) {
                 showStrictEndDialog()
             } else {
@@ -895,13 +898,20 @@ class MainActivity : Activity() {
         prefs.edit()
             .putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs)
             .apply()
-        startSessionService()
+        if (!startSessionService()) {
+            FocusStatsManager.finish(this, completed = false)
+            prefs.edit().remove(KEY_END_AT).apply()
+            renderSession()
+            return
+        }
         startTimer()
     }
 
     private fun restoreSession() {
         val end = prefs.getLong(KEY_END_AT, 0L)
         if (end <= 0L) {
+            phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
+            phaseBoundaryCheck = null
             FocusStatsManager.finish(this, completed = false)
             timer?.cancel()
             timer = null
@@ -911,29 +921,91 @@ class MainActivity : Activity() {
         }
         remainingMs = end - System.currentTimeMillis()
         if (remainingMs <= 0L) {
+            waitForSessionServiceBoundary()
+            return
+        }
+        phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
+        phaseBoundaryCheck = null
+        if (!startSessionService()) {
             FocusStatsManager.finish(this, completed = false)
             prefs.edit().remove(KEY_END_AT).apply()
-            stopService(Intent(this, FocusSessionService::class.java))
+            timer?.cancel()
             timer = null
+            renderSession()
+            return
+        }
+        startTimer()
+    }
+
+    /**
+     * At a Pomodoro boundary the foreground service may still be advancing the
+     * phase. Keep the stored session active and let the service reconcile the
+     * next deadline instead of marking the whole session as stopped early.
+     */
+    private fun waitForSessionServiceBoundary(attempt: Int = 0) {
+        val end = prefs.getLong(KEY_END_AT, 0L)
+        if (end <= 0L) {
+            phaseBoundaryCheck = null
             remainingMs = 0L
             renderSession()
             return
         }
-        startSessionService()
-        startTimer()
+        val remaining = end - System.currentTimeMillis()
+        if (remaining > 0L) {
+            phaseBoundaryCheck = null
+            remainingMs = remaining
+            startTimer()
+            return
+        }
+
+        timer?.cancel()
+        timer = null
+        remainingMs = 0L
+        renderSession()
+
+        if (attempt >= MAX_PHASE_BOUNDARY_RETRIES) {
+            phaseBoundaryCheck = null
+            Toast.makeText(
+                this,
+                "لم يستجب مؤقت الجلسة بعد انتهاء المرحلة. يمكنك إيقاف الجلسة أو إعادة فتح التطبيق للمحاولة مجددًا.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        if (!startSessionService()) {
+            phaseBoundaryCheck = null
+            FocusStatsManager.finish(this, completed = false)
+            prefs.edit().remove(KEY_END_AT).apply()
+            renderSession()
+            return
+        }
+
+        val check = Runnable {
+            phaseBoundaryCheck = null
+            waitForSessionServiceBoundary(attempt + 1)
+        }
+        phaseBoundaryCheck = check
+        sessionLabel.postDelayed(check, PHASE_BOUNDARY_RETRY_MS)
     }
 
-    private fun startSessionService() {
+    private fun startSessionService(): Boolean {
         val serviceIntent = Intent(this, FocusSessionService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
-        else startService(serviceIntent)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            true
+        } catch (_: Exception) {
+            Toast.makeText(this, "تعذر تشغيل خدمة مؤقت FocusGate في الخلفية.", Toast.LENGTH_LONG).show()
+            false
+        }
     }
 
     private fun startTimer() {
         timer?.cancel()
         val end = prefs.getLong(KEY_END_AT, 0L)
         remainingMs = end - System.currentTimeMillis()
-        if (remainingMs <= 0L) { stopSession(); return }
+        if (remainingMs <= 0L) { waitForSessionServiceBoundary(); return }
         timer = object : CountDownTimer(remainingMs, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
                 remainingMs = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -1004,7 +1076,7 @@ class MainActivity : Activity() {
 
     private fun renderSession() {
         if (!screenReady) return
-        val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
+        val active = prefs.getLong(KEY_END_AT, 0L) > 0L
         if (!active) {
             timer?.cancel()
             timer = null
@@ -1109,6 +1181,8 @@ class MainActivity : Activity() {
         private const val KEY_POMODORO_CURRENT_ROUND = "pomodoro_current_round"
         private const val KEY_POMODORO_IS_BREAK = "pomodoro_is_break"
         private const val STRICT_EXIT_COOLDOWN_MS = 30_000L
+        private const val PHASE_BOUNDARY_RETRY_MS = 750L
+        private const val MAX_PHASE_BOUNDARY_RETRIES = 6
         private const val COMPLETION_CHANNEL = "focus_session_complete"
         private const val COMPLETION_NOTIFICATION_ID = 4109
     }
