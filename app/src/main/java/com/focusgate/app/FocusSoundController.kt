@@ -164,7 +164,7 @@ object FocusSoundController {
         if (streams.isEmpty()) {
             onFinished?.invoke(
                 false,
-                "مستوى صوت الوسائط والإشعارات يساوي صفرًا. ارفع أحدهما ثم أعد الاختبار."
+                "مستوى صوت المنبه والإشعارات والوسائط يساوي صفرًا. ارفع أحدها ثم أعد الاختبار."
             )
             return
         }
@@ -181,8 +181,11 @@ object FocusSoundController {
      * the higher relative volume instead of assuming MEDIA is always audible.
      */
     private fun preferredStreams(audioManager: AudioManager): List<Int> {
-        return listOf(AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_MUSIC)
-            .distinct()
+        return listOf(
+            AudioManager.STREAM_ALARM,
+            AudioManager.STREAM_NOTIFICATION,
+            AudioManager.STREAM_MUSIC
+        ).distinct()
             .map { stream ->
                 val max = audioManager.getStreamMaxVolume(stream).coerceAtLeast(1)
                 val current = audioManager.getStreamVolume(stream)
@@ -320,7 +323,7 @@ object FocusSoundController {
         onFinished: ((Boolean, String) -> Unit)?
     ) {
         if (streams.isEmpty()) {
-            onFinished?.invoke(false, "تعذر تشغيل AudioTrack، ولا يوجد مستوى صوت متاح للإشعارات أو الوسائط.")
+            onFinished?.invoke(false, "تعذر تشغيل AudioTrack، ولا يوجد مستوى صوت متاح للمنبه أو الإشعارات أو الوسائط.")
             return
         }
 
@@ -431,8 +434,11 @@ object FocusSoundController {
         }
     }
 
-    private fun streamName(stream: Int): String =
-        if (stream == AudioManager.STREAM_NOTIFICATION) "صوت الإشعارات" else "صوت الوسائط"
+    private fun streamName(stream: Int): String = when (stream) {
+        AudioManager.STREAM_ALARM -> "صوت المنبه"
+        AudioManager.STREAM_NOTIFICATION -> "صوت الإشعارات"
+        else -> "صوت الوسائط"
+    }
 
     private fun createSamples(cue: Cue): ShortArray {
         val notes = when (cue) {
