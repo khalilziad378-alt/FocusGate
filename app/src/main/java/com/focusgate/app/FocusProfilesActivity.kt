@@ -193,63 +193,155 @@ class FocusProfilesActivity : Activity() {
     private fun renderProfiles() {
         list.removeAllViews()
         val profiles = FocusProfileStore.all(this).sortedBy { it.name }
+        val scheduledCount = profiles.count { it.scheduleEnabled }
+
+        val overview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+            background = rounded(if (dark) 0xFF243653.toInt() else 0xFFE7EDFF.toInt(), accent)
+        }
+        overview.addView(TextView(this).apply {
+            text = "مساحات تركيز جاهزة"
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        overview.addView(TextView(this).apply {
+            text = "أنشئ إعدادًا لكل مادة أو نشاط، ثم فعّله أو اربطه بجدول أسبوعي."
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(4), 0, dp(12))
+        })
+        val summaryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        summaryRow.addView(summaryMetric(profiles.size.toString(), "ملف محفوظ"), LinearLayout.LayoutParams(0, -2, 1f))
+        summaryRow.addView(summaryMetric(scheduledCount.toString(), "جدول نشط"), LinearLayout.LayoutParams(0, -2, 1f))
+        summaryRow.addView(summaryMetric(profiles.count { it.pomodoroEnabled }.toString(), "Pomodoro"), LinearLayout.LayoutParams(0, -2, 1f))
+        overview.addView(summaryRow)
+        val overviewParams = LinearLayout.LayoutParams(-1, -2)
+        overviewParams.bottomMargin = dp(14)
+        list.addView(overview, overviewParams)
+
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(9))
+        }
+        heading.addView(TextView(this).apply {
+            text = "ملفاتك"
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(pill(profiles.size.toString() + " ملف"))
+        list.addView(heading)
+
         if (profiles.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = "لا توجد ملفات بعد. اضبط وضعك ومدة الجلسة والتطبيقات المسموح بها، ثم احفظها كملف."
-                textSize = 13f
-                setTextColor(secondaryText)
-                setPadding(dp(4), dp(18), dp(4), dp(18))
+            val empty = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(20), dp(24), dp(20), dp(24))
+                background = rounded(surface, border)
+            }
+            empty.addView(TextView(this).apply {
+                text = "لا توجد ملفات حتى الآن"
+                textSize = 16f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+                gravity = Gravity.CENTER
             })
+            empty.addView(TextView(this).apply {
+                text = "ابدأ بإنشاء ملف مثل «مذاكرة الكيمياء» أو «وقت الراحة». سيحفظ FocusGate إعدادات الوضع والمؤقت والقوائم."
+                textSize = 12f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(7), 0, dp(14))
+            })
+            empty.addView(button("إنشاء أول ملف", true) { promptCreateProfile() })
+            list.addView(empty)
             return
         }
 
         profiles.forEach { profile ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(14), dp(14), dp(14))
+                setPadding(dp(15), dp(14), dp(15), dp(14))
                 background = rounded(surface, border)
+                elevation = dp(1).toFloat()
             }
-            card.addView(TextView(this).apply {
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(TextView(this).apply {
                 text = profile.name
                 textSize = 17f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
-            })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            titleRow.addView(pill(if (profile.scheduleEnabled) "مجدول" else "يدوي", if (profile.scheduleEnabled) 0xFF259B75.toInt() else accent))
+            card.addView(titleRow)
+
             val modeName = when (profile.mode) {
                 "determined" -> "وضع الحظر"
-                "strict" -> "وضع الالتزام (مع خروج طارئ)"
+                "strict" -> "وضع الالتزام مع خروج طارئ"
                 else -> "وضع المذاكرة"
             }
-            val listSummary = if (profile.appListMode == "block") {
-                profile.allowedPackages.size.toString() + " تطبيق محظور"
-            } else {
-                profile.allowedPackages.size.toString() + " تطبيق مسموح"
-            }
             card.addView(TextView(this).apply {
-                text = modeName + " · " + profile.durationMinutes + " دقيقة · " + listSummary
+                text = modeName
                 textSize = 12f
-                setTextColor(secondaryText)
-                setPadding(0, dp(4), 0, dp(9))
+                setTextColor(accent)
+                setPadding(0, dp(5), 0, dp(10))
             })
-            val scheduleText = if (profile.scheduleEnabled) {
-                "موعد تقريبي " + formatTime(profile.scheduleTimeMinutes) + " · " +
-                    daysSummary(profile.scheduleDaysMask)
+
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val durationText = if (profile.pomodoroEnabled) {
+                profile.focusMinutes.toString() + " تركيز / " + profile.breakMinutes + " راحة"
             } else {
-                "غير مجدول"
+                profile.durationMinutes.toString() + " دقيقة"
+            }
+            details.addView(detailTile("المدة", durationText), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+            val listText = if (profile.appListMode == "block") {
+                profile.allowedPackages.size.toString() + " محظور"
+            } else {
+                profile.allowedPackages.size.toString() + " مسموح"
+            }
+            details.addView(detailTile("التطبيقات", if (profile.mode == "study") "مؤقت فقط" else listText), LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(details)
+
+            if (profile.pomodoroEnabled) {
+                card.addView(TextView(this).apply {
+                    text = profile.rounds.toString() + " جولات · الإجمالي " +
+                        (profile.focusMinutes * profile.rounds + profile.breakMinutes * (profile.rounds - 1)) + " دقيقة"
+                    textSize = 11f
+                    setTextColor(secondaryText)
+                    setPadding(0, dp(7), 0, 0)
+                })
+            }
+            val scheduleText = if (profile.scheduleEnabled) {
+                "كل " + daysSummary(profile.scheduleDaysMask) + " · " + formatTime(profile.scheduleTimeMinutes)
+            } else {
+                "لا يوجد موعد متكرر لهذا الملف"
             }
             card.addView(TextView(this).apply {
                 text = scheduleText
                 textSize = 12f
                 setTextColor(secondaryText)
-                setPadding(0, 0, 0, dp(8))
+                setPadding(0, dp(9), 0, dp(11))
             })
+
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(button("تفعيل", true) {
                 activateProfile(profile)
-            }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-            actions.addView(button("جدولة", false) {
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
+            actions.addView(button("الجدول", false) {
                 showScheduleDialog(profile)
-            }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
             actions.addView(button("حذف", false) {
                 AlertDialog.Builder(this@FocusProfilesActivity)
                     .setTitle("حذف الملف")
@@ -260,12 +352,54 @@ class FocusProfilesActivity : Activity() {
                     }
                     .setNegativeButton("إلغاء", null)
                     .show()
-            }, LinearLayout.LayoutParams(0, dp(46), 1f))
+            }, LinearLayout.LayoutParams(0, dp(44), 0.8f))
             card.addView(actions)
             val lp = LinearLayout.LayoutParams(-1, -2)
             lp.bottomMargin = dp(10)
             list.addView(card, lp)
         }
+    }
+
+    private fun summaryMetric(number: String, label: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(TextView(this@FocusProfilesActivity).apply {
+            text = number
+            textSize = 23f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        addView(TextView(this@FocusProfilesActivity).apply {
+            text = label
+            textSize = 10f
+            setTextColor(secondaryText)
+        })
+    }
+
+    private fun detailTile(label: String, value: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+        background = rounded(bg, border)
+        addView(TextView(this@FocusProfilesActivity).apply {
+            text = label
+            textSize = 10f
+            setTextColor(secondaryText)
+        })
+        addView(TextView(this@FocusProfilesActivity).apply {
+            text = value
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            setPadding(0, dp(3), 0, 0)
+        })
+    }
+
+    private fun pill(label: String, tint: Int = accent) = TextView(this).apply {
+        text = label
+        textSize = 10f
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(tint)
+        setPadding(dp(9), dp(5), dp(9), dp(5))
+        background = rounded(if (dark) 0xFF17243A.toInt() else 0xFFEAF0FF.toInt(), tint)
     }
 
     private fun showScheduleDialog(profile: FocusProfile) {
