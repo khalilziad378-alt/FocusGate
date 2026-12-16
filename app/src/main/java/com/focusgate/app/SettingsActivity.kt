@@ -25,10 +25,20 @@ class SettingsActivity : Activity() {
     private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
     private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
 
+    private var screenBuilt = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         dark = prefs.getBoolean("dark_theme", true)
         buildScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (screenBuilt) {
+            dark = prefs.getBoolean("dark_theme", true)
+            buildScreen()
+        }
     }
 
     private fun buildScreen() {
@@ -164,6 +174,7 @@ class SettingsActivity : Activity() {
         })
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(page)
+        screenBuilt = true
     }
 
     private fun settingRow(title: String, description: String, actionLabel: String, action: () -> Unit) =
