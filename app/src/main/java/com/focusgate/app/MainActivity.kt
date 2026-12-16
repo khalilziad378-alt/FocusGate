@@ -665,7 +665,10 @@ appsCardView.addView(appsCountLabel)
         val pageScroll = ScrollView(this).apply {
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            setBackgroundColor(bg)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                FocusPalette.backgroundGradient(dark)
+            )
         }
         pageScroll.addView(root, ViewGroup.LayoutParams(-1, -2))
 
