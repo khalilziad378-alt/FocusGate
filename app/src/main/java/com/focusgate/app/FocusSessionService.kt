@@ -5,16 +5,19 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.Settings
 import java.util.Locale
 
 class FocusSessionService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
+    private var lastNotificationMinute = -1L
     private val tick = object : Runnable {
         override fun run() {
             val endAt = prefs.getLong("session_end_at", 0L)
@@ -25,7 +28,23 @@ class FocusSessionService : Service() {
                 return
             }
             if (remaining <= 0L) {
-                prefs.edit().remove("session_end_at").apply()
+                if (advancePomodoroPhase()) {
+                    lastNotificationMinute = -1L
+                    val nextEnd = prefs.getLong("session_end_at", 0L)
+                    val seconds = (nextEnd - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
+                    val nextTime = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
+                    getSystemService(NotificationManager::class.java)
+                        .notify(NOTIFICATION_ID, buildNotification(nextTime))
+                    handler.postDelayed(this, 1_000L)
+                    return
+                }
+                FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
+                FocusStatsManager.finish(this@FocusSessionService, completed = true)
+                prefs.edit()
+                    .remove("session_end_at")
+                    .remove(KEY_ACTIVE_SESSION_MODE)
+                    .remove("strict_exit_unlock_at")
+                    .apply()
                 val manager = getSystemService(NotificationManager::class.java)
                 manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -34,10 +53,38 @@ class FocusSessionService : Service() {
             }
             val total = remaining / 1000L
             val time = String.format(Locale.getDefault(), "%02d:%02d", total / 60L, total % 60L)
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.notify(NOTIFICATION_ID, buildNotification(time))
-            handler.postDelayed(this, 30_000L)
+            val minute = (total + 59L) / 60L
+            if (minute != lastNotificationMinute) {
+                lastNotificationMinute = minute
+                getSystemService(NotificationManager::class.java)
+                    .notify(NOTIFICATION_ID, buildNotification(time))
+            }
+            // Refresh once per minute, or exactly at the end of this phase.
+            handler.postDelayed(this, minOf(remaining, NOTIFICATION_REFRESH_MS))
         }
+    }
+
+    private fun advancePomodoroPhase(): Boolean {
+        if (!prefs.getBoolean("pomodoro_enabled", false)) return false
+
+        val next = PomodoroPhaseLogic.next(
+            currentRound = prefs.getInt("pomodoro_current_round", 1),
+            isBreak = prefs.getBoolean("pomodoro_is_break", false),
+            totalRounds = prefs.getInt("pomodoro_rounds", 4),
+            focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25),
+            breakMinutes = prefs.getInt("pomodoro_break_minutes", 5)
+        ) ?: return false
+
+        prefs.edit()
+            .putBoolean("pomodoro_is_break", next.isBreak)
+            .putInt("pomodoro_current_round", next.round)
+            .putLong("session_end_at", System.currentTimeMillis() + next.durationMinutes * 60_000L)
+            .apply()
+        FocusSoundController.play(
+            this,
+            if (next.isBreak) FocusSoundController.Cue.BREAK else FocusSoundController.Cue.FOCUS
+        )
+        return true
     }
 
     override fun onCreate() {
@@ -53,24 +100,32 @@ class FocusSessionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            prefs.edit().remove("session_end_at").apply()
+            if (isStrictSession()) {
+                // Ignore stale service-stop intents for commitment sessions.
+                // Their notification opens MainActivity's emergency-only confirmation.
+                val remaining = (prefs.getLong("session_end_at", 0L) - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
+                val time = String.format(Locale.getDefault(), "%02d:%02d", remaining / 60L, remaining % 60L)
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(time))
+                return START_STICKY
+            }
+            FocusStatsManager.finish(this, completed = false)
+            prefs.edit().remove("session_end_at").remove(KEY_ACTIVE_SESSION_MODE).apply()
             handler.removeCallbacks(tick)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         val endAt = prefs.getLong("session_end_at", 0L)
-        if (endAt <= System.currentTimeMillis()) {
+        if (endAt <= 0L) {
             // A sticky service restart can arrive without an active session.
-            // Enter foreground first, then remove the transient notification safely.
             startForeground(NOTIFICATION_ID, buildNotification("00:00"))
-            prefs.edit().remove("session_end_at").apply()
+            FocusStatsManager.finish(this, completed = false)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         val remaining = endAt - System.currentTimeMillis()
-        val seconds = remaining / 1000L
+        val seconds = remaining.coerceAtLeast(0L) / 1000L
         val time = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
         startForeground(NOTIFICATION_ID, buildNotification(time))
         handler.removeCallbacks(tick)
@@ -97,21 +152,83 @@ class FocusSessionService : Service() {
             .build()
     }
 
+    private fun isStrictSession(): Boolean {
+        val mode = prefs.getString(
+            KEY_ACTIVE_SESSION_MODE,
+            prefs.getString("focus_mode", "study")
+        ) ?: "study"
+        return mode == "strict"
+    }
+
     private fun buildNotification(time: String): Notification {
-        val open = Intent(this, MainActivity::class.java)
+        val open = Intent(
+            this,
+            if (isStrictSession()) CommitmentHomeActivity::class.java else MainActivity::class.java
+        )
         val pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val stopIntent = Intent(this, FocusSessionService::class.java).setAction(ACTION_STOP)
-        val stopPending = PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val stopPending = if (isStrictSession()) {
+            val requestExit = Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.EXTRA_REQUEST_STRICT_EXIT, true)
+            PendingIntent.getActivity(
+                this,
+                1,
+                requestExit,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            val stopIntent = Intent(this, FocusSessionService::class.java).setAction(ACTION_STOP)
+            PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("FocusGate · جلسة تركيز نشطة")
-            .setContentText("الوقت المتبقي: $time")
+            .setContentTitle(
+                if (prefs.getBoolean("pomodoro_enabled", false)) {
+                    val isBreak = prefs.getBoolean("pomodoro_is_break", false)
+                    val round = prefs.getInt("pomodoro_current_round", 1)
+                    val rounds = prefs.getInt("pomodoro_rounds", 4)
+                    "FocusGate · " + (if (isBreak) "استراحة" else "تركيز") + " · الجولة " + round + "/" + rounds
+                } else "FocusGate · جلسة تركيز نشطة"
+            )
+            .setContentText(notificationStatusText(time))
             .setContentIntent(pending)
-            .addAction(android.R.drawable.ic_media_pause, "إيقاف الجلسة", stopPending)
+            .addAction(
+                android.R.drawable.ic_media_pause,
+                if (isStrictSession()) "خروج طارئ" else "إيقاف الجلسة",
+                stopPending
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
+    }
+
+    private fun notificationStatusText(time: String): String {
+        val warnings = mutableListOf<String>()
+        val mode = prefs.getString(KEY_ACTIVE_SESSION_MODE, prefs.getString("focus_mode", "study")) ?: "study"
+        if (mode != "study" && !isAccessibilityBlockingEnabled()) {
+            warnings.add("حظر التطبيقات غير مفعّل")
+        }
+        val blockedDomains = prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()
+        if (mode != "study" && blockedDomains.isNotEmpty() && !prefs.getBoolean("site_vpn_active", false)) {
+            warnings.add("حظر المواقع يحتاج موافقة VPN")
+        }
+        return if (warnings.isEmpty()) {
+            "الوقت المتبقي: $time"
+        } else {
+            warnings.joinToString(" · ") + " | " + time
+        }
+    }
+
+    private fun isAccessibilityBlockingEnabled(): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val target = ComponentName(this, FocusBlockAccessibilityService::class.java)
+        return enabledServices.split(':').any { component ->
+            ComponentName.unflattenFromString(component) == target
+        }
     }
 
     override fun onDestroy() {
@@ -127,5 +244,7 @@ class FocusSessionService : Service() {
         private const val NOTIFICATION_ID = 4107
         private const val COMPLETION_CHANNEL = "focus_session_complete"
         private const val COMPLETION_NOTIFICATION_ID = 4109
+        private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
+        private const val NOTIFICATION_REFRESH_MS = 60_000L
     }
 }

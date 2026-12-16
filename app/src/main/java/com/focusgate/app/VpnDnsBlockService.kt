@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.OsConstants
 import android.content.pm.ServiceInfo
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -15,6 +16,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 /**
@@ -29,6 +31,8 @@ class VpnDnsBlockService : VpnService() {
     @Volatile private var tunnel: ParcelFileDescriptor? = null
     @Volatile private var worker: Thread? = null
     private val running = AtomicBoolean(false)
+    private val dnsQueries = AtomicLong(0L)
+    private val dnsBlocked = AtomicLong(0L)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -58,6 +62,13 @@ class VpnDnsBlockService : VpnService() {
         val established = try {
             Builder()
                 .setSession("FocusGate · حظر المواقع")
+                // The packet worker uses blocking FileInputStream.read().
+                // Android's TUN descriptor is non-blocking by default; without
+                // this flag read() may fail immediately with EAGAIN and kill DNS filtering.
+                .setBlocking(true)
+                // This VPN handles the IPv4 DNS endpoint only. Keep unrelated IPv6
+                // internet traffic on the underlying network instead of dropping it.
+                .allowFamily(OsConstants.AF_INET6)
                 .setMtu(1500)
                 .addAddress(VPN_CLIENT_ADDRESS, 32)
                 .addDnsServer(VPN_DNS_ADDRESS)
@@ -77,8 +88,13 @@ class VpnDnsBlockService : VpnService() {
 
         tunnel = established
         running.set(true)
+        dnsQueries.set(0L)
+        dnsBlocked.set(0L)
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putBoolean(KEY_VPN_ACTIVE, true).apply()
+            .putBoolean(KEY_VPN_ACTIVE, true)
+            .putInt(KEY_DNS_QUERIES, 0)
+            .putInt(KEY_DNS_BLOCKED, 0)
+            .apply()
 
         // Publish the worker reference before it starts so an immediate read failure
         // cannot race with the assignment and leave a stale Thread reference.
@@ -125,6 +141,7 @@ class VpnDnsBlockService : VpnService() {
         } finally {
             try { input?.close() } catch (_: Exception) {}
             try { output?.close() } catch (_: Exception) {}
+            persistDnsCounters(force = true)
 
             // If the worker exits while the service still owns this tunnel, report
             // the VPN as stopped instead of leaving a false "active" state behind.
@@ -173,9 +190,13 @@ class VpnDnsBlockService : VpnService() {
 
         val question = readQuestion(query) ?: return null
         val blocked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getStringSet(KEY_BLOCKED_DOMAINS, emptySet()) ?: emptySet()
+            .getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet()
+        val isBlocked = BlockedDomain.matches(question.first, blocked)
+        val totalQueries = dnsQueries.incrementAndGet()
+        if (isBlocked) dnsBlocked.incrementAndGet()
+        if (isBlocked || totalQueries % 4L == 0L) persistDnsCounters(force = isBlocked)
 
-        val dnsResponse = if (BlockedDomain.matches(question.first, blocked)) {
+        val dnsResponse = if (isBlocked) {
             createNameError(query, question.second)
         } else {
             forwardDnsQuery(query)
@@ -227,10 +248,17 @@ class VpnDnsBlockService : VpnService() {
             if (!protect(socket)) return null
             socket.soTimeout = DNS_TIMEOUT_MS
             val resolver = InetAddress.getByName(UPSTREAM_DNS)
-            socket.send(DatagramPacket(query, query.size, resolver, DNS_PORT))
+            // Connect the protected UDP socket to the selected resolver so the
+            // kernel rejects datagrams from unrelated source addresses/ports.
+            socket.connect(resolver, DNS_PORT)
+            socket.send(DatagramPacket(query, query.size))
             val buffer = ByteArray(4096)
             val response = DatagramPacket(buffer, buffer.size)
             socket.receive(response)
+            if (response.length < 12) return null
+            // A resolver response must match the transaction ID and have QR=1.
+            if (response.data[0] != query[0] || response.data[1] != query[1]) return null
+            if ((response.data[2].toInt() and 0x80) == 0) return null
             response.data.copyOf(response.length)
         } catch (_: Exception) {
             null
@@ -290,6 +318,15 @@ class VpnDnsBlockService : VpnService() {
         data[offset + 1] = value.toByte()
     }
 
+    private fun persistDnsCounters(force: Boolean = false) {
+        val total = dnsQueries.get()
+        if (!force && total % 4L != 0L) return
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putInt(KEY_DNS_QUERIES, total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            .putInt(KEY_DNS_BLOCKED, dnsBlocked.get().coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            .apply()
+    }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = getSystemService(NotificationManager::class.java)
@@ -338,6 +375,7 @@ class VpnDnsBlockService : VpnService() {
         worker = null
         try { tunnel?.close() } catch (_: Exception) {}
         tunnel = null
+        persistDnsCounters(force = true)
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, false).apply()
     }
@@ -360,6 +398,8 @@ class VpnDnsBlockService : VpnService() {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
         private const val KEY_VPN_ACTIVE = "site_vpn_active"
+        private const val KEY_DNS_QUERIES = "site_dns_queries"
+        private const val KEY_DNS_BLOCKED = "site_dns_blocked"
         private const val CHANNEL_ID = "site_block_vpn"
         private const val NOTIFICATION_ID = 4201
         private const val VPN_CLIENT_ADDRESS = "10.89.0.2"

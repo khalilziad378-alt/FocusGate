@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.EditText
+import android.widget.Spinner
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
+import java.util.Calendar
 
 @RunWith(AndroidJUnit4::class)
 class FocusBlockPolicyTest {
@@ -77,9 +79,14 @@ class FocusBlockPolicyTest {
             }
             assertEquals(XmlPullParser.START_TAG, event)
             val androidNs = "http://schemas.android.com/apk/res/android"
-            assertEquals(
-                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-                parser.getAttributeIntValue(androidNs, "accessibilityEventTypes", 0)
+            val eventTypes = parser.getAttributeIntValue(androidNs, "accessibilityEventTypes", 0)
+            assertTrue(
+                "The service must receive foreground-window state events",
+                eventTypes and AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED != 0
+            )
+            assertTrue(
+                "The service must receive window-list changes as a fallback",
+                eventTypes and AccessibilityEvent.TYPE_WINDOWS_CHANGED != 0
             )
             assertFalse(
                 "The service must not be able to read screen contents",
@@ -125,6 +132,14 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun scheduleBootReceiverIsNotExportedToOtherApplications() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val component = ComponentName(context, FocusScheduleBootReceiver::class.java)
+        val info = context.packageManager.getReceiverInfo(component, PackageManager.MATCH_ALL)
+        assertFalse("Boot/time receiver must not accept external app broadcasts", info.exported)
+    }
+
+    @Test
     fun settingsAndWebsiteManagementScreensAreRegistered() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.packageManager.getActivityInfo(
@@ -138,36 +153,327 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun mainScreenShowsTheAllowlistAndPermissionSetup() {
+    fun secondaryScreensFollowSystemThemeInsteadOfStalePreference() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldDark = prefs.getBoolean("dark_theme", true)
+        val expectedDark = ThemeMode.isDark(context)
+        val screens = listOf(
+            FocusProfilesActivity::class.java,
+            FocusStatsActivity::class.java,
+            UsageLimitsActivity::class.java,
+            WebsiteBlockerActivity::class.java
+        )
+
+        try {
+            for (screen in screens) {
+                prefs.edit().putBoolean("dark_theme", !expectedDark).commit()
+                val activity = instrumentation.startActivitySync(
+                    Intent(context, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                try {
+                    instrumentation.waitForIdleSync()
+                    assertEquals(
+                        "${screen.simpleName} must follow the Android system appearance",
+                        expectedDark,
+                        prefs.getBoolean("dark_theme", !expectedDark)
+                    )
+                } finally {
+                    activity.finish()
+                    instrumentation.waitForIdleSync()
+                }
+            }
+        } finally {
+            prefs.edit().putBoolean("dark_theme", oldDark).commit()
+        }
+    }
+
+    @Test
+    fun mainScreenShowsAllowlistInBlockingModeAndPermissionReview() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldMode = prefs.getString("focus_mode", "study")
+        val oldListMode = prefs.getString("app_list_mode", "allow")
+        val oldPomodoro = prefs.getBoolean("pomodoro_enabled", false)
+        val oldEndAt = prefs.getLong("session_end_at", 0L)
+        prefs.edit()
+            .putString("focus_mode", "determined")
+            .putString("app_list_mode", "allow")
+            .putBoolean("pomodoro_enabled", true)
+            .remove("session_end_at")
+            .commit()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
             instrumentation.waitForIdleSync()
             assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
-            assertNotNull(findText(activity.window.decorView, "حالة الحظر:"))
+            assertNotNull(findText(activity.window.decorView, "إذن الحظر غير ممنوح"))
+            assertNotNull(findText(activity.window.decorView, "مراجعة إعدادات الحظر"))
+            val policySpinner = findSpinnerWithOptions(
+                activity.window.decorView,
+                "السماح بالتطبيقات المحددة فقط",
+                "حظر التطبيقات المحددة فقط"
+            )
+            assertNotNull("The app list policy selector should expose allowlist and blocklist", policySpinner)
+            instrumentation.runOnMainSync { policySpinner!!.setSelection(1) }
+            instrumentation.waitForIdleSync()
+            assertEquals("block", prefs.getString("app_list_mode", "allow"))
+            assertNotNull(findText(activity.window.decorView, "التطبيقات المحظورة أثناء الجلسة"))
         } finally {
             activity.finish()
+            prefs.edit().apply {
+                putString("focus_mode", oldMode)
+                putString("app_list_mode", oldListMode)
+                putBoolean("pomodoro_enabled", oldPomodoro)
+                if (oldEndAt > 0L) putLong("session_end_at", oldEndAt) else remove("session_end_at")
+            }.commit()
             instrumentation.waitForIdleSync()
         }
     }
 
     @Test
-    fun settingsScreenRendersThemePermissionsAndNotifications() {
+    fun studyModeAndSegmentedModesRenderAndUpdateMode() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldMode = prefs.getString("focus_mode", "study")
+        val oldPomodoro = prefs.getBoolean("pomodoro_enabled", false)
+        val oldEnd = prefs.getLong("session_end_at", 0L)
+        prefs.edit()
+            .putString("focus_mode", "study")
+            .putBoolean("pomodoro_enabled", false)
+            .remove("session_end_at")
+            .commit()
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as MainActivity
+        try {
+            instrumentation.waitForIdleSync()
+            assertNotNull(findText(activity.window.decorView, "وضع التركيز"))
+            assertNotNull(findText(activity.window.decorView, "تفعيل مؤقت بومودورو"))
+            assertNotNull(findEditText(activity.window.decorView, "اكتب العدد هنا"))
+            assertNotNull(findText(activity.window.decorView, "ثوانٍ"))
+            assertNotNull(findText(activity.window.decorView, "دقائق"))
+            assertNotNull(findText(activity.window.decorView, "ساعات"))
+            assertNotNull("Study mode selector should be visible", findText(activity.window.decorView, "مذاكرة"))
+            assertNotNull("Block mode selector should be visible", findText(activity.window.decorView, "حظر"))
+            assertNotNull("Commitment mode selector should be visible", findText(activity.window.decorView, "التزام"))
+
+            val commitmentButton = findText(activity.window.decorView, "التزام")
+            val modeStrip = commitmentButton?.parent as? android.widget.LinearLayout
+                ?: throw AssertionError("The three focus modes must share a persistent bottom strip")
+            assertEquals(android.widget.LinearLayout.HORIZONTAL, modeStrip.orientation)
+            assertEquals("The bottom strip must contain all three modes", 3, modeStrip.childCount)
+            val screenShell = modeStrip.parent as? android.widget.LinearLayout
+                ?: throw AssertionError("The bottom strip must belong to the fixed screen shell")
+            assertTrue("The mode strip must be the final fixed child, outside the scroll view",
+                screenShell.indexOfChild(modeStrip) == screenShell.childCount - 1)
+            assertTrue("Scrollable content must remain above the fixed mode strip",
+                screenShell.getChildAt(0) is android.widget.ScrollView)
+
+            assertEquals(null, findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
+            instrumentation.runOnMainSync {
+                modeStrip.getChildAt(1).performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals("determined", prefs.getString("focus_mode", "study"))
+            assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
+            assertEquals(null, findText(activity.window.decorView, "🍅 تقنية بومودورو"))
+
+            instrumentation.runOnMainSync {
+                modeStrip.getChildAt(2).performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals("strict", prefs.getString("focus_mode", "study"))
+            assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
+
+            instrumentation.runOnMainSync {
+                modeStrip.getChildAt(0).performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals("study", prefs.getString("focus_mode", "study"))
+            assertNotNull(findText(activity.window.decorView, "🍅 تقنية بومودورو"))
+        } finally {
+            activity.finish()
+            prefs.edit().putString("focus_mode", oldMode)
+                .putBoolean("pomodoro_enabled", oldPomodoro)
+                .putLong("session_end_at", oldEnd).commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun durationUnitControlsPreserveExactSeconds() {
+        assertEquals(45, SessionDuration.parse("45", "seconds"))
+        assertEquals(45, SessionDuration.parse("0.75", "minutes"))
+        assertEquals(45, SessionDuration.parse("0.0125", "hours"))
+        assertEquals("0.75", SessionDuration.convertInput(45, "minutes"))
+        assertEquals("0.0125", SessionDuration.convertInput(45, "hours"))
+    }
+
+    @Test
+    fun pomodoroPreviewUsesCurrentFocusValueAndHidesRegularDuration() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldMode = prefs.getString("focus_mode", "study")
+        val oldEnabled = prefs.getBoolean("pomodoro_enabled", false)
+        val oldEnd = prefs.getLong("session_end_at", 0L)
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        prefs.edit().putString("focus_mode", "study").putBoolean("pomodoro_enabled", false).remove("session_end_at").commit()
+        val activity = instrumentation.startActivitySync(intent) as MainActivity
+        try {
+            instrumentation.waitForIdleSync()
+            val toggle = findText(activity.window.decorView, "تفعيل مؤقت بومودورو") as? android.widget.CheckBox
+            val regularDuration = findEditText(activity.window.decorView, "اكتب العدد هنا")
+            val focusDuration = findEditText(activity.window.decorView, "تركيز")
+            assertNotNull("Pomodoro toggle should be visible", toggle)
+            assertNotNull("Regular duration should be available outside Pomodoro", regularDuration)
+            assertNotNull("Pomodoro focus duration should be available", focusDuration)
+
+            instrumentation.runOnMainSync {
+                toggle!!.isChecked = true
+                focusDuration!!.setText("40")
+                findEditText(activity.window.decorView, "راحة")!!.setText("8")
+                findEditText(activity.window.decorView, "جولات")!!.setText("3")
+            }
+            instrumentation.waitForIdleSync()
+
+            assertEquals("Regular duration must be hidden while Pomodoro is active", View.GONE, regularDuration!!.visibility)
+            assertNotNull("Start button must preview the edited focus value", findText(activity.window.decorView, "ابدأ بومودورو · تركيز 40 دقيقة"))
+            assertNotNull("Pomodoro summary should show the planned total", findText(activity.window.decorView, "الإجمالي المخطط: 136 دقيقة"))
+        } finally {
+            activity.finish()
+            prefs.edit().putString("focus_mode", oldMode).putBoolean("pomodoro_enabled", oldEnabled).putLong("session_end_at", oldEnd).commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun validUnsavedPomodoroDraftIsSavedBeforeOpeningProfiles() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val keys = listOf(
+            "focus_mode",
+            "session_end_at",
+            "pomodoro_enabled",
+            "session_duration_minutes",
+            "session_duration_seconds",
+            "session_duration_unit",
+            "pomodoro_focus_minutes",
+            "pomodoro_break_minutes",
+            "pomodoro_rounds"
+        )
+        val old = keys.associateWith { key ->
+            when (key) {
+                "session_end_at" -> prefs.getLong(key, Long.MIN_VALUE)
+                "pomodoro_enabled" -> prefs.getBoolean(key, false)
+                "session_duration_minutes", "session_duration_seconds",
+                "pomodoro_focus_minutes", "pomodoro_break_minutes", "pomodoro_rounds" ->
+                    prefs.getInt(key, Int.MIN_VALUE)
+                else -> prefs.getString(key, null) ?: "__NULL__"
+            }
+        }
+        prefs.edit()
+            .putString("focus_mode", "study")
+            .remove("session_end_at")
+            .putBoolean("pomodoro_enabled", false)
+            .commit()
+
+        val main = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ) as MainActivity
+        var profiles: FocusProfilesActivity? = null
+        try {
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                (findText(main.window.decorView, "تفعيل مؤقت بومودورو") as android.widget.CheckBox).isChecked = true
+                findEditText(main.window.decorView, "تركيز")!!.setText("40")
+                findEditText(main.window.decorView, "راحة")!!.setText("8")
+                findEditText(main.window.decorView, "جولات")!!.setText("3")
+            }
+            instrumentation.waitForIdleSync()
+
+            profiles = instrumentation.startActivitySync(
+                Intent(context, FocusProfilesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ) as FocusProfilesActivity
+            instrumentation.waitForIdleSync()
+
+            assertTrue(prefs.getBoolean("pomodoro_enabled", false))
+            assertEquals(40, prefs.getInt("pomodoro_focus_minutes", 0))
+            assertEquals(8, prefs.getInt("pomodoro_break_minutes", 0))
+            assertEquals(3, prefs.getInt("pomodoro_rounds", 0))
+            assertEquals(136, 40 * 3 + 8 * 2)
+        } finally {
+            profiles?.finish()
+            main.finish()
+            prefs.edit().apply {
+                keys.forEach { key ->
+                    when (val value = old[key]) {
+                        Long.MIN_VALUE -> remove(key)
+                        Int.MIN_VALUE -> remove(key)
+                        "__NULL__" -> remove(key)
+                        is Long -> putLong(key, value)
+                        is Int -> putInt(key, value)
+                        is Boolean -> putBoolean(key, value)
+                        is String -> putString(key, value)
+                    }
+                }
+            }.commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun settingsScreenOffersSystemLightAndDarkAppearanceChoices() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldAppearance = ThemeMode.selectedMode(context)
+        prefs.edit().putString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM).commit()
+
         val intent = Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as SettingsActivity
         try {
             instrumentation.waitForIdleSync()
-            assertNotNull(findText(activity.window.decorView, "إعدادات التطبيق"))
-            assertNotNull(findText(activity.window.decorView, "تبديل المظهر"))
-            assertNotNull(findText(activity.window.decorView, "إعدادات إمكانية الوصول"))
-            assertNotNull(findText(activity.window.decorView, "إدارة المواقع المحظورة"))
-            assertNotNull(findText(activity.window.decorView, "إعدادات إشعارات FocusGate"))
+            var screen = activity.window.decorView
+            assertNotNull(findText(screen, "الإعدادات"))
+            assertNotNull(findText(screen, "مظهر التطبيق"))
+            assertNotNull(findText(screen, "غيّر مظهر FocusGate وحده دون التأثير في إعدادات مظهر Android."))
+            assertNotNull(findText(screen, "النظام"))
+            assertNotNull(findText(screen, "فاتح"))
+            assertNotNull(findText(screen, "داكن"))
+            assertNotNull(findText(screen, "خدمة حظر التطبيقات"))
+            assertNotNull(findText(screen, "إدارة المواقع"))
+            assertNotNull(findText(screen, "إعدادات الإشعارات"))
+            assertNotNull(findText(screen, "أصوات الجلسة"))
+            assertNotNull(findText(screen, "زر التجربة يشغّل النغمات الأربع بالتتابع"))
+            assertNotNull(findText(screen, "تجربة الصوت"))
+
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "داكن")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(ThemeMode.DARK, ThemeMode.selectedMode(context))
+            assertTrue(ThemeMode.isDark(context))
+
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "فاتح")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(ThemeMode.LIGHT, ThemeMode.selectedMode(context))
+            assertFalse(ThemeMode.isDark(context))
+
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "النظام")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(ThemeMode.SYSTEM, ThemeMode.selectedMode(context))
         } finally {
             activity.finish()
+            prefs.edit().putString(ThemeMode.KEY_APPEARANCE_MODE, oldAppearance).commit()
             instrumentation.waitForIdleSync()
         }
     }
@@ -188,8 +494,9 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "حظر المواقع"))
             assertNotNull(findText(activity.window.decorView, "إضافة موقع"))
             assertNotNull(findText(activity.window.decorView, "إضافة إلى قائمة الحظر"))
-            assertNotNull(findText(activity.window.decorView, "الحالة: الحظر متوقف"))
-            assertNotNull(findText(activity.window.decorView, "لم تضف أي مواقع بعد."))
+            assertNotNull(findText(activity.window.decorView, "حظر المواقع متوقف"))
+            assertNotNull(findText(activity.window.decorView, "قائمتك فارغة"))
+            assertNotNull(findText(activity.window.decorView, "بعد التفعيل"))
         } finally {
             activity.finish()
             prefs.edit().putBoolean("site_vpn_active", oldActive).putStringSet("blocked_sites", oldDomains).commit()
@@ -233,6 +540,312 @@ class FocusBlockPolicyTest {
         }
     }
 
+    @Test
+    fun profileStorePersistsPomodoroAndWeeklySchedule() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldProfiles = prefs.getString("focus_profiles", null)
+        try {
+            val profile = FocusProfileStore.createFromCurrent(context, "اختبار بومودورو")
+                .copy(
+                    appListMode = "block",
+                    durationSeconds = 47,
+                    pomodoroEnabled = true,
+                    focusMinutes = 40,
+                    breakMinutes = 8,
+                    rounds = 3,
+                    scheduleEnabled = true,
+                    scheduleTimeMinutes = 8 * 60 + 30,
+                    scheduleDaysMask = 0b0011111
+                )
+            FocusProfileStore.update(context, profile)
+            val saved = FocusProfileStore.all(context).firstOrNull { it.id == profile.id }
+            assertNotNull(saved)
+            assertEquals("block", saved!!.appListMode)
+            assertEquals(47, saved.durationSeconds)
+            assertEquals(40, saved.focusMinutes)
+            assertEquals(8, saved.breakMinutes)
+            assertEquals(3, saved.rounds)
+            assertEquals(510, saved.scheduleTimeMinutes)
+            assertEquals(0b0011111, saved.scheduleDaysMask)
+        } finally {
+            prefs.edit().apply {
+                if (oldProfiles == null) remove("focus_profiles") else putString("focus_profiles", oldProfiles)
+            }.commit()
+        }
+    }
+
+    @Test
+    fun launchLimitAllowsConfiguredNumberThenBlocksNextOpen() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldEnabled = prefs.getBoolean("usage_limits_enabled", false)
+        val oldLimits = prefs.getString("app_usage_limits", null)
+        val oldCounts = prefs.getString("app_launch_counts", null)
+        val oldDay = prefs.getString("app_launch_counts_day", null)
+        val pkg = "com.example.limit.test"
+        try {
+            UsageLimitManager.setEnabled(context, true)
+            UsageLimitManager.save(context, AppUsageLimit(pkg, minutesPerDay = 0, launchesPerDay = 1))
+            UsageLimitManager.recordLaunch(context, pkg)
+            assertFalse(UsageLimitManager.isLimitReached(context, pkg))
+            UsageLimitManager.recordLaunch(context, pkg)
+            assertTrue(UsageLimitManager.isLimitReached(context, pkg))
+        } finally {
+            prefs.edit().apply {
+                putBoolean("usage_limits_enabled", oldEnabled)
+                if (oldLimits == null) remove("app_usage_limits") else putString("app_usage_limits", oldLimits)
+                if (oldCounts == null) remove("app_launch_counts") else putString("app_launch_counts", oldCounts)
+                if (oldDay == null) remove("app_launch_counts_day") else putString("app_launch_counts_day", oldDay)
+            }.commit()
+        }
+    }
+
+    @Test
+    fun scheduledProfilesCannotOverlap() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldProfiles = prefs.getString("focus_profiles", null)
+        try {
+            val now = Calendar.getInstance()
+            val currentMinute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+            val firstTime = (currentMinute + 120) % 1440
+            val secondTime = (firstTime + 30) % 1440
+            val existing = FocusProfile(
+                id = "existing-schedule",
+                name = "جلسة قائمة",
+                mode = "determined",
+                durationMinutes = 60,
+                allowedPackages = emptySet(),
+                blockedDomains = emptySet(),
+                pomodoroEnabled = false,
+                focusMinutes = 25,
+                breakMinutes = 5,
+                rounds = 4,
+                scheduleEnabled = true,
+                scheduleTimeMinutes = secondTime,
+                scheduleDaysMask = 0x7F
+            )
+            val candidate = existing.copy(
+                id = "candidate-schedule",
+                name = "جلسة متعارضة",
+                scheduleTimeMinutes = firstTime
+            )
+            FocusProfileStore.save(context, existing)
+            assertEquals(existing.id, FocusScheduleManager.findOverlappingProfile(context, candidate)?.id)
+        } finally {
+            prefs.edit().apply {
+                if (oldProfiles == null) remove("focus_profiles") else putString("focus_profiles", oldProfiles)
+            }.commit()
+            FocusScheduleManager.scheduleNext(context)
+        }
+    }
+
+    @Test
+    fun sessionStatisticsRecordCompletionAndAreIdempotent() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val keys = listOf(
+            "session_start_at",
+            "stats_sessions_started",
+            "stats_sessions_completed",
+            "stats_sessions_stopped",
+            "stats_total_elapsed_seconds",
+            "stats_today_key",
+            "stats_today_sessions",
+            "stats_today_elapsed_seconds"
+        )
+        val old = keys.associateWith { key ->
+            when (key) {
+                "session_start_at", "stats_total_elapsed_seconds", "stats_today_elapsed_seconds" ->
+                    prefs.getLong(key, Long.MIN_VALUE)
+                "stats_sessions_started", "stats_sessions_completed", "stats_sessions_stopped", "stats_today_sessions" ->
+                    prefs.getInt(key, Int.MIN_VALUE)
+                else -> prefs.getString(key, null) ?: "__NULL__"
+            }
+        }
+        try {
+            val start = System.currentTimeMillis()
+            FocusStatsManager.start(context, start)
+            FocusStatsManager.finish(context, completed = true, finishedAt = start + 125_000L)
+            FocusStatsManager.finish(context, completed = false, finishedAt = start + 130_000L)
+
+            val stats = FocusStatsManager.read(context)
+            assertEquals(1, stats.sessionsStarted)
+            assertEquals(1, stats.sessionsCompleted)
+            assertEquals(0, stats.sessionsStoppedEarly)
+            assertEquals(125L, stats.totalElapsedSeconds)
+        } finally {
+            prefs.edit().apply {
+                keys.forEach { key ->
+                    when (val value = old[key]) {
+                        Long.MIN_VALUE -> remove(key)
+                        Int.MIN_VALUE -> remove(key)
+                        "__NULL__" -> remove(key)
+                        is Long -> putLong(key, value)
+                        is Int -> putInt(key, value)
+                        is String -> putString(key, value)
+                    }
+                }
+            }.commit()
+        }
+    }
+
+    @Test
+    fun sessionStatisticsNeverCountBeyondPlannedSessionEnd() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val keys = listOf(
+            "session_start_at",
+            "session_end_at",
+            "stats_sessions_started",
+            "stats_sessions_completed",
+            "stats_sessions_stopped",
+            "stats_total_elapsed_seconds",
+            "stats_today_key",
+            "stats_today_sessions",
+            "stats_today_elapsed_seconds"
+        )
+        val old = keys.associateWith { key ->
+            when (key) {
+                "session_start_at", "session_end_at",
+                "stats_total_elapsed_seconds", "stats_today_elapsed_seconds" ->
+                    prefs.getLong(key, Long.MIN_VALUE)
+                "stats_sessions_started", "stats_sessions_completed",
+                "stats_sessions_stopped", "stats_today_sessions" ->
+                    prefs.getInt(key, Int.MIN_VALUE)
+                else -> prefs.getString(key, null) ?: "__NULL__"
+            }
+        }
+        try {
+            val start = System.currentTimeMillis()
+            FocusStatsManager.start(context, start)
+            prefs.edit().putLong("session_end_at", start + 60_000L).commit()
+            FocusStatsManager.finish(context, completed = false, finishedAt = start + 3_600_000L)
+            assertEquals(60L, FocusStatsManager.read(context).totalElapsedSeconds)
+        } finally {
+            prefs.edit().apply {
+                keys.forEach { key ->
+                    when (val value = old[key]) {
+                        Long.MIN_VALUE -> remove(key)
+                        Int.MIN_VALUE -> remove(key)
+                        "__NULL__" -> remove(key)
+                        is Long -> putLong(key, value)
+                        is Int -> putInt(key, value)
+                        is String -> putString(key, value)
+                    }
+                }
+            }.commit()
+        }
+    }
+
+    @Test
+    fun focusStatisticsScreenIsRegisteredAndRendersLocalSessionCounts() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = Intent(context, FocusStatsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as FocusStatsActivity
+        try {
+            instrumentation.waitForIdleSync()
+            assertNotNull(findText(activity.window.decorView, "إحصائيات التركيز"))
+            assertNotNull(findText(activity.window.decorView, "إجمالي الجلسات التي بدأت"))
+            assertNotNull(findText(activity.window.decorView, "جلسات اكتملت"))
+        } finally {
+            activity.finish()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun scheduledStartScreenShowsProfileSummaryBeforeConfirmation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldProfiles = prefs.getString("focus_profiles", null)
+        try {
+            val profile = FocusProfileStore.createFromCurrent(context, "اختبار موعد")
+                .copy(
+                    mode = "study",
+                    pomodoroEnabled = true,
+                    focusMinutes = 40,
+                    breakMinutes = 8,
+                    rounds = 3,
+                    scheduleEnabled = true
+                )
+            FocusProfileStore.update(context, profile)
+            val intent = Intent(context, ScheduledStartActivity::class.java)
+                .putExtra(FocusScheduleManager.EXTRA_PROFILE_ID, profile.id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val activity = instrumentation.startActivitySync(intent) as ScheduledStartActivity
+            try {
+                instrumentation.waitForIdleSync()
+                assertNotNull(findText(activity.window.decorView, "حان وقت التركيز"))
+                assertNotNull(findText(activity.window.decorView, "اختبار موعد"))
+                assertNotNull(findText(activity.window.decorView, "2 ساعة و 16 دقيقة"))
+                assertNotNull(findText(activity.window.decorView, "40 تركيز"))
+                assertNotNull(findText(activity.window.decorView, "تأكيد وبدء الجلسة"))
+                assertNotNull(findText(activity.window.decorView, "تجاهل هذا الموعد"))
+            } finally {
+                activity.finish()
+                instrumentation.waitForIdleSync()
+            }
+        } finally {
+            prefs.edit().apply {
+                if (oldProfiles == null) remove("focus_profiles") else putString("focus_profiles", oldProfiles)
+            }.commit()
+            FocusScheduleManager.scheduleNext(context)
+        }
+    }
+
+    @Test
+    fun profilesAndUsageLimitScreensAreRegisteredAndRender() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val profileIntent = Intent(context, FocusProfilesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val profileActivity = instrumentation.startActivitySync(profileIntent) as FocusProfilesActivity
+        try {
+            instrumentation.waitForIdleSync()
+            assertNotNull(findText(profileActivity.window.decorView, "الملفات الشخصية"))
+            assertNotNull(findText(profileActivity.window.decorView, "حفظ الإعدادات الحالية كملف"))
+        } finally {
+            profileActivity.finish()
+            instrumentation.waitForIdleSync()
+        }
+
+        context.packageManager.getActivityInfo(
+            ComponentName(context, ScheduledStartActivity::class.java),
+            PackageManager.MATCH_ALL
+        )
+
+        val limitsIntent = Intent(context, UsageLimitsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val limitsActivity = instrumentation.startActivitySync(limitsIntent) as UsageLimitsActivity
+        try {
+            instrumentation.waitForIdleSync()
+            assertNotNull(findText(limitsActivity.window.decorView, "حدود الاستخدام اليومية"))
+            assertNotNull(findText(limitsActivity.window.decorView, "تفعيل حدود الاستخدام"))
+            assertNotNull(findText(limitsActivity.window.decorView, "فتح صلاحية إحصائيات الاستخدام"))
+        } finally {
+            limitsActivity.finish()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    private fun findSpinnerWithOptions(view: View, first: String, second: String): Spinner? {
+        if (view is Spinner) {
+            val adapter = view.adapter
+            if (adapter != null && adapter.count >= 2 &&
+                adapter.getItem(0).toString() == first &&
+                adapter.getItem(1).toString() == second
+            ) return view
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findSpinnerWithOptions(view.getChildAt(index), first, second)?.let { return it }
+            }
+        }
+        return null
+    }
+
     private fun findEditText(view: View, hint: String): EditText? {
         if (view is EditText && view.hint?.toString()?.contains(hint, ignoreCase = true) == true) {
             return view
@@ -246,6 +859,7 @@ class FocusBlockPolicyTest {
     }
 
     private fun findText(view: View, expected: String): TextView? {
+        if (view.visibility != View.VISIBLE) return null
         if (view is TextView && view.text?.toString()?.contains(expected) == true) {
             return view
         }
