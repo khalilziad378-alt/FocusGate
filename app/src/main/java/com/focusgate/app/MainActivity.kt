@@ -289,36 +289,20 @@ class MainActivity : Activity() {
 
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
-        val modeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
         val modeLabels = listOf("📚 المذاكرة", "🛡 الحظر", "⚡ الالتزام")
         modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
                 text = label
-                textSize = 12f
-                minWidth = dp(104)
+                textSize = 11f
+                minWidth = 0
+                minimumHeight = dp(48)
+                setPadding(dp(3), dp(5), dp(3), dp(5))
                 contentDescription = "اختيار وضع " + label.substringAfter(" ")
                 setOnClickListener { setActiveMode(modeValues[index]) }
             }
         }
-        modeChoiceButtons.forEachIndexed { index, button ->
-            modeRow.addView(
-                button,
-                LinearLayout.LayoutParams(dp(108), dp(54)).apply {
-                    if (index < modeChoiceButtons.lastIndex) marginEnd = dp(7)
-                }
-            )
-        }
-        val modeScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            clipToPadding = false
-            addView(modeRow, ViewGroup.LayoutParams(-2, -2))
-        }
-        setup.addView(modeScroll)
         modeInfo = TextView(this).apply {
             textSize = 12f
             setTextColor(secondaryText)
@@ -637,7 +621,46 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         pageScroll.addView(root, ViewGroup.LayoutParams(-1, -2))
-        setContentView(pageScroll)
+
+        // Keep the three focus modes reachable without scrolling, while the
+        // content above remains independently scrollable on smaller screens.
+        val modeNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            background = GradientDrawable().apply {
+                setColor(surface)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), line)
+            }
+        }
+        modeChoiceButtons.forEachIndexed { index, button ->
+            modeNavigation.addView(
+                button,
+                LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    if (index < modeChoiceButtons.lastIndex) marginEnd = dp(5)
+                }
+            )
+        }
+
+        val screenShell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        screenShell.setOnApplyWindowInsetsListener { view, insets ->
+            val bottomInset = if (Build.VERSION.SDK_INT >= 30) {
+                insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetBottom
+            }
+            view.setPadding(dp(12), dp(8), dp(12), dp(8) + bottomInset)
+            insets
+        }
+        screenShell.addView(pageScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        screenShell.addView(modeNavigation, LinearLayout.LayoutParams(-1, dp(58)))
+        setContentView(screenShell)
         screenReady = true
         updateModeInfo()
         renderSession()
