@@ -147,7 +147,7 @@ class ScheduledStartActivity : Activity() {
             text = if (accessibilityOk) "صلاحية حظر التطبيقات: جاهزة أو غير مطلوبة لهذا الوضع."
             else "تحتاج إلى تفعيل خدمة إمكانية الوصول قبل بدء الحظر."
             textSize = 11f
-            setTextColor(if (accessibilityOk) secondaryText else FocusPalette.WARNING)
+            setTextColor(if (accessibilityOk) secondaryText else FocusPalette.warning(dark))
             setPadding(0, dp(5), 0, 0)
         })
         if (item.blockedDomains.isNotEmpty()) {
