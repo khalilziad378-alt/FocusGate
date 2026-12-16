@@ -145,13 +145,15 @@ class SettingsActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
         })
-        soundCard.addView(Button(this).apply {
+        val soundTestButton = Button(this).apply {
             styleButton(this, false)
             text = "تجربة الصوت"
             setOnClickListener {
                 if (soundSwitch.isChecked) {
+                    isEnabled = false
                     soundStatus.text = "جارٍ اختبار نغمات الجلسة الأربع..."
                     FocusSoundController.playSessionSoundDemo(this@SettingsActivity) { success, message ->
+                        soundTestButton.isEnabled = true
                         soundStatus.text = message
                         soundStatus.setTextColor(if (success) FocusPalette.SUCCESS else FocusPalette.DANGER)
                     }
@@ -160,7 +162,8 @@ class SettingsActivity : Activity() {
                     soundStatus.setTextColor(FocusPalette.DANGER)
                 }
             }
-        })
+        }
+        soundCard.addView(soundTestButton)
         soundCard.addView(soundStatus)
         content.addView(soundCard)
 
