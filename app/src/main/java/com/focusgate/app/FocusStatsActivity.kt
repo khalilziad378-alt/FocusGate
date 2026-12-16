@@ -231,9 +231,9 @@ class FocusStatsActivity : Activity() {
             textSize = 12f
             setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
             background = GradientDrawable().apply {
-                setColor(if (primary) accent else surface)
+                setColor(if (primary) FocusPalette.primaryButton(dark) else surface)
                 cornerRadius = dp(13).toFloat()
-                setStroke(dp(1), if (primary) accent else border)
+                setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
             }
             stateListAnimator = null
             setPadding(dp(10), dp(5), dp(10), dp(5))
