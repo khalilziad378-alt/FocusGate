@@ -118,7 +118,8 @@ object FocusSoundController {
     ) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) <= 0) {
-            deliver(onResult, false, "مستوى صوت الوسائط مغلق. ارفعه من أزرار الصوت ثم أعد الاختبار.")
+            // Media can be muted while notification audio remains available.
+            playToneGeneratorFallback(context, cue, onResult)
             return
         }
 
@@ -208,14 +209,12 @@ object FocusSoundController {
         cue: Cue,
         onResult: ((Boolean, String) -> Unit)?
     ) {
-        val generator = try {
-            ToneGenerator(AudioManager.STREAM_MUSIC, 82)
-        } catch (error: Exception) {
-            deliver(
-                onResult,
-                false,
-                "تعذر تشغيل الصوت عبر AudioTrack أو مولّد نغمات Android: ${error.javaClass.simpleName}."
-            )
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val streams = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION)
+            .distinct()
+            .filter { audioManager.getStreamVolume(it) > 0 }
+        if (streams.isEmpty()) {
+            deliver(onResult, false, "صوت الوسائط والإشعارات مغلق. ارفع أحدهما ثم أعد التجربة.")
             return
         }
 
@@ -236,38 +235,59 @@ object FocusSoundController {
             )
         }
 
-        fun playTone(index: Int) {
-            if (index >= pattern.size) {
-                worker.postDelayed({
-                    try { generator.release() } catch (_: Exception) {}
-                    deliver(
-                        onResult,
-                        true,
-                        "تم تشغيل النغمة البديلة من مولّد Android. تحقق من سماعها عبر السماعة أو البلوتوث."
-                    )
-                }, 100L)
+        fun playOnStream(streamIndex: Int) {
+            if (streamIndex >= streams.size) {
+                deliver(
+                    onResult,
+                    false,
+                    "تعذر تهيئة مخرج الصوت في Android عبر صوت الوسائط أو الإشعارات. تحقق من مخرج الصوت ثم أعد تشغيل التطبيق."
+                )
                 return
             }
 
-            val (toneType, durationMs) = pattern[index]
-            val started = try {
-                generator.startTone(toneType, durationMs)
+            val generator = try {
+                ToneGenerator(streams[streamIndex], 90)
             } catch (_: Exception) {
-                false
-            }
-            if (!started) {
-                try { generator.release() } catch (_: Exception) {}
-                deliver(onResult, false, "تعذر بدء النغمة البديلة في Android. تحقق من مستوى صوت الوسائط ومخرج الصوت.")
+                playOnStream(streamIndex + 1)
                 return
             }
 
-            worker.postDelayed({
-                try { generator.stopTone() } catch (_: Exception) {}
-                playTone(index + 1)
-            }, durationMs + 90L)
+            fun playTone(index: Int) {
+                if (index >= pattern.size) {
+                    worker.postDelayed({
+                        try { generator.release() } catch (_: Exception) {}
+                        deliver(
+                            onResult,
+                            true,
+                            "شُغّلت النغمة عبر مخرج Android البديل. اختبر السماع من مكبر الهاتف ثم البلوتوث."
+                        )
+                    }, 100L)
+                    return
+                }
+
+                val (toneType, durationMs) = pattern[index]
+                val started = try {
+                    generator.startTone(toneType, durationMs)
+                } catch (_: Exception) {
+                    false
+                }
+                if (!started) {
+                    try { generator.stopTone() } catch (_: Exception) {}
+                    try { generator.release() } catch (_: Exception) {}
+                    playOnStream(streamIndex + 1)
+                    return
+                }
+
+                worker.postDelayed({
+                    try { generator.stopTone() } catch (_: Exception) {}
+                    playTone(index + 1)
+                }, durationMs + 90L)
+            }
+
+            playTone(0)
         }
 
-        playTone(0)
+        playOnStream(0)
     }
 
     private fun createSamples(cue: Cue): ShortArray {

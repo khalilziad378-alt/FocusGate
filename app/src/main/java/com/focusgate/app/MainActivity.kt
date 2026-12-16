@@ -960,14 +960,14 @@ class MainActivity : Activity() {
         }
         val emergencyButton = Button(this).apply {
             styleButton(this, false)
-            text = "اضغط مطولًا لطلب الخروج الطارئ"
+            text = "طوارئ فقط: اضغط مطولًا ثم أكّد"
         }
         content.addView(status)
         content.addView(waitButton, matchHeight(48))
         content.addView(emergencyButton, matchHeight(48))
         val dialog = AlertDialog.Builder(this)
             .setTitle("وضع الالتزام")
-            .setMessage("الخروج العادي يتطلب انتظار المهلة. استخدم الخروج الطارئ إذا احتجت إلى إيقاف الجلسة فورًا.")
+            .setMessage("لا يوجد إنهاء فوري عادي. تبدأ مهلة 30 ثانية من جديد مع كل طلب إنهاء. الخروج الطارئ منفصل ويتطلب الضغط المطوّل ثم تأكيدًا ثانيًا.")
             .setView(content)
             .setNegativeButton("متابعة الجلسة", null)
             .create()
@@ -1003,13 +1003,16 @@ class MainActivity : Activity() {
                 .show()
             true
         }
-        dialog.setOnDismissListener { cooldown?.cancel() }
+        // Never retain an elapsed unlock timestamp after a cancelled request.
+        // A fresh 30-second cooldown begins whenever the user requests an exit.
+        val requestedAt = System.currentTimeMillis()
+        val unlockAt = StrictExitPolicy.unlockAt(requestedAt)
+        dialog.setOnDismissListener {
+            cooldown?.cancel()
+            prefs.edit().remove(KEY_STRICT_EXIT_UNLOCK_AT).apply()
+        }
         dialog.setOnShowListener {
-            val now = System.currentTimeMillis()
-            val savedUnlockAt = prefs.getLong(KEY_STRICT_EXIT_UNLOCK_AT, 0L)
-            val unlockAt = if (savedUnlockAt > 0L) savedUnlockAt else now + STRICT_EXIT_COOLDOWN_MS
-            prefs.edit().putLong(KEY_STRICT_EXIT_UNLOCK_AT, unlockAt).apply()
-            val remaining = (unlockAt - now).coerceAtLeast(0L)
+            val remaining = (unlockAt - System.currentTimeMillis()).coerceAtLeast(0L)
             if (remaining == 0L) {
                 status.text = "انتهت المهلة. يمكنك إنهاء الجلسة الآن."
                 waitButton.isEnabled = true
@@ -1447,7 +1450,6 @@ class MainActivity : Activity() {
         private const val KEY_POMODORO_ROUNDS = "pomodoro_rounds"
         private const val KEY_POMODORO_CURRENT_ROUND = "pomodoro_current_round"
         private const val KEY_POMODORO_IS_BREAK = "pomodoro_is_break"
-        private const val STRICT_EXIT_COOLDOWN_MS = 30_000L
         private const val PHASE_BOUNDARY_RETRY_MS = 750L
         private const val MAX_PHASE_BOUNDARY_RETRIES = 6
         private const val COMPLETION_CHANNEL = "focus_session_complete"

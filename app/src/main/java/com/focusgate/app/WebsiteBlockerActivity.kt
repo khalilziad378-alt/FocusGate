@@ -190,6 +190,24 @@ class WebsiteBlockerActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
         })
+        privacyCard.addView(TextView(this).apply {
+            text = "للاختبار الفعلي: أوقف DNS الخاص في Android مؤقتًا، وأوقف خيار Secure DNS داخل المتصفح. هذان المساران المشفّران قد يتجاوزان مرشح DNS المحلي."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(8), 0, dp(6))
+        })
+        privacyCard.addView(Button(this).apply {
+            styleButton(this, false)
+            text = "فتح إعداد DNS الخاص في Android"
+            textSize = 11f
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS))
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                }
+            }
+        }, matchHeight(44))
         content.addView(privacyCard)
 
         setContentView(scrollPage)
