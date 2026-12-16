@@ -960,75 +960,23 @@ appsCardView.addView(appsCountLabel)
     }
 
     /**
-     * Commitment mode has no ordinary early-exit path. This dialog only explains
-     * that the timer controls release and exposes a deliberately separate
-     * emergency exit (long press + second confirmation).
+     * Commitment mode has no in-app early-exit control. The timer releases the
+     * session automatically; Android system recovery controls remain available.
      */
     private fun showStrictEndDialog() {
         val remaining = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis())
             .coerceAtLeast(0L)
-        val status = TextView(this).apply {
-            text = if (remaining > 0L) {
-                "الوقت المتبقي: ${SessionDuration.formatCountdown(remaining)}"
-            } else {
-                "انتهى الوقت، ويجري إنهاء الجلسة تلقائيًا."
-            }
-            textSize = 15f
-            setTextColor(primaryText)
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(16), dp(12), dp(16))
+        val status = if (remaining > 0L) {
+            "الوقت المتبقي: ${SessionDuration.formatCountdown(remaining)}"
+        } else {
+            "انتهى الوقت، ويجري إنهاء الجلسة تلقائيًا."
         }
-        val emergencyButton = Button(this).apply {
-            styleButton(this, false)
-            text = "طوارئ فقط: اضغط مطولًا ثم أكّد"
-        }
-        val dialog = AlertDialog.Builder(this)
+        AlertDialog.Builder(this)
             .setTitle("وضع الالتزام")
-            .setMessage(
-                "لا يوجد إنهاء عادي قبل انتهاء الوقت. ستظل التطبيقات المختارة محظورة حتى ينتهي المؤقت. " +
-                    "استخدم مسار الطوارئ فقط عند وجود ضرورة فعلية."
-            )
-            .setNegativeButton("متابعة الالتزام", null)
-            .create()
-
-        emergencyButton.setOnClickListener {
-            Toast.makeText(
-                this@MainActivity,
-                "الخروج الطارئ يتطلب الضغط المطوّل ثم تأكيدًا ثانيًا.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-        emergencyButton.setOnLongClickListener {
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle("تأكيد الخروج الطارئ")
-                .setMessage(
-                    "سيتم إنهاء الجلسة فورًا وتسجيلها كجلسة متوقفة. " +
-                        "هذا المسار مخصص للضرورة فقط."
-                )
-                .setPositiveButton("تأكيد الخروج الطارئ") { _, _ ->
-                    dialog.dismiss()
-                    stopSession(emergencyConfirmed = true)
-                    Toast.makeText(
-                        this@MainActivity,
-                        "تم استخدام الخروج الطارئ وإنهاء الجلسة.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-                .setNegativeButton("إلغاء", null)
-                .show()
-            true
-        }
-
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(4))
-            addView(status)
-            addView(emergencyButton, matchHeight(50))
-        }
-        dialog.setView(content)
-        dialog.show()
+            .setMessage("لا يوجد إنهاء داخل التطبيق قبل انتهاء المؤقت.\\n$status")
+            .setPositiveButton("متابعة الالتزام", null)
+            .show()
     }
-
     private fun startConfiguredSession() {
         val pomodoro = activeMode == MODE_STUDY && pomodoroCheck.isChecked
         val focusMinutes = if (pomodoro) {
