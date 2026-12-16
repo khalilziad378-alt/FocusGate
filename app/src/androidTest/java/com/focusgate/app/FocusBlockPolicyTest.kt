@@ -536,6 +536,47 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun scheduledStartScreenShowsProfileSummaryBeforeConfirmation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldProfiles = prefs.getString("focus_profiles", null)
+        try {
+            val profile = FocusProfileStore.createFromCurrent(context, "اختبار موعد")
+                .copy(
+                    mode = "study",
+                    pomodoroEnabled = true,
+                    focusMinutes = 40,
+                    breakMinutes = 8,
+                    rounds = 3,
+                    scheduleEnabled = true
+                )
+            FocusProfileStore.update(context, profile)
+            val intent = Intent(context, ScheduledStartActivity::class.java)
+                .putExtra(FocusScheduleManager.EXTRA_PROFILE_ID, profile.id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val activity = instrumentation.startActivitySync(intent) as ScheduledStartActivity
+            try {
+                instrumentation.waitForIdleSync()
+                assertNotNull(findText(activity.window.decorView, "حان وقت التركيز"))
+                assertNotNull(findText(activity.window.decorView, "اختبار موعد"))
+                assertNotNull(findText(activity.window.decorView, "136 دقيقة"))
+                assertNotNull(findText(activity.window.decorView, "40 تركيز"))
+                assertNotNull(findText(activity.window.decorView, "تأكيد وبدء الجلسة"))
+                assertNotNull(findText(activity.window.decorView, "تجاهل هذا الموعد"))
+            } finally {
+                activity.finish()
+                instrumentation.waitForIdleSync()
+            }
+        } finally {
+            prefs.edit().apply {
+                if (oldProfiles == null) remove("focus_profiles") else putString("focus_profiles", oldProfiles)
+            }.commit()
+            FocusScheduleManager.scheduleNext(context)
+        }
+    }
+
+    @Test
     fun profilesAndUsageLimitScreensAreRegisteredAndRender() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
