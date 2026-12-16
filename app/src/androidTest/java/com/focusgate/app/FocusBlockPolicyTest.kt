@@ -262,6 +262,79 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun validUnsavedPomodoroDraftIsSavedBeforeOpeningProfiles() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val keys = listOf(
+            "focus_mode",
+            "session_end_at",
+            "pomodoro_enabled",
+            "session_duration_minutes",
+            "pomodoro_focus_minutes",
+            "pomodoro_break_minutes",
+            "pomodoro_rounds"
+        )
+        val old = keys.associateWith { key ->
+            when (key) {
+                "session_end_at" -> prefs.getLong(key, Long.MIN_VALUE)
+                "pomodoro_enabled" -> prefs.getBoolean(key, false)
+                "session_duration_minutes", "pomodoro_focus_minutes",
+                "pomodoro_break_minutes", "pomodoro_rounds" -> prefs.getInt(key, Int.MIN_VALUE)
+                else -> prefs.getString(key, null) ?: "__NULL__"
+            }
+        }
+        prefs.edit()
+            .putString("focus_mode", "study")
+            .remove("session_end_at")
+            .putBoolean("pomodoro_enabled", false)
+            .commit()
+
+        val main = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ) as MainActivity
+        var profiles: FocusProfilesActivity? = null
+        try {
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                (findText(main.window.decorView, "تفعيل مؤقت بومودورو") as android.widget.CheckBox).isChecked = true
+                findEditText(main.window.decorView, "تركيز")!!.setText("40")
+                findEditText(main.window.decorView, "راحة")!!.setText("8")
+                findEditText(main.window.decorView, "جولات")!!.setText("3")
+            }
+            instrumentation.waitForIdleSync()
+
+            profiles = instrumentation.startActivitySync(
+                Intent(context, FocusProfilesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ) as FocusProfilesActivity
+            instrumentation.waitForIdleSync()
+
+            assertTrue(prefs.getBoolean("pomodoro_enabled", false))
+            assertEquals(40, prefs.getInt("pomodoro_focus_minutes", 0))
+            assertEquals(8, prefs.getInt("pomodoro_break_minutes", 0))
+            assertEquals(3, prefs.getInt("pomodoro_rounds", 0))
+            assertEquals(136, 40 * 3 + 8 * 2)
+        } finally {
+            profiles?.finish()
+            main.finish()
+            prefs.edit().apply {
+                keys.forEach { key ->
+                    when (val value = old[key]) {
+                        Long.MIN_VALUE -> remove(key)
+                        Int.MIN_VALUE -> remove(key)
+                        "__NULL__" -> remove(key)
+                        is Long -> putLong(key, value)
+                        is Int -> putInt(key, value)
+                        is Boolean -> putBoolean(key, value)
+                        is String -> putString(key, value)
+                    }
+                }
+            }.commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
     fun settingsScreenRendersThemePermissionsAndNotifications() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
