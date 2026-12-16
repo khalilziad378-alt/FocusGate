@@ -92,11 +92,11 @@ object FocusScheduleManager {
         afterMillis: Long,
         daysAhead: Int
     ): List<Pair<Long, Long>> {
-        val duration = if (profile.pomodoroEnabled) {
-            profile.focusMinutes.coerceIn(1, 180) * profile.rounds.coerceIn(1, 12) +
-                profile.breakMinutes.coerceIn(1, 60) * (profile.rounds.coerceIn(1, 12) - 1)
+        val durationSeconds = if (profile.pomodoroEnabled) {
+            (profile.focusMinutes.coerceIn(1, 180) * profile.rounds.coerceIn(1, 12) +
+                profile.breakMinutes.coerceIn(1, 60) * (profile.rounds.coerceIn(1, 12) - 1)) * 60
         } else {
-            profile.durationMinutes.coerceIn(1, 720)
+            profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS)
         }
         return (0..daysAhead).mapNotNull { offset ->
             val start = Calendar.getInstance().apply {
@@ -112,7 +112,7 @@ object FocusScheduleManager {
             if (profile.scheduleDaysMask and dayBit == 0 || startAt <= afterMillis + 30_000L) {
                 null
             } else {
-                startAt to (startAt + duration * 60_000L)
+                startAt to (startAt + durationSeconds * 1_000L)
             }
         }
     }
@@ -246,16 +246,17 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         } else {
             FocusProfileVpnController.stop(context)
         }
-        val duration = if (profile.pomodoroEnabled) {
-            profile.focusMinutes.coerceIn(1, 180)
+        val durationSeconds = if (profile.pomodoroEnabled) {
+            profile.focusMinutes.coerceIn(1, 180) * 60
         } else {
-            profile.durationMinutes.coerceIn(1, 720)
+            profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS)
         }
-        val endAt = System.currentTimeMillis() + duration * 60_000L
+        val endAt = System.currentTimeMillis() + durationSeconds * 1_000L
         FocusStatsManager.start(context)
         prefs.edit()
             .putLong("session_end_at", endAt)
-            .putInt("session_duration_minutes", duration)
+            .putInt("session_duration_seconds", durationSeconds)
+            .putInt("session_duration_minutes", (durationSeconds + 59) / 60)
             .putInt("pomodoro_current_round", 1)
             .putBoolean("pomodoro_is_break", false)
             .apply()
