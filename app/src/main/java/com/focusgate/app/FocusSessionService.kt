@@ -166,20 +166,6 @@ class FocusSessionService : Service() {
             if (isStrictSession()) CommitmentHomeActivity::class.java else MainActivity::class.java
         )
         val pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val stopPending = if (isStrictSession()) {
-            val requestExit = Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_REQUEST_STRICT_EXIT, true)
-            PendingIntent.getActivity(
-                this,
-                1,
-                requestExit,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        } else {
-            val stopIntent = Intent(this, FocusSessionService::class.java).setAction(ACTION_STOP)
-            PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -193,14 +179,16 @@ class FocusSessionService : Service() {
             )
             .setContentText(notificationStatusText(time))
             .setContentIntent(pending)
-            .addAction(
-                android.R.drawable.ic_media_pause,
-                if (isStrictSession()) "خروج طارئ" else "إيقاف الجلسة",
-                stopPending
-            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .build()
+        if (!isStrictSession()) {
+            val stopIntent = Intent(this, FocusSessionService::class.java).setAction(ACTION_STOP)
+            val stopPending = PendingIntent.getService(
+                this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(android.R.drawable.ic_media_pause, "إيقاف الجلسة", stopPending)
+        }
+        return builder.build()
     }
 
     private fun notificationStatusText(time: String): String {
