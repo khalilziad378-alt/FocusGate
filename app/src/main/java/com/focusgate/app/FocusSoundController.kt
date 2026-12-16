@@ -1,58 +1,230 @@
 package com.focusgate.app
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioTrack
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import kotlin.math.PI
+import kotlin.math.sin
 
-/** Short system-generated cues: no audio files, network, or extra permission required. */
+/**
+ * Generates a few short, original PCM cues locally.
+ *
+ * AudioTrack is used instead of ToneGenerator because the app needs distinct,
+ * testable session cues rather than telephony/DTMF tones. Playback and track
+ * cleanup happen on a dedicated worker thread, never on the UI thread.
+ */
 object FocusSoundController {
     enum class Cue { START, BREAK, FOCUS, COMPLETE, PREVIEW }
 
-    private val handler = Handler(Looper.getMainLooper())
-    private val lock = Any()
-    private var activeGenerator: ToneGenerator? = null
+    private const val SAMPLE_RATE = 22_050
+    private const val GAP_MS = 45
+    private const val OUTPUT_GAIN = 0.78f
 
-    fun play(context: Context, cue: Cue) {
-        val enabled = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
-            .getBoolean("focus_sounds_enabled", true)
-        if (!enabled) return
+    private data class Note(
+        val frequencyHz: Double,
+        val durationMs: Int,
+        val amplitude: Double
+    )
 
-        handler.post {
-            synchronized(lock) {
-                releaseLocked()
-                val generator = try {
-                    ToneGenerator(AudioManager.STREAM_MUSIC, 88)
-                } catch (_: Exception) {
-                    null
-                } ?: return@post
-                activeGenerator = generator
-                val tone = when (cue) {
-                    Cue.START -> ToneGenerator.TONE_PROP_ACK
-                    Cue.BREAK -> ToneGenerator.TONE_PROP_BEEP
-                    Cue.FOCUS -> ToneGenerator.TONE_PROP_PROMPT
-                    Cue.COMPLETE -> ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD
-                    Cue.PREVIEW -> ToneGenerator.TONE_PROP_BEEP
-                }
-                val duration = if (cue == Cue.COMPLETE) 420 else 190
-                generator.startTone(tone, duration)
-                handler.postDelayed({
-                    synchronized(lock) {
-                        if (activeGenerator === generator) releaseLocked()
-                    }
-                }, duration + 70L)
-            }
+    private val workerThread = HandlerThread("FocusGate-Audio").apply { start() }
+    private val worker = Handler(workerThread.looper)
+    private val main = Handler(Looper.getMainLooper())
+    private val activeTracks = mutableSetOf<AudioTrack>()
+
+    /**
+     * The callback reports whether Android accepted and started the PCM stream.
+     * It cannot prove that a speaker/headset is physically audible.
+     */
+    fun play(
+        context: Context,
+        cue: Cue,
+        onResult: ((success: Boolean, message: String) -> Unit)? = null
+    ) {
+        val appContext = context.applicationContext
+        val enabled = appContext.getSharedPreferences(
+            "focusgate_settings",
+            Context.MODE_PRIVATE
+        ).getBoolean("focus_sounds_enabled", true)
+
+        if (!enabled) {
+            deliver(onResult, false, "أصوات الجلسة متوقفة من الإعدادات.")
+            return
+        }
+
+        worker.post {
+            playOnWorker(appContext, cue, onResult)
         }
     }
 
-    private fun releaseLocked() {
-        try {
-            activeGenerator?.stopTone()
-            activeGenerator?.release()
-        } catch (_: Exception) {
-        } finally {
-            activeGenerator = null
+    private fun playOnWorker(
+        context: Context,
+        cue: Cue,
+        onResult: ((Boolean, String) -> Unit)?
+    ) {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) <= 0) {
+            deliver(onResult, false, "مستوى صوت الوسائط مغلق. ارفعه من أزرار الصوت ثم أعد الاختبار.")
+            return
         }
+
+        releaseActiveTracks()
+
+        val samples = createSamples(cue)
+        if (samples.isEmpty()) {
+            deliver(onResult, false, "تعذر إنشاء بيانات نغمة الاختبار.")
+            return
+        }
+
+        var track: AudioTrack? = null
+        try {
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val format = AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(SAMPLE_RATE)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+
+            track = AudioTrack.Builder()
+                .setAudioAttributes(attributes)
+                .setAudioFormat(format)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(samples.size * 2)
+                .build()
+
+            if (track.state != AudioTrack.STATE_INITIALIZED) {
+                track.release()
+                deliver(onResult, false, "تعذر تهيئة مخرج الصوت في Android.")
+                return
+            }
+
+            val written = track.write(
+                samples,
+                0,
+                samples.size,
+                AudioTrack.WRITE_BLOCKING
+            )
+            if (written != samples.size) {
+                track.release()
+                val detail = if (written < 0) "رمز الخطأ $written" else "تمت كتابة جزء من الصوت فقط"
+                deliver(onResult, false, "فشل تجهيز الصوت: $detail.")
+                return
+            }
+
+            track.setVolume(OUTPUT_GAIN)
+            activeTracks.add(track)
+            track.play()
+
+            if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                activeTracks.remove(track)
+                track.release()
+                deliver(onResult, false, "لم يبدأ Android تشغيل مسار الصوت.")
+                return
+            }
+
+            val playingTrack = track
+            val durationMs = samples.size * 1_000L / SAMPLE_RATE
+            worker.postDelayed({
+                releaseTrack(playingTrack)
+            }, durationMs + 250L)
+
+            deliver(
+                onResult,
+                true,
+                "أرسل FocusGate نغمة الاختبار إلى صوت الوسائط. ارفع مستوى الوسائط إن لم تسمعها."
+            )
+        } catch (error: Exception) {
+            if (track != null) {
+                activeTracks.remove(track)
+                try { track.release() } catch (_: Exception) {}
+            }
+            deliver(
+                onResult,
+                false,
+                "تعذر تشغيل الصوت: ${error.javaClass.simpleName}."
+            )
+        }
+    }
+
+    private fun createSamples(cue: Cue): ShortArray {
+        val notes = when (cue) {
+            Cue.START, Cue.PREVIEW -> listOf(
+                Note(587.33, 125, 0.34),
+                Note(783.99, 175, 0.36)
+            )
+            Cue.BREAK -> listOf(
+                Note(493.88, 260, 0.30)
+            )
+            Cue.FOCUS -> listOf(
+                Note(659.25, 130, 0.32),
+                Note(587.33, 170, 0.32)
+            )
+            Cue.COMPLETE -> listOf(
+                Note(523.25, 145, 0.28),
+                Note(659.25, 145, 0.32),
+                Note(783.99, 260, 0.36)
+            )
+        }
+
+        val noteSamples = notes.map { it.durationMs * SAMPLE_RATE / 1_000 }
+        val gapSamples = GAP_MS * SAMPLE_RATE / 1_000
+        val total = noteSamples.sum() + gapSamples * (notes.size - 1)
+        val output = ShortArray(total)
+        var cursor = 0
+
+        notes.forEachIndexed { index, note ->
+            val count = noteSamples[index]
+            val attackSamples = (SAMPLE_RATE * 0.012).toInt().coerceAtLeast(1)
+            val releaseSamples = (SAMPLE_RATE * 0.040).toInt().coerceAtLeast(1)
+
+            for (i in 0 until count) {
+                val attack = (i.toDouble() / attackSamples).coerceIn(0.0, 1.0)
+                val release = ((count - i - 1).toDouble() / releaseSamples).coerceIn(0.0, 1.0)
+                val envelope = minOf(attack, release)
+                val phase = 2.0 * PI * note.frequencyHz * i / SAMPLE_RATE
+                val fundamental = sin(phase)
+                val harmonic = sin(phase * 2.0) * 0.12
+                val value = (fundamental + harmonic) * note.amplitude * envelope
+                output[cursor + i] = (value * Short.MAX_VALUE)
+                    .toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                    .toShort()
+            }
+            cursor += count
+            if (index < notes.lastIndex) cursor += gapSamples
+        }
+        return output
+    }
+
+    private fun releaseActiveTracks() {
+        activeTracks.toList().forEach { releaseTrack(it) }
+    }
+
+    private fun releaseTrack(track: AudioTrack) {
+        activeTracks.remove(track)
+        try {
+            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            track.release()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun deliver(
+        callback: ((Boolean, String) -> Unit)?,
+        success: Boolean,
+        message: String
+    ) {
+        if (callback == null) return
+        main.post { callback(success, message) }
     }
 }
