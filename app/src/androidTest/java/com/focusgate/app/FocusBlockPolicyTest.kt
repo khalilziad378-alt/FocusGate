@@ -204,7 +204,11 @@ class FocusBlockPolicyTest {
         val oldMode = prefs.getString("focus_mode", "study")
         val oldPomodoro = prefs.getBoolean("pomodoro_enabled", false)
         val oldEnd = prefs.getLong("session_end_at", 0L)
-        prefs.edit().putString("focus_mode", "study").remove("session_end_at").commit()
+        prefs.edit()
+            .putString("focus_mode", "study")
+            .putBoolean("pomodoro_enabled", false)
+            .remove("session_end_at")
+            .commit()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
@@ -376,6 +380,9 @@ class FocusBlockPolicyTest {
     fun settingsScreenRendersThemePermissionsAndNotifications() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldDark = prefs.getBoolean("dark_theme", true)
+        prefs.edit().putBoolean("dark_theme", false).commit()
         val intent = Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as SettingsActivity
         try {
@@ -389,6 +396,7 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "تجربة الصوت"))
         } finally {
             activity.finish()
+            prefs.edit().putBoolean("dark_theme", oldDark).commit()
             instrumentation.waitForIdleSync()
         }
     }
@@ -696,7 +704,7 @@ class FocusBlockPolicyTest {
                 instrumentation.waitForIdleSync()
                 assertNotNull(findText(activity.window.decorView, "حان وقت التركيز"))
                 assertNotNull(findText(activity.window.decorView, "اختبار موعد"))
-                assertNotNull(findText(activity.window.decorView, "136 دقيقة"))
+                assertNotNull(findText(activity.window.decorView, "2 ساعة و 16 دقيقة"))
                 assertNotNull(findText(activity.window.decorView, "40 تركيز"))
                 assertNotNull(findText(activity.window.decorView, "تأكيد وبدء الجلسة"))
                 assertNotNull(findText(activity.window.decorView, "تجاهل هذا الموعد"))
