@@ -111,7 +111,7 @@ class UsageLimitsActivity : Activity() {
         searchInput = EditText(this).apply {
             hint = "اكتب اسم التطبيق..."
             textSize = 13f
-            singleLine = true
+            isSingleLine = true
             setTextColor(primaryText)
             setHintTextColor(secondaryText)
             setPadding(dp(12), dp(5), dp(12), dp(5))
