@@ -310,7 +310,7 @@ class FocusProfilesActivity : Activity() {
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            titleRow.addView(pill(if (profile.scheduleEnabled) "مجدول" else "يدوي", if (profile.scheduleEnabled) FocusPalette.SUCCESS else accent))
+            titleRow.addView(pill(if (profile.scheduleEnabled) "مجدول" else "يدوي", if (profile.scheduleEnabled) FocusPalette.success(dark) else accent))
             card.addView(titleRow)
 
             val modeName = when (profile.mode) {
