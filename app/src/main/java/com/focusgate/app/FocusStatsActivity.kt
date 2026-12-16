@@ -97,13 +97,13 @@ class FocusStatsActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         rowOne.addView(metricTile(stats.sessionsStarted.toString(), "إجمالي الجلسات التي بدأت", accent), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
-        rowOne.addView(metricTile(stats.sessionsCompleted.toString(), "جلسات اكتملت", FocusPalette.SUCCESS), LinearLayout.LayoutParams(0, -2, 1f))
+        rowOne.addView(metricTile(stats.sessionsCompleted.toString(), "جلسات اكتملت", FocusPalette.success(dark)), LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(rowOne)
         val rowTwo = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(7), 0, 0)
         }
-        rowTwo.addView(metricTile(stats.sessionsStoppedEarly.toString(), "توقفت مبكرًا", 0xFFD69A42.toInt()), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+        rowTwo.addView(metricTile(stats.sessionsStoppedEarly.toString(), "توقفت مبكرًا", FocusPalette.warning(dark)), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
         rowTwo.addView(metricTile(formatDuration(stats.totalElapsedSeconds), "إجمالي الوقت", primaryText), LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(rowTwo)
 
