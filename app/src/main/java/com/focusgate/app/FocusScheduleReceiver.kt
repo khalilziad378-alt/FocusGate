@@ -268,6 +268,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             } else {
                 context.startService(service)
             }
+            FocusSoundController.play(context, FocusSoundController.Cue.START)
         } catch (_: Exception) {
             FocusStatsManager.finish(context, completed = false)
             prefs.edit().remove("session_end_at").apply()
