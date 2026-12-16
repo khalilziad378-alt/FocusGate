@@ -83,6 +83,15 @@ object FocusSoundController {
         val cues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.COMPLETE)
         worker.post {
             fun playCue(index: Int) {
+                val stillEnabled = appContext.getSharedPreferences(
+                    "focusgate_settings",
+                    Context.MODE_PRIVATE
+                ).getBoolean("focus_sounds_enabled", true)
+                if (!stillEnabled) {
+                    deliver(onResult, false, "تم إيقاف تجربة الصوت لأن أصوات الجلسة أُوقفت.")
+                    return
+                }
+
                 playOnWorker(appContext, cues[index]) { success, message ->
                     if (!success) {
                         deliver(onResult, false, message)
