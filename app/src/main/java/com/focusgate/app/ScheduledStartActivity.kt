@@ -349,7 +349,7 @@ class ScheduledStartActivity : Activity() {
             return
         }
 
-        if (prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()) {
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
             Toast.makeText(this, "هناك جلسة أخرى نشطة بالفعل.", Toast.LENGTH_LONG).show()
             finish()
             return
