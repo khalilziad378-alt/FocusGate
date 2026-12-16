@@ -82,7 +82,9 @@ class MainActivity : Activity() {
         buildScreen()
         loadLaunchableApps()
         restoreSession()
-        if (isStrictSessionActive()) openCommitmentHome()
+        if (isStrictSessionActive() && intent?.getBooleanExtra(EXTRA_REQUEST_STRICT_EXIT, false) != true) {
+            openCommitmentHome()
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
