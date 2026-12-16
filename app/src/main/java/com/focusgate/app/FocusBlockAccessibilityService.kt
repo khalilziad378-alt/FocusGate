@@ -77,8 +77,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             packageName,
             selectedPackages,
             blockSelectedPackages,
-            essentialPackages,
-            restrictSystemManagementInCommitment = sessionMode == MODE_STRICT
+            essentialPackages
         )
 
         if (sessionBlocked || launchLimitBlocked) {
