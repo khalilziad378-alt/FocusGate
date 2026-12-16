@@ -59,9 +59,12 @@ class FocusProfilesActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(18))
-            setBackgroundColor(bg)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
+        }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(content, LinearLayout.LayoutParams(-1, -2))
 
@@ -84,7 +87,10 @@ class FocusProfilesActivity : Activity() {
         val introCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = rounded(FocusPalette.accentSurface(dark), accent)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(FocusPalette.accentSurface(dark), FocusPalette.surface(dark))).apply {
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), accent)
+            }
         }
         introCard.addView(TextView(this).apply {
             text = "ملفات لكل وقت"
@@ -104,7 +110,10 @@ class FocusProfilesActivity : Activity() {
         val scheduleCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(13), dp(14), dp(13))
-            background = rounded(surface, border)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.cardGradient(dark)).apply {
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), border)
+            }
         }
         scheduleCard.addView(TextView(this).apply {
             text = "حالة الجدولة"
@@ -547,7 +556,13 @@ class FocusProfilesActivity : Activity() {
             isAllCaps = false
             textSize = 12f
             setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = rounded(if (primary) FocusPalette.primaryButton(dark) else surface, if (primary) FocusPalette.primaryButton(dark) else border)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (primary) FocusPalette.primaryButtonGradient(dark) else FocusPalette.secondaryButtonGradient(dark)
+            ).apply {
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
+            }
             stateListAnimator = null
             setPadding(dp(9), dp(5), dp(9), dp(5))
             setOnClickListener { action() }
