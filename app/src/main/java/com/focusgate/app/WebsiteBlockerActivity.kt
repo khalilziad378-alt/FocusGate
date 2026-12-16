@@ -104,7 +104,7 @@ class WebsiteBlockerActivity : Activity() {
 
         val entryCard = card()
         entryCard.addView(TextView(this).apply {
-            text = "أضف موقعًا"
+            text = "إضافة موقع"
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
