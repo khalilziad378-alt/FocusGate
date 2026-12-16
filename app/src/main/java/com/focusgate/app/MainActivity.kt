@@ -193,9 +193,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
         }
+        header.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_focusgate)
+            contentDescription = "شعار FocusGate"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(8) })
         header.addView(TextView(this).apply {
             text = "FocusGate"
-            textSize = 29f
+            textSize = 26f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         }, LinearLayout.LayoutParams(0, -2, 1f))
