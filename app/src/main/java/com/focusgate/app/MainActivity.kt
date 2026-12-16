@@ -249,7 +249,7 @@ class MainActivity : Activity() {
         setup.addView(modeInfo)
         setup.addView(sectionLabel("إعداد الجلسة"))
         pomodoroCheck = CheckBox(this).apply {
-            text = "استخدم بومودورو (تركيز + راحة)"
+            text = "تفعيل مؤقت بومودورو"
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
@@ -263,7 +263,7 @@ class MainActivity : Activity() {
         val savedDuration = prefs.getInt(KEY_DURATION, 25)
         durationInput = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            hint = "مثال: 45"
+            hint = "أدخل المدة بالدقائق (1 إلى 720)"
             setText(savedDuration.toString())
             textSize = 16f
             setTextColor(primaryText)
