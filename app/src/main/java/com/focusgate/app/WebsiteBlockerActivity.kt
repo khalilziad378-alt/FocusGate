@@ -198,11 +198,11 @@ class WebsiteBlockerActivity : Activity() {
         })
         privacyCard.addView(Button(this).apply {
             styleButton(this, false)
-            text = "فتح إعداد DNS الخاص في Android"
+            text = "فتح إعدادات الشبكة وDNS الخاص"
             textSize = 11f
             setOnClickListener {
                 try {
-                    startActivity(Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS))
+                    startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
                 } catch (_: Exception) {
                     startActivity(Intent(Settings.ACTION_SETTINGS))
                 }
