@@ -93,6 +93,8 @@ class MainActivity : Activity() {
             val savedDark = prefs.getBoolean(KEY_DARK, true)
             val savedMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
             val savedAllowed = prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()
+            selectedDurationUnit = prefs.getString(KEY_DURATION_UNIT, "minutes")
+                ?.takeIf { it in setOf("seconds", "minutes", "hours") } ?: "minutes"
             val currentSnapshot = settingsSnapshot()
             val mustRebuild = savedDark != dark || savedMode != activeMode ||
                 savedAllowed != selectedPackages || currentSnapshot != loadedSettingsSnapshot
