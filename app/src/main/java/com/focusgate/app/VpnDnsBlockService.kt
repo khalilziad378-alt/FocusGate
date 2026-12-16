@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.OsConstants
 import android.content.pm.ServiceInfo
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -65,6 +66,9 @@ class VpnDnsBlockService : VpnService() {
                 // Android's TUN descriptor is non-blocking by default; without
                 // this flag read() may fail immediately with EAGAIN and kill DNS filtering.
                 .setBlocking(true)
+                // This VPN handles the IPv4 DNS endpoint only. Keep unrelated IPv6
+                // internet traffic on the underlying network instead of dropping it.
+                .allowFamily(OsConstants.AF_INET6)
                 .setMtu(1500)
                 .addAddress(VPN_CLIENT_ADDRESS, 32)
                 .addDnsServer(VPN_DNS_ADDRESS)
