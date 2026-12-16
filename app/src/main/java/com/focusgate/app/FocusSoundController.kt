@@ -169,11 +169,24 @@ object FocusSoundController {
             return
         }
 
-        for (stream in streams) {
-            if (startAudioTrack(context, stream, samples, cue, onFinished)) return
+        // Prefer Android's hardware tone generator for short cues. Some
+        // Android 10 vendor audio stacks accept AudioTrack writes while producing
+        // no audible output; AudioTrack remains the fallback if ToneGenerator fails.
+        playToneGeneratorFallback(streams, cue, onFinished) {
+            var trackStarted = false
+            for (stream in streams) {
+                if (startAudioTrack(context, stream, samples, cue, onFinished)) {
+                    trackStarted = true
+                    break
+                }
+            }
+            if (!trackStarted) {
+                onFinished?.invoke(
+                    false,
+                    "فشل تشغيل الصوت عبر ToneGenerator وAudioTrack. تحقق من مستوى الصوت ومخرج السماعة."
+                )
+            }
         }
-
-        playToneGeneratorFallback(streams, cue, onFinished)
     }
 
     /**
@@ -320,10 +333,12 @@ object FocusSoundController {
     private fun playToneGeneratorFallback(
         streams: List<Int>,
         cue: Cue,
-        onFinished: ((Boolean, String) -> Unit)?
+        onFinished: ((Boolean, String) -> Unit)?,
+        onFailure: (() -> Unit)? = null
     ) {
         if (streams.isEmpty()) {
-            onFinished?.invoke(false, "تعذر تشغيل AudioTrack، ولا يوجد مستوى صوت متاح للمنبه أو الإشعارات أو الوسائط.")
+            if (onFailure != null) onFailure()
+            else onFinished?.invoke(false, "لا يوجد مستوى صوت متاح للمنبه أو الإشعارات أو الوسائط.")
             return
         }
 
@@ -346,7 +361,8 @@ object FocusSoundController {
 
         fun tryStream(streamIndex: Int) {
             if (streamIndex >= streams.size) {
-                onFinished?.invoke(
+                if (onFailure != null) onFailure()
+                else onFinished?.invoke(
                     false,
                     "فشل تشغيل النغمة عبر AudioTrack وToneGenerator. تحقق من الصوت ومخرج السماعة."
                 )
