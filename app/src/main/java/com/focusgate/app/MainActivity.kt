@@ -737,7 +737,7 @@ class MainActivity : Activity() {
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
             MODE_DETERMINED -> "وضع الحظر: يطبّق نوع القائمة المحدد أعلاه، ويقفل تعديلها أثناء الجلسة."
-            MODE_STRICT -> "وضع الالتزام يجمّد تعديل إعدادات FocusGate أثناء الجلسة ويضيف مهلة 30 ثانية قبل الإنهاء العادي. يوجد خروج طارئ فوري دائمًا. لا يمنع إيقاف الخدمة أو إزالة التطبيق من إعدادات Android."
+            MODE_STRICT -> "وضع الالتزام: لا يوجد إنهاء عادي قبل انتهاء المؤقت، وتظل التطبيقات المختارة محظورة حتى ينتهي الوقت. يوجد مسار طوارئ منفصل للضرورة. لا يستطيع تطبيق عادي منع إيقافه أو إزالته من إعدادات Android."
             else -> "وضع المذاكرة: مؤقت وPomodoro دون حظر تطبيقات الجلسة. حظر المواقع المستقل وحدود الاستخدام اليومية يظلان حسب إعداداتهما."
         }
         if (::appsCardView.isInitialized) {
@@ -923,7 +923,7 @@ class MainActivity : Activity() {
         if (activeMode == MODE_STRICT) {
             AlertDialog.Builder(this)
                 .setTitle("تفعيل وضع الالتزام")
-                .setMessage("سيتم تجميد إعدادات FocusGate وقائمة التطبيقات أثناء الجلسة، مع مهلة 30 ثانية قبل الإنهاء العادي. الخروج الطارئ الفوري متاح دائمًا. هذا لا يمنع إيقاف الخدمة أو إزالة التطبيق من إعدادات Android.")
+                .setMessage("بعد بدء وضع الالتزام لن يوجد زر إيقاف عادي أو تغيير للوضع قبل انتهاء الوقت. ستظل التطبيقات المختارة محظورة حتى ينتهي المؤقت تلقائيًا. يوجد مسار طوارئ منفصل للضرورة. لا يمنع ذلك إعدادات النظام من إيقاف التطبيق أو إزالته.")
                 .setPositiveButton("بدء وضع الالتزام") { _, _ -> startConfiguredSession() }
                 .setNegativeButton("رجوع", null)
                 .show()
@@ -941,56 +941,54 @@ class MainActivity : Activity() {
         return sessionMode == MODE_STRICT
     }
 
+    /**
+     * Commitment mode has no ordinary early-exit path. This dialog only explains
+     * that the timer controls release and exposes a deliberately separate
+     * emergency exit (long press + second confirmation).
+     */
     private fun showStrictEndDialog() {
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(4))
-        }
+        val remaining = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis())
+            .coerceAtLeast(0L)
         val status = TextView(this).apply {
-            text = "مهلة الإنهاء العادي: 30 ثانية"
+            text = if (remaining > 0L) {
+                "الوقت المتبقي: ${SessionDuration.formatCountdown(remaining)}"
+            } else {
+                "انتهى الوقت، ويجري إنهاء الجلسة تلقائيًا."
+            }
             textSize = 15f
             setTextColor(primaryText)
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(12))
-        }
-        val waitButton = Button(this).apply {
-            styleButton(this, true)
-            text = "انتظار المهلة لإنهاء الجلسة"
-            isEnabled = false
+            setPadding(dp(12), dp(16), dp(12), dp(16))
         }
         val emergencyButton = Button(this).apply {
             styleButton(this, false)
             text = "طوارئ فقط: اضغط مطولًا ثم أكّد"
         }
-        content.addView(status)
-        content.addView(waitButton, matchHeight(48))
-        content.addView(emergencyButton, matchHeight(48))
         val dialog = AlertDialog.Builder(this)
             .setTitle("وضع الالتزام")
-            .setMessage("لا يوجد إنهاء فوري عادي. تبدأ مهلة 30 ثانية من جديد مع كل طلب إنهاء. الخروج الطارئ منفصل ويتطلب الضغط المطوّل ثم تأكيدًا ثانيًا.")
-            .setView(content)
-            .setNegativeButton("متابعة الجلسة", null)
+            .setMessage(
+                "لا يوجد إنهاء عادي قبل انتهاء الوقت. ستظل التطبيقات المختارة محظورة حتى ينتهي المؤقت. " +
+                    "استخدم مسار الطوارئ فقط عند وجود ضرورة فعلية."
+            )
+            .setView(status)
+            .setNegativeButton("متابعة الالتزام", null)
             .create()
-        var cooldown: CountDownTimer? = null
-        waitButton.setOnClickListener {
-            if (!waitButton.isEnabled) return@setOnClickListener
-            cooldown?.cancel()
-            dialog.dismiss()
-            stopSession(strictCooldownComplete = true)
-        }
+
         emergencyButton.setOnClickListener {
             Toast.makeText(
                 this@MainActivity,
-                "اضغط مطولًا على الزر لتأكيد أنك تحتاج إلى الخروج الطارئ.",
+                "الخروج الطارئ يتطلب الضغط المطوّل ثم تأكيدًا ثانيًا.",
                 Toast.LENGTH_LONG
             ).show()
         }
         emergencyButton.setOnLongClickListener {
             AlertDialog.Builder(this@MainActivity)
                 .setTitle("تأكيد الخروج الطارئ")
-                .setMessage("سيتم إنهاء الجلسة فورًا وتسجيلها كجلسة متوقفة. استخدم هذا المسار فقط عند وجود حاجة فعلية.")
+                .setMessage(
+                    "سيتم إنهاء الجلسة فورًا وتسجيلها كجلسة متوقفة. " +
+                        "هذا المسار مخصص للضرورة فقط."
+                )
                 .setPositiveButton("تأكيد الخروج الطارئ") { _, _ ->
-                    cooldown?.cancel()
                     dialog.dismiss()
                     stopSession(emergencyConfirmed = true)
                     Toast.makeText(
@@ -999,36 +997,18 @@ class MainActivity : Activity() {
                         Toast.LENGTH_LONG
                     ).show()
                 }
-                .setNegativeButton("متابعة الجلسة", null)
+                .setNegativeButton("إلغاء", null)
                 .show()
             true
         }
-        // Never retain an elapsed unlock timestamp after a cancelled request.
-        // A fresh 30-second cooldown begins whenever the user requests an exit.
-        val requestedAt = System.currentTimeMillis()
-        val unlockAt = StrictExitPolicy.unlockAt(requestedAt)
-        dialog.setOnDismissListener {
-            cooldown?.cancel()
-            prefs.edit().remove(KEY_STRICT_EXIT_UNLOCK_AT).apply()
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(4))
+            addView(status)
+            addView(emergencyButton, matchHeight(50))
         }
-        dialog.setOnShowListener {
-            val remaining = (unlockAt - System.currentTimeMillis()).coerceAtLeast(0L)
-            if (remaining == 0L) {
-                status.text = "انتهت المهلة. يمكنك إنهاء الجلسة الآن."
-                waitButton.isEnabled = true
-            } else {
-                cooldown = object : CountDownTimer(remaining, 1_000L) {
-                    override fun onTick(millisUntilFinished: Long) {
-                        val seconds = (millisUntilFinished + 999L) / 1_000L
-                        status.text = "يمكن الإنهاء العادي بعد " + seconds + " ثانية"
-                    }
-                    override fun onFinish() {
-                        status.text = "انتهت المهلة. يمكنك إنهاء الجلسة الآن."
-                        waitButton.isEnabled = true
-                    }
-                }.start()
-            }
-        }
+        dialog.setView(content)
         dialog.show()
     }
 
@@ -1076,7 +1056,6 @@ class MainActivity : Activity() {
         val sessionMinutes = minutes
         prefs.edit()
             .putString(KEY_ACTIVE_SESSION_MODE, activeMode)
-            .remove(KEY_STRICT_EXIT_UNLOCK_AT)
             .putInt(KEY_DURATION, sessionMinutes)
             .putInt(KEY_DURATION_SECONDS, durationSeconds)
             .putString(KEY_DURATION_UNIT, selectedDurationUnit)
@@ -1287,11 +1266,13 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun stopSession(
-        strictCooldownComplete: Boolean = false,
-        emergencyConfirmed: Boolean = false
-    ) {
-        if (isStrictSessionActive() && !strictCooldownComplete && !emergencyConfirmed) {
+    private fun stopSession(emergencyConfirmed: Boolean = false) {
+        val strictSession = isStrictSessionActive()
+        val timerReachedEnd = StrictExitPolicy.canEndNormally(
+            prefs.getLong(KEY_END_AT, 0L),
+            System.currentTimeMillis()
+        )
+        if (strictSession && !emergencyConfirmed && !timerReachedEnd) {
             showStrictEndDialog()
             return
         }
@@ -1300,16 +1281,19 @@ class MainActivity : Activity() {
         phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
         phaseBoundaryCheck = null
         remainingMs = 0L
-        FocusStatsManager.finish(this, completed = false)
+        FocusStatsManager.finish(this, completed = strictSession && timerReachedEnd)
         prefs.edit()
             .remove(KEY_END_AT)
             .remove(KEY_ACTIVE_SESSION_MODE)
-            .remove(KEY_STRICT_EXIT_UNLOCK_AT)
             .apply()
         stopService(Intent(this, FocusSessionService::class.java))
         loadLaunchableApps()
         renderSession()
-        Toast.makeText(this, "تم إيقاف الجلسة", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            this,
+            if (strictSession && timerReachedEnd) "انتهى وقت الالتزام." else "تم إيقاف الجلسة.",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun renderSession() {
@@ -1358,7 +1342,7 @@ class MainActivity : Activity() {
             (remainingForDisplay.toFloat() / (plannedSeconds * 1000f)).coerceIn(0f, 1f)
         } else 0f
         sessionButton.text = if (active) {
-            if (activeMode == MODE_STRICT) "طلب إنهاء الجلسة" else "إنهاء الجلسة"
+            if (activeMode == MODE_STRICT) "الالتزام مستمر" else "إنهاء الجلسة"
         } else {
             if (pomodoroCheck.isChecked) {
                 "ابدأ بومودورو · تركيز $duration دقيقة"
@@ -1438,7 +1422,6 @@ class MainActivity : Activity() {
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
-        private const val KEY_STRICT_EXIT_UNLOCK_AT = "strict_exit_unlock_at"
         const val EXTRA_REQUEST_STRICT_EXIT = "com.focusgate.app.REQUEST_STRICT_EXIT"
         private const val KEY_DURATION = "session_duration_minutes"
         private const val KEY_DURATION_SECONDS = "session_duration_seconds"

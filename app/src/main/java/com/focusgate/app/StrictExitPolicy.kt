@@ -1,14 +1,10 @@
 package com.focusgate.app
 
 /**
- * Normal exit from a commitment session has a fresh cooldown per request.
- * The unlock time is never persisted across cancelled dialogs.
+ * In Commitment mode, an ordinary exit is allowed only when the session's
+ * configured end time has actually been reached.
  */
 internal object StrictExitPolicy {
-    const val COOLDOWN_MS = 30_000L
-
-    fun unlockAt(requestedAtMs: Long): Long = requestedAtMs + COOLDOWN_MS
-
-    fun canEndNormally(requestedAtMs: Long, nowMs: Long): Boolean =
-        nowMs >= unlockAt(requestedAtMs)
+    fun canEndNormally(sessionEndAtMs: Long, nowMs: Long): Boolean =
+        sessionEndAtMs > 0L && nowMs >= sessionEndAtMs
 }

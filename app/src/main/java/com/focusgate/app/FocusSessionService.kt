@@ -102,7 +102,7 @@ class FocusSessionService : Service() {
         if (intent?.action == ACTION_STOP) {
             if (isStrictSession()) {
                 // Ignore stale service-stop intents for commitment sessions.
-                // Their notification now opens MainActivity's delayed-exit flow.
+                // Their notification opens MainActivity's emergency-only confirmation.
                 val remaining = (prefs.getLong("session_end_at", 0L) - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
                 val time = String.format(Locale.getDefault(), "%02d:%02d", remaining / 60L, remaining % 60L)
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(time))
@@ -192,7 +192,7 @@ class FocusSessionService : Service() {
             .setContentIntent(pending)
             .addAction(
                 android.R.drawable.ic_media_pause,
-                if (isStrictSession()) "طلب إنهاء" else "إيقاف الجلسة",
+                if (isStrictSession()) "خروج طارئ" else "إيقاف الجلسة",
                 stopPending
             )
             .setOngoing(true)

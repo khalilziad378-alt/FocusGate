@@ -1,24 +1,27 @@
 package com.focusgate.app
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StrictExitPolicyTest {
     @Test
-    fun normalExitRemainsLockedUntilThirtySecondsHavePassed() {
-        val requestedAt = 1_000L
-        assertFalse(StrictExitPolicy.canEndNormally(requestedAt, requestedAt + 29_999L))
-        assertTrue(StrictExitPolicy.canEndNormally(requestedAt, requestedAt + 30_000L))
+    fun ordinaryExitIsDeniedBeforeTheConfiguredSessionEnd() {
+        val sessionEndAt = 120_000L
+        assertFalse(StrictExitPolicy.canEndNormally(sessionEndAt, 1_000L))
+        assertFalse(StrictExitPolicy.canEndNormally(sessionEndAt, 119_999L))
     }
 
     @Test
-    fun everyNewExitRequestStartsANewCooldown() {
-        val firstRequest = 1_000L
-        val secondRequest = 90_000L
-        assertTrue(StrictExitPolicy.canEndNormally(firstRequest, secondRequest))
-        assertEquals(secondRequest + 30_000L, StrictExitPolicy.unlockAt(secondRequest))
-        assertFalse(StrictExitPolicy.canEndNormally(secondRequest, secondRequest))
+    fun ordinaryExitBecomesAvailableOnlyWhenTheTimerEnds() {
+        val sessionEndAt = 120_000L
+        assertTrue(StrictExitPolicy.canEndNormally(sessionEndAt, sessionEndAt))
+        assertTrue(StrictExitPolicy.canEndNormally(sessionEndAt, 150_000L))
+    }
+
+    @Test
+    fun missingOrInvalidSessionDeadlineNeverUnlocksOrdinaryExit() {
+        assertFalse(StrictExitPolicy.canEndNormally(0L, 50_000L))
+        assertFalse(StrictExitPolicy.canEndNormally(-1L, 50_000L))
     }
 }
