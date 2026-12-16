@@ -225,13 +225,13 @@ class FocusBlockPolicyTest {
 
             val commitmentButton = findText(activity.window.decorView, "التزام")
             val modeStrip = commitmentButton?.parent as? android.widget.LinearLayout
-            assertNotNull("The three focus modes must share a persistent bottom strip", modeStrip)
-            assertEquals(android.widget.LinearLayout.HORIZONTAL, modeStrip!!.orientation)
+                ?: throw AssertionError("The three focus modes must share a persistent bottom strip")
+            assertEquals(android.widget.LinearLayout.HORIZONTAL, modeStrip.orientation)
             assertEquals("The bottom strip must contain all three modes", 3, modeStrip.childCount)
             val screenShell = modeStrip.parent as? android.widget.LinearLayout
-            assertNotNull("The bottom strip must belong to the fixed screen shell", screenShell)
+                ?: throw AssertionError("The bottom strip must belong to the fixed screen shell")
             assertTrue("The mode strip must be the final fixed child, outside the scroll view",
-                screenShell!!.indexOfChild(modeStrip) == screenShell.childCount - 1)
+                screenShell.indexOfChild(modeStrip) == screenShell.childCount - 1)
             assertTrue("Scrollable content must remain above the fixed mode strip",
                 screenShell.getChildAt(0) is android.widget.ScrollView)
 
