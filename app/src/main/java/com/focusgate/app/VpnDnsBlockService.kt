@@ -73,6 +73,9 @@ class VpnDnsBlockService : VpnService() {
                 .addAddress(VPN_CLIENT_ADDRESS, 32)
                 .addDnsServer(VPN_DNS_ADDRESS)
                 .addRoute(VPN_DNS_ADDRESS, 32)
+                .addAddress(VPN_CLIENT_IPV6_ADDRESS, 128)
+                .addDnsServer(VPN_DNS_IPV6_ADDRESS)
+                .addRoute(VPN_DNS_IPV6_ADDRESS, 128)
                 .establish()
         } catch (_: Exception) {
             null
@@ -167,6 +170,7 @@ class VpnDnsBlockService : VpnService() {
     private fun handleDnsPacket(packet: ByteArray, length: Int): ByteArray? {
         if (length < 28) return null
         val version = (packet[0].toInt() ushr 4) and 0x0F
+        if (version == 6) return handleIpv6DnsPacket(packet, length)
         if (version != 4) return null
         val ipHeaderLength = (packet[0].toInt() and 0x0F) * 4
         if (ipHeaderLength < 20 || length < ipHeaderLength + 8 + 12) return null
@@ -208,6 +212,69 @@ class VpnDnsBlockService : VpnService() {
             udpOffset = udpOffset,
             dnsResponse = dnsResponse
         )
+    }
+
+    /** Handles ordinary UDP DNS queries addressed to the local IPv6 DNS endpoint. */
+    private fun handleIpv6DnsPacket(packet: ByteArray, length: Int): ByteArray? {
+        // This intentionally handles the basic IPv6 + UDP form. Extension-header
+        // chains and encrypted DNS transports are not parsed by this DNS-only VPN.
+        if (length < 48 || (packet[6].toInt() and 0xFF) != IP_PROTOCOL_UDP) return null
+        if (!packet.copyOfRange(24, 40).contentEquals(VPN_DNS_IPV6_BYTES)) return null
+
+        val udpOffset = 40
+        if (readU16(packet, udpOffset + 2) != DNS_PORT) return null
+        val udpLength = readU16(packet, udpOffset + 4)
+        if (udpLength < 20 || udpOffset + udpLength > length) return null
+
+        val dnsOffset = udpOffset + 8
+        val query = packet.copyOfRange(dnsOffset, dnsOffset + udpLength - 8)
+        if (query.size < 12 || (query[2].toInt() and 0x80) != 0) return null
+        val question = readQuestion(query) ?: return null
+        val blocked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet()
+        val isBlocked = BlockedDomain.matches(question.first, blocked)
+        val totalQueries = dnsQueries.incrementAndGet()
+        if (isBlocked) dnsBlocked.incrementAndGet()
+        if (isBlocked || totalQueries % 4L == 0L) persistDnsCounters(force = isBlocked)
+
+        val dnsResponse = if (isBlocked) {
+            createNameError(query, question.second)
+        } else {
+            forwardDnsQuery(query)
+        } ?: return null
+
+        return buildIpv6UdpResponse(packet, dnsResponse)
+    }
+
+    private fun buildIpv6UdpResponse(packet: ByteArray, dnsResponse: ByteArray): ByteArray? {
+        val udpLength = 8 + dnsResponse.size
+        if (udpLength > 65_535) return null
+
+        // IPv6 requires a non-zero UDP checksum. Calculate it over the IPv6
+        // pseudo-header followed by the complete UDP response.
+        val pseudo = ByteArray(40 + udpLength)
+        VPN_DNS_IPV6_BYTES.copyInto(pseudo, 0)
+        packet.copyOfRange(8, 24).copyInto(pseudo, 16)
+        writeU16(pseudo, 32, 0)
+        writeU16(pseudo, 34, udpLength)
+        pseudo[39] = IP_PROTOCOL_UDP.toByte()
+        writeU16(pseudo, 40, DNS_PORT)
+        writeU16(pseudo, 42, readU16(packet, 40))
+        writeU16(pseudo, 44, udpLength)
+        writeU16(pseudo, 46, 0)
+        dnsResponse.copyInto(pseudo, 48)
+        val udpChecksum = checksum(pseudo, 0, pseudo.size).let { if (it == 0) 0xFFFF else it }
+        writeU16(pseudo, 46, udpChecksum)
+
+        val response = ByteArray(40 + udpLength)
+        response[0] = 0x60
+        writeU16(response, 4, udpLength)
+        response[6] = IP_PROTOCOL_UDP.toByte()
+        response[7] = 64
+        VPN_DNS_IPV6_BYTES.copyInto(response, 8)
+        packet.copyOfRange(8, 24).copyInto(response, 24)
+        pseudo.copyOfRange(40, pseudo.size).copyInto(response, 40)
+        return response
     }
 
     private fun readQuestion(dns: ByteArray): Pair<String, Int>? {
@@ -405,6 +472,12 @@ class VpnDnsBlockService : VpnService() {
         private const val VPN_CLIENT_ADDRESS = "10.89.0.2"
         private const val VPN_DNS_ADDRESS = "10.89.0.1"
         private val VPN_DNS_BYTES = byteArrayOf(10, 89, 0, 1)
+        private const val VPN_CLIENT_IPV6_ADDRESS = "fd89::2"
+        private const val VPN_DNS_IPV6_ADDRESS = "fd89::1"
+        private val VPN_DNS_IPV6_BYTES = byteArrayOf(
+            0xFD.toByte(), 0x89.toByte(), 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 1
+        )
         private const val UPSTREAM_DNS = "1.1.1.1"
         private const val DNS_PORT = 53
         private const val DNS_TIMEOUT_MS = 2500
