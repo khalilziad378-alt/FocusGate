@@ -54,13 +54,17 @@ internal object FocusBlockPolicy {
         selectedPackages: Set<String>,
         blockSelectedPackages: Boolean,
         essentialPackages: Set<String> = emptySet(),
-        blockSettingsInCommitment: Boolean = false
+        restrictSystemManagementInCommitment: Boolean = false
     ): Boolean {
         if (packageName.isNullOrBlank()) return false
-        val settingsPackage = packageName == "com.android.settings" ||
-            packageName == "com.google.android.settings"
+        val restrictedSystemManagementPackage = packageName in setOf(
+            "com.android.settings",
+            "com.google.android.settings",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller"
+        )
         val essential = isEssentialPackage(packageName, ownPackage, essentialPackages)
-        if (essential && !(blockSettingsInCommitment && settingsPackage)) return false
+        if (essential && !(restrictSystemManagementInCommitment && restrictedSystemManagementPackage)) return false
         return if (blockSelectedPackages) {
             packageName in selectedPackages
         } else {
