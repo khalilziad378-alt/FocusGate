@@ -1109,7 +1109,6 @@ class MainActivity : Activity() {
             prefs.edit()
                 .remove(KEY_END_AT)
                 .remove(KEY_ACTIVE_SESSION_MODE)
-                .remove(KEY_STRICT_EXIT_UNLOCK_AT)
                 .apply()
             renderSession()
             return
