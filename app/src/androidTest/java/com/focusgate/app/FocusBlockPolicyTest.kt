@@ -172,7 +172,7 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun studyModeKeepsTheMainScreenTimerFocused() {
+    fun studyModeAndSegmentedModesRenderAndUpdateMode() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
@@ -189,12 +189,13 @@ class FocusBlockPolicyTest {
             assertNotNull("Study mode selector should be visible", findText(activity.window.decorView, "مذاكرة"))
             assertNotNull("Block mode selector should be visible", findText(activity.window.decorView, "حظر"))
             assertNotNull("Commitment mode selector should be visible", findText(activity.window.decorView, "التزام"))
+            assertEquals(null, findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
             instrumentation.runOnMainSync {
                 findText(activity.window.decorView, "حظر")!!.performClick()
             }
             instrumentation.waitForIdleSync()
             assertEquals("determined", prefs.getString("focus_mode", "study"))
-            assertEquals(null, findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
+            assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
         } finally {
             activity.finish()
             prefs.edit().putString("focus_mode", oldMode).putLong("session_end_at", oldEnd).commit()
