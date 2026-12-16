@@ -1,6 +1,7 @@
 package com.focusgate.app
 
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -977,7 +978,39 @@ appsCardView.addView(appsCountLabel)
             .setPositiveButton("متابعة الالتزام", null)
             .show()
     }
+    private fun isRemovalProtectionActive(): Boolean {
+        val manager = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        return manager.isAdminActive(ComponentName(this, FocusGateAdminReceiver::class.java))
+    }
+
+    private fun requestRemovalProtection() {
+        val component = ComponentName(this, FocusGateAdminReceiver::class.java)
+        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+            .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, component)
+            .putExtra(
+                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                "تضيف هذه الحماية خطوة تعطيل صريحة من إعدادات Android قبل إزالة FocusGate. لا يطلب التطبيق صلاحية قفل الشاشة أو مسح البيانات."
+            )
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "تعذر فتح شاشة حماية مسؤول الجهاز.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun startConfiguredSession() {
+        if (activeMode == MODE_STRICT && !isRemovalProtectionActive()) {
+            AlertDialog.Builder(this)
+                .setTitle("فعّل حماية إزالة التطبيق")
+                .setMessage(
+                    "قبل بدء وضع الالتزام، فعّل طبقة مسؤول الجهاز من Android. " +
+                        "ستضيف خطوة تعطيل صريحة قبل إزالة التطبيق، لكنها لا تمنع مالك الهاتف من استعادة التحكم من إعدادات النظام."
+                )
+                .setPositiveButton("تفعيل الحماية") { _, _ -> requestRemovalProtection() }
+                .setNegativeButton("رجوع", null)
+                .show()
+            return
+        }
         val pomodoro = activeMode == MODE_STUDY && pomodoroCheck.isChecked
         val focusMinutes = if (pomodoro) {
             pomoFocusInput.text.toString().trim().toIntOrNull()
