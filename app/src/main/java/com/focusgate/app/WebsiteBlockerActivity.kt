@@ -277,7 +277,7 @@ class WebsiteBlockerActivity : Activity() {
         val domains = getDomains().sorted()
         val active = prefs.getBoolean(KEY_VPN_ACTIVE, false)
         statusLabel.text = if (active) "حظر المواقع يعمل" else "حظر المواقع متوقف"
-        statusLabel.setTextColor(if (active) FocusPalette.SUCCESS else secondaryText)
+        statusLabel.setTextColor(if (active) FocusPalette.success(dark) else secondaryText)
         val seen = prefs.getInt(KEY_DNS_QUERIES, 0)
         val blocked = prefs.getInt(KEY_DNS_BLOCKED, 0)
         val privateDnsMode = try {
