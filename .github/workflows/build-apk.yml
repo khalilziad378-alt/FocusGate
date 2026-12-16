@@ -43,6 +43,9 @@ jobs:
       - name: Build debug and optimized release APKs
         run: gradle assembleDebug assembleRelease
 
+      - name: Run Android Lint on debug and release variants
+        run: gradle lintDebug lintRelease
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
