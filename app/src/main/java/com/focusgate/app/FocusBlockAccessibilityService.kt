@@ -46,7 +46,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
         val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
-        val sessionActive = mode != MODE_STUDY && endAt > System.currentTimeMillis()
+        val sessionActive = mode != MODE_STUDY && endAt > 0L
 
         val foregroundPackage = event.packageName?.toString() ?: return
         if (foregroundPackage != lastForegroundPackage) {
