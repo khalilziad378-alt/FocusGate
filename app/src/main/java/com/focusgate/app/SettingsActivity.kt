@@ -13,6 +13,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Switch
 import android.widget.Toast
 
 class SettingsActivity : Activity() {
@@ -121,6 +122,38 @@ class SettingsActivity : Activity() {
             "عرض الإحصائيات"
         ) { startActivity(Intent(this, FocusStatsActivity::class.java)) })
         content.addView(focusCard)
+
+        content.addView(section("الصوت والتنبيهات"))
+        val soundCard = card()
+        val soundSwitch = Switch(this).apply {
+            text = "أصوات الجلسة"
+            textSize = 14f
+            setTextColor(primaryText)
+            isChecked = prefs.getBoolean("focus_sounds_enabled", true)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("focus_sounds_enabled", checked).apply()
+                if (checked) FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW)
+            }
+        }
+        soundCard.addView(soundSwitch)
+        soundCard.addView(TextView(this).apply {
+            text = "تنبيه قصير عند بدء الجلسة، والانتقال بين التركيز والراحة، وعند اكتمال الجلسة. لا يحتاج إلى ملفات صوتية أو اتصال بالإنترنت."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        soundCard.addView(Button(this).apply {
+            styleButton(this, false)
+            text = "تجربة الصوت"
+            setOnClickListener {
+                if (soundSwitch.isChecked) {
+                    FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW)
+                } else {
+                    Toast.makeText(this@SettingsActivity, "فعّل أصوات الجلسة أولًا.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+        content.addView(soundCard)
 
         content.addView(section("الصلاحيات والخدمات"))
         val permissions = card()
