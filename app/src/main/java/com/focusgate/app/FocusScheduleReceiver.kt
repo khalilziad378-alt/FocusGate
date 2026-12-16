@@ -235,7 +235,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val existingEnd = prefs.getLong("session_end_at", 0L)
         // A scheduled profile never silently replaces a session the user started.
-        if (existingEnd > System.currentTimeMillis()) return
+        if (existingEnd > 0L) return
 
         FocusProfileStore.apply(context, profile)
         if (profile.mode != "study" && profile.blockedDomains.isNotEmpty()) {
