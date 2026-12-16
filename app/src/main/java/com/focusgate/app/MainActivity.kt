@@ -1014,10 +1014,17 @@ class MainActivity : Activity() {
             .putBoolean(KEY_POMODORO_IS_BREAK, false)
             .apply()
 
-        if (activeMode != MODE_STUDY && !isAccessibilityBlockingEnabled()) {
+        val accessibilityEnabled = isAccessibilityBlockingEnabled()
+        val accessibilityConnected = prefs.getBoolean("accessibility_service_connected", false)
+        if (activeMode != MODE_STUDY && (!accessibilityEnabled || !accessibilityConnected)) {
+            val reason = if (!accessibilityEnabled) {
+                "لم يتم منح إذن إمكانية الوصول. فعّل خدمة FocusGate من إعدادات Android، ثم ارجع إلى التطبيق."
+            } else {
+                "الإذن ظاهر كمفعّل، لكن الخدمة لم تؤكد اتصالها بعد. افتح إعدادات إمكانية الوصول وتأكد من بقاء خدمة FocusGate قيد التشغيل، ثم ارجع إلى التطبيق."
+            }
             AlertDialog.Builder(this)
-                .setTitle("حظر التطبيقات غير مفعّل")
-                .setMessage("لا يمكن بدء وضع الحظر قبل تفعيل خدمة FocusGate. امنح الإذن من الإعدادات، ثم ارجع إلى التطبيق للتحقق من حالته.")
+                .setTitle("خدمة حظر التطبيقات غير جاهزة")
+                .setMessage(reason)
                 .setPositiveButton("مراجعة إعدادات الحظر") { _, _ -> showAccessibilitySetupDialog() }
                 .setNegativeButton("ليس الآن", null)
                 .show()
