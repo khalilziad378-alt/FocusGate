@@ -173,21 +173,6 @@ class CommitmentHomeActivity : Activity() {
 
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val emergency = TextView(this).apply {
-            text = "طوارئ فقط · اضغط مطولًا"
-            textSize = 12f
-            setTextColor(secondary)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(8))
-            setOnLongClickListener {
-                val intent = Intent(this@CommitmentHomeActivity, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra(MainActivity.EXTRA_REQUEST_STRICT_EXIT, true)
-                startActivity(intent)
-                true
-            }
-        }
-        root.addView(emergency, LinearLayout.LayoutParams(-1, dp(44)))
 
         setContentView(root)
         // The system status bar and notification shade are intentionally not hidden.
