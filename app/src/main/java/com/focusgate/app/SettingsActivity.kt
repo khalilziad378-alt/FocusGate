@@ -201,6 +201,59 @@ class SettingsActivity : Activity() {
         soundCard.addView(soundStatus)
         content.addView(soundCard)
 
+        content.addView(section("إشعارات التطبيقات أثناء الجلسة"))
+        val notificationAccessGranted = getSystemService(android.app.NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(
+                ComponentName(this, FocusGateNotificationListenerService::class.java)
+            )
+        if (!notificationAccessGranted) {
+            // Revoked access must also turn off the feature, rather than leave
+            // the UI claiming notifications are being filtered.
+            prefs.edit().putBoolean("mute_blocked_app_notifications", false).apply()
+        }
+        val notificationCard = card()
+        val notificationSwitch = Switch(this).apply {
+            text = "إخفاء إشعارات التطبيقات المحظورة"
+            textSize = 14f
+            setTextColor(primaryText)
+            isChecked = prefs.getBoolean("mute_blocked_app_notifications", false) && notificationAccessGranted
+        }
+        notificationSwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked && !getSystemService(android.app.NotificationManager::class.java)
+                    .isNotificationListenerAccessGranted(
+                        ComponentName(this, FocusGateNotificationListenerService::class.java)
+                    )
+            ) {
+                notificationSwitch.isChecked = false
+                Toast.makeText(
+                    this,
+                    "امنح FocusGate إذن الوصول إلى الإشعارات، ثم فعّل الخيار مرة أخرى.",
+                    Toast.LENGTH_LONG
+                ).show()
+                openSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            } else {
+                prefs.edit().putBoolean("mute_blocked_app_notifications", checked).apply()
+            }
+        }
+        notificationCard.addView(notificationSwitch)
+        notificationCard.addView(TextView(this).apply {
+            text = if (notificationAccessGranted) {
+                "عند تفعيل الخيار، يخفي FocusGate إشعارات التطبيقات التي تحظرها سياسة الجلسة أثناء الجلسة فقط. لا يستخدم إذن عدم الإزعاج، ولا يمس إشعارات الهاتف والطوارئ والتطبيقات الأساسية."
+            } else {
+                "ميزة اختيارية تحتاج إذن «الوصول إلى الإشعارات» من Android. لا تحتاج إذن عدم الإزعاج. بعد منح الإذن، ارجع وفعّل المفتاح."
+            }
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, dp(8))
+        })
+        notificationCard.addView(settingRow(
+            "إذن الوصول إلى الإشعارات",
+            if (notificationAccessGranted) "الإذن ممنوح. سيُستخدم فقط لإخفاء إشعارات التطبيقات المحظورة أثناء الجلسة عند تفعيل الخيار."
+            else "الإذن غير ممنوح. لا يستطيع FocusGate تصفية إشعارات التطبيقات قبل موافقتك.",
+            if (notificationAccessGranted) "مراجعة الإذن" else "منح الإذن"
+        ) { openSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) })
+        content.addView(notificationCard)
+
         content.addView(section("الصلاحيات والخدمات"))
         val permissions = card()
         val accessibilityEnabled = isAccessibilityBlockingEnabled()

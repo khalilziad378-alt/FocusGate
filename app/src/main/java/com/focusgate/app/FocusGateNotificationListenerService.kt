@@ -1,0 +1,105 @@
+package com.focusgate.app
+
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+
+/**
+ * Optional notification filter for active blocking sessions.
+ *
+ * It only checks the posting package name and the active FocusGate policy.
+ * Notification text, titles, and content are never read or stored.
+ */
+internal object FocusNotificationPolicy {
+    fun shouldSuppress(
+        packageName: String?,
+        ownPackage: String,
+        selectedPackages: Set<String>,
+        blockSelectedPackages: Boolean,
+        essentialPackages: Set<String>,
+        enabled: Boolean,
+        sessionActive: Boolean
+    ): Boolean {
+        if (!enabled || !sessionActive || packageName.isNullOrBlank()) return false
+        return FocusBlockPolicy.shouldBlockFromSelection(
+            packageName = packageName,
+            ownPackage = ownPackage,
+            selectedPackages = selectedPackages,
+            blockSelectedPackages = blockSelectedPackages,
+            essentialPackages = essentialPackages
+        )
+    }
+}
+
+class FocusGateNotificationListenerService : NotificationListenerService() {
+    private val prefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
+    private val essentialPackages by lazy { EssentialAppPackages.resolve(this) }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        // Existing notifications are filtered when the listener reconnects.
+        activeNotifications?.forEach { suppressIfBlocked(it) }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        suppressIfBlocked(sbn)
+    }
+
+    private fun suppressIfBlocked(sbn: StatusBarNotification) {
+        if (!prefs.getBoolean(KEY_FILTER_ENABLED, false)) return
+        val sessionEndAt = prefs.getLong(KEY_END_AT, 0L)
+        val sessionActive = sessionEndAt > System.currentTimeMillis()
+        if (!sessionActive) return
+
+        val sessionMode = prefs.getString(
+            KEY_ACTIVE_SESSION_MODE,
+            prefs.getString(KEY_MODE, MODE_STUDY)
+        ) ?: MODE_STUDY
+        val appListMode = prefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) ?: MODE_ALLOW_LIST
+
+        // Pomodoro alone does not block apps. In study mode, notification
+        // filtering is limited to an explicitly selected block-list.
+        if (sessionMode == MODE_STUDY && appListMode != MODE_BLOCK_LIST) return
+
+        val selectedPackages = if (sessionMode == MODE_STRICT) {
+            CommitmentAllowedPackages.resolve(this)
+        } else {
+            prefs.getStringSet(KEY_ALLOWED, emptySet<String>())?.toSet() ?: emptySet()
+        }
+        if (sessionMode == MODE_STUDY && selectedPackages.isEmpty()) return
+
+        val shouldSuppress = FocusNotificationPolicy.shouldSuppress(
+            packageName = sbn.packageName,
+            ownPackage = packageName,
+            selectedPackages = selectedPackages,
+            blockSelectedPackages = sessionMode != MODE_STRICT && appListMode == MODE_BLOCK_LIST,
+            essentialPackages = essentialPackages,
+            enabled = true,
+            sessionActive = sessionActive
+        )
+        if (!shouldSuppress) return
+
+        try {
+            // This deliberately removes the notification from the shade; it is
+            // not a silent/retain notification operation.
+            cancelNotification(sbn.key)
+        } catch (_: SecurityException) {
+            // Android may revoke listener access while the service is connected.
+        } catch (_: IllegalArgumentException) {
+            // The notification may disappear before cancellation is processed.
+        }
+    }
+
+    companion object {
+        private const val PREFS_NAME = "focusgate_settings"
+        private const val KEY_FILTER_ENABLED = "mute_blocked_app_notifications"
+        private const val KEY_END_AT = "session_end_at"
+        private const val KEY_MODE = "focus_mode"
+        private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
+        private const val KEY_ALLOWED = "allowed_packages"
+        private const val KEY_APP_LIST_MODE = "app_list_mode"
+        private const val MODE_STUDY = "study"
+        private const val MODE_STRICT = "strict"
+        private const val MODE_ALLOW_LIST = "allow"
+        private const val MODE_BLOCK_LIST = "block"
+    }
+}

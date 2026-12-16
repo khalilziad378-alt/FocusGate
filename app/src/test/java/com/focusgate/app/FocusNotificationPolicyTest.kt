@@ -1,0 +1,69 @@
+package com.focusgate.app
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FocusNotificationPolicyTest {
+    private val essential = setOf("com.android.phone", "com.android.settings")
+
+    @Test
+    fun disabledOrInactiveFilterKeepsNotifications() {
+        assertFalse(policy(enabled = false, active = true, packageName = "com.example.social"))
+        assertFalse(policy(enabled = true, active = false, packageName = "com.example.social"))
+    }
+
+    @Test
+    fun allowListSuppressesOnlyPackagesOutsideSelection() {
+        assertTrue(
+            FocusNotificationPolicy.shouldSuppress(
+                packageName = "com.example.social",
+                ownPackage = "com.focusgate.app",
+                selectedPackages = setOf("com.example.reader"),
+                blockSelectedPackages = false,
+                essentialPackages = essential,
+                enabled = true,
+                sessionActive = true
+            )
+        )
+        assertFalse(
+            FocusNotificationPolicy.shouldSuppress(
+                packageName = "com.example.reader",
+                ownPackage = "com.focusgate.app",
+                selectedPackages = setOf("com.example.reader"),
+                blockSelectedPackages = false,
+                essentialPackages = essential,
+                enabled = true,
+                sessionActive = true
+            )
+        )
+    }
+
+    @Test
+    fun blockListSuppressesOnlySelectedPackages() {
+        assertTrue(policy(enabled = true, active = true, packageName = "com.example.social", blockSelected = true))
+        assertFalse(policy(enabled = true, active = true, packageName = "com.example.reader", blockSelected = true))
+    }
+
+    @Test
+    fun essentialAndFocusGateNotificationsAreNeverSuppressed() {
+        assertFalse(policy(enabled = true, active = true, packageName = "com.android.phone"))
+        assertFalse(policy(enabled = true, active = true, packageName = "com.android.settings"))
+        assertFalse(policy(enabled = true, active = true, packageName = "com.focusgate.app"))
+    }
+
+    private fun policy(
+        enabled: Boolean,
+        active: Boolean,
+        packageName: String,
+        blockSelected: Boolean = false
+    ): Boolean = FocusNotificationPolicy.shouldSuppress(
+        packageName = packageName,
+        ownPackage = "com.focusgate.app",
+        selectedPackages = if (blockSelected) setOf("com.example.social") else setOf("com.example.reader"),
+        blockSelectedPackages = blockSelected,
+        essentialPackages = essential,
+        enabled = enabled,
+        sessionActive = active
+    )
+}

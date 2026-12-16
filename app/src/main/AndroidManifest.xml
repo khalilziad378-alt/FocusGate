@@ -54,6 +54,15 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Visible focus session countdown and notification" />
         </service>
         <service
+            android:name=".FocusGateNotificationListenerService"
+            android:label="حظر إشعارات التطبيقات أثناء التركيز"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <service
             android:name=".FocusBlockAccessibilityService"
             android:label="@string/focus_block_accessibility_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
