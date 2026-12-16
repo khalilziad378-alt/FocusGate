@@ -32,6 +32,8 @@ class UsageLimitsActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var enabledCheck: CheckBox
     private lateinit var list: LinearLayout
+    private lateinit var searchInput: EditText
+    private var allApps: List<AppItem> = emptyList()
 
     private data class AppItem(val packageName: String, val label: String)
 
@@ -98,9 +100,34 @@ class UsageLimitsActivity : Activity() {
         accessCard.addView(enabledCheck)
         content.addView(accessCard)
 
+        val searchCard = card()
+        searchCard.addView(TextView(this).apply {
+            text = "ابحث عن تطبيق"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            setPadding(0, 0, 0, dp(7))
+        })
+        searchInput = EditText(this).apply {
+            hint = "اكتب اسم التطبيق..."
+            textSize = 13f
+            singleLine = true
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            background = rounded(surface, border)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderApps() }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+        }
+        searchCard.addView(searchInput, LinearLayout.LayoutParams(-1, dp(46)))
+        content.addView(searchCard)
+
         val listCard = card()
         listCard.addView(TextView(this).apply {
-            text = "التطبيقات"
+            text = "التطبيقات وحدودها"
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
@@ -123,13 +150,21 @@ class UsageLimitsActivity : Activity() {
     }
 
     private fun renderApps() {
+        if (!::list.isInitialized) return
+        if (allApps.isEmpty()) allApps = loadApps()
         list.removeAllViews()
-        val apps = loadApps()
+        val query = if (::searchInput.isInitialized) searchInput.text.toString().trim() else ""
+        val apps = allApps.filter { it.label.contains(query, ignoreCase = true) }
         if (apps.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = "لم يتم العثور على تطبيقات قابلة للتشغيل."
+            val empty = TextView(this).apply {
+                text = if (query.isBlank()) "لم يتم العثور على تطبيقات قابلة للتشغيل."
+                else "لا توجد نتائج مطابقة لبحثك."
+                textSize = 12f
                 setTextColor(secondaryText)
-            })
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(18), dp(12), dp(18))
+            }
+            list.addView(empty)
             return
         }
         val currentLimits = UsageLimitManager.all(this).associateBy { it.packageName }
@@ -137,24 +172,36 @@ class UsageLimitsActivity : Activity() {
             val existing = currentLimits[app.packageName] ?: AppUsageLimit(app.packageName)
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(4), dp(9), dp(4), dp(9))
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+                background = rounded(surface, border)
             }
-            row.addView(TextView(this).apply {
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(TextView(this).apply {
                 text = app.label
                 textSize = 14f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            titleRow.addView(TextView(this).apply {
+                text = if (existing.minutesPerDay > 0 || existing.launchesPerDay > 0) "مخصص" else "بلا حد"
+                textSize = 10f
+                setTextColor(if (existing.minutesPerDay > 0 || existing.launchesPerDay > 0) accent else secondaryText)
             })
+            row.addView(titleRow)
             val fields = LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(8), 0, dp(7))
             }
-            val minutesInput = numberField("دقائق/يوم", existing.minutesPerDay)
-            val launchesInput = numberField("مرات فتح/يوم", existing.launchesPerDay)
+            val minutesInput = numberField("دقائق في اليوم", existing.minutesPerDay)
+            val launchesInput = numberField("مرات فتح في اليوم", existing.launchesPerDay)
             fields.addView(minutesInput, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(6) })
             fields.addView(launchesInput, LinearLayout.LayoutParams(0, dp(46), 1f))
             row.addView(fields)
-            row.addView(button("حفظ حد التطبيق", false) {
+            row.addView(button("حفظ حدود التطبيق", false) {
                 val minutes = minutesInput.text.toString().toIntOrNull() ?: 0
                 val launches = launchesInput.text.toString().toIntOrNull() ?: 0
                 if (minutes !in 0..1440 || launches !in 0..500) {
@@ -172,9 +219,11 @@ class UsageLimitsActivity : Activity() {
                 }
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 refreshStatus()
+                renderApps()
             })
-            list.addView(row)
-            list.addView(View(this).apply { setBackgroundColor(border) }, LinearLayout.LayoutParams(-1, dp(1)))
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.bottomMargin = dp(8)
+            list.addView(row, lp)
         }
     }
 
