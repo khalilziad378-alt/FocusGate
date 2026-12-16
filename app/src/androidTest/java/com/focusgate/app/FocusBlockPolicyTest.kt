@@ -251,7 +251,7 @@ class FocusBlockPolicyTest {
         try {
             instrumentation.waitForIdleSync()
             assertNotNull(findText(activity.window.decorView, "وضع التركيز"))
-            assertNotNull(findText(activity.window.decorView, "تفعيل مؤقت بومودورو"))
+            assertEquals(null, findText(activity.window.decorView, "تفعيل مؤقت بومودورو"))
             assertNotNull(findEditText(activity.window.decorView, "اكتب العدد هنا"))
             assertNotNull(findText(activity.window.decorView, "ثوانٍ"))
             assertNotNull(findText(activity.window.decorView, "دقائق"))
@@ -325,15 +325,15 @@ class FocusBlockPolicyTest {
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
             instrumentation.waitForIdleSync()
-            val toggle = findText(activity.window.decorView, "تفعيل مؤقت بومودورو") as? android.widget.CheckBox
+            val toggle = findText(activity.window.decorView, "تفعيل مؤقت بومودورو")
             val regularDuration = findEditText(activity.window.decorView, "اكتب العدد هنا")
             val focusDuration = findEditText(activity.window.decorView, "تركيز")
-            assertNotNull("Pomodoro toggle should be visible", toggle)
-            assertNotNull("Regular duration should be available outside Pomodoro", regularDuration)
+            assertEquals("Pomodoro is the dedicated study mode", null, toggle)
+            assertNotNull("Regular duration field should exist in the hierarchy", regularDuration)
             assertNotNull("Pomodoro focus duration should be available", focusDuration)
+            assertEquals("Regular duration must be hidden in Pomodoro mode", View.GONE, regularDuration!!.visibility)
 
             instrumentation.runOnMainSync {
-                toggle!!.isChecked = true
                 focusDuration!!.setText("40")
                 findEditText(activity.window.decorView, "راحة")!!.setText("8")
                 findEditText(activity.window.decorView, "جولات")!!.setText("3")
@@ -389,7 +389,7 @@ class FocusBlockPolicyTest {
         try {
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
-                (findText(main.window.decorView, "تفعيل مؤقت بومودورو") as android.widget.CheckBox).isChecked = true
+                assertEquals(null, findText(main.window.decorView, "تفعيل مؤقت بومودورو"))
                 findEditText(main.window.decorView, "تركيز")!!.setText("40")
                 findEditText(main.window.decorView, "راحة")!!.setText("8")
                 findEditText(main.window.decorView, "جولات")!!.setText("3")
