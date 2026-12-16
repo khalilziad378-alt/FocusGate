@@ -158,10 +158,14 @@ class SettingsActivity : Activity() {
         content.addView(section("الصلاحيات والخدمات"))
         val permissions = card()
         val accessibilityEnabled = isAccessibilityBlockingEnabled()
+        val accessibilityConnected = prefs.getBoolean("accessibility_service_connected", false)
         permissions.addView(settingRow(
             "خدمة حظر التطبيقات",
-            if (accessibilityEnabled) "الخدمة مفعّلة. تعمل عند استخدام أوضاع الحظر وحدود مرات الفتح."
-            else "الخدمة غير مفعّلة. يلزم تشغيلها يدويًا من إعدادات إمكانية الوصول.",
+            when {
+                accessibilityEnabled && accessibilityConnected -> "الإذن ممنوح والخدمة متصلة حاليًا."
+                accessibilityEnabled -> "الإذن ظاهر كمفعّل، لكن الخدمة لم تؤكد اتصالها بعد. راجع قيود البطارية."
+                else -> "الخدمة غير مفعّلة. يلزم تشغيلها يدويًا من إعدادات إمكانية الوصول."
+            },
             if (accessibilityEnabled) "مراجعة الإذن" else "تفعيل الخدمة"
         ) { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) })
         permissions.addView(separator())
