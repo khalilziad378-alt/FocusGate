@@ -437,6 +437,5 @@ class ScheduledStartActivity : Activity() {
         private const val KEY_POMODORO_ROUNDS = "pomodoro_rounds"
         private const val KEY_POMODORO_CURRENT_ROUND = "pomodoro_current_round"
         private const val KEY_POMODORO_IS_BREAK = "pomodoro_is_break"
-        private const val KEY_DURATION = "session_duration_minutes"
     }
 }
