@@ -26,12 +26,12 @@ class ScheduledStartActivity : Activity() {
     private var vpnStartAccepted = false
     private var startHandled = false
     private var dark = true
-    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
-    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
-    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
-    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
-    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
-    private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
+    private val bg get() = FocusPalette.background(dark)
+    private val surface get() = FocusPalette.surface(dark)
+    private val primaryText get() = FocusPalette.primaryText(dark)
+    private val secondaryText get() = FocusPalette.secondaryText(dark)
+    private val accent get() = FocusPalette.accent(dark)
+    private val border get() = FocusPalette.border(dark)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,8 +89,7 @@ class ScheduledStartActivity : Activity() {
             setPadding(dp(18), dp(18), dp(18), dp(18))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                if (dark) intArrayOf(0xFF263D68.toInt(), 0xFF1B2941.toInt())
-                else intArrayOf(0xFFDCE7FF.toInt(), 0xFFF0F4FF.toInt())
+                FocusPalette.chartGradient(dark)
             ).apply { cornerRadius = dp(22).toFloat() }
         }
         hero.addView(TextView(this).apply {
@@ -148,7 +147,7 @@ class ScheduledStartActivity : Activity() {
             text = if (accessibilityOk) "صلاحية حظر التطبيقات: جاهزة أو غير مطلوبة لهذا الوضع."
             else "تحتاج إلى تفعيل خدمة إمكانية الوصول قبل بدء الحظر."
             textSize = 11f
-            setTextColor(if (accessibilityOk) secondaryText else 0xFFD69A42.toInt())
+            setTextColor(if (accessibilityOk) secondaryText else FocusPalette.WARNING)
             setPadding(0, dp(5), 0, 0)
         })
         if (item.blockedDomains.isNotEmpty()) {
