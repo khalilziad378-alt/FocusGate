@@ -167,7 +167,7 @@ class FocusSessionService : Service() {
         )
         val pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
-        return builder
+        builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(
                 if (prefs.getBoolean("pomodoro_enabled", false)) {
