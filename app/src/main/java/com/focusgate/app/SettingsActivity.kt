@@ -113,6 +113,12 @@ class SettingsActivity : Activity() {
 
         content.addView(section("الصوت والتنبيهات"))
         val soundCard = card()
+        val soundStatus = TextView(this).apply {
+            text = "لم يتم اختبار صوت FocusGate بعد."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(4), 0, dp(8))
+        }
         val soundSwitch = Switch(this).apply {
             text = "أصوات الجلسة"
             textSize = 14f
@@ -120,12 +126,21 @@ class SettingsActivity : Activity() {
             isChecked = prefs.getBoolean("focus_sounds_enabled", true)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean("focus_sounds_enabled", checked).apply()
-                if (checked) FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW)
+                if (checked) {
+                    soundStatus.text = "جارٍ اختبار الصوت..."
+                    FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW) { success, message ->
+                        soundStatus.text = message
+                        soundStatus.setTextColor(if (success) 0xFF2E7D63.toInt() else 0xFFB45345.toInt())
+                    }
+                } else {
+                    soundStatus.text = "أصوات الجلسة متوقفة."
+                    soundStatus.setTextColor(secondaryText)
+                }
             }
         }
         soundCard.addView(soundSwitch)
         soundCard.addView(TextView(this).apply {
-            text = "تنبيه قصير عند بدء الجلسة، والانتقال بين التركيز والراحة، وعند اكتمال الجلسة. لا يحتاج إلى ملفات صوتية أو اتصال بالإنترنت."
+            text = "تنبيه مختلف عند البداية والراحة والعودة للتركيز واكتمال الجلسة. يستخدم التطبيق توليدًا محليًا للصوت ولا يحتاج إلى اتصال بالإنترنت."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
@@ -135,12 +150,18 @@ class SettingsActivity : Activity() {
             text = "تجربة الصوت"
             setOnClickListener {
                 if (soundSwitch.isChecked) {
-                    FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW)
+                    soundStatus.text = "جارٍ اختبار الصوت..."
+                    FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW) { success, message ->
+                        soundStatus.text = message
+                        soundStatus.setTextColor(if (success) 0xFF2E7D63.toInt() else 0xFFB45345.toInt())
+                    }
                 } else {
-                    Toast.makeText(this@SettingsActivity, "فعّل أصوات الجلسة أولًا.", Toast.LENGTH_SHORT).show()
+                    soundStatus.text = "فعّل أصوات الجلسة أولًا."
+                    soundStatus.setTextColor(0xFFB45345.toInt())
                 }
             }
         })
+        soundCard.addView(soundStatus)
         content.addView(soundCard)
 
         content.addView(section("الصلاحيات والخدمات"))
