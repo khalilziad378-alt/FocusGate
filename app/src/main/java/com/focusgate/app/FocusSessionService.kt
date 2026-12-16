@@ -161,7 +161,10 @@ class FocusSessionService : Service() {
     }
 
     private fun buildNotification(time: String): Notification {
-        val open = Intent(this, MainActivity::class.java)
+        val open = Intent(
+            this,
+            if (isStrictSession()) CommitmentHomeActivity::class.java else MainActivity::class.java
+        )
         val pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stopPending = if (isStrictSession()) {
             val requestExit = Intent(this, MainActivity::class.java)
