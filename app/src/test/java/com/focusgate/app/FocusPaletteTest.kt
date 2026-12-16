@@ -20,8 +20,12 @@ class FocusPaletteTest {
                 contrastRatio(FocusPalette.secondaryText(dark), background) >= 4.5
             )
             assertTrue(
-                "Primary accent must meet WCAG AA contrast in dark=$dark",
-                contrastRatio(FocusPalette.accent(dark), background) >= 4.5
+                "Primary accent text must meet WCAG AA contrast on cards in dark=$dark",
+                contrastRatio(FocusPalette.accent(dark), FocusPalette.surface(dark)) >= 4.5
+            )
+            assertTrue(
+                "Primary button text must meet WCAG AA contrast in dark=$dark",
+                contrastRatio(0xFFFFFFFF.toInt(), FocusPalette.primaryButton(dark)) >= 4.5
             )
         }
     }
