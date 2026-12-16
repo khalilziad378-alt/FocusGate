@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.ToneGenerator
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -150,7 +151,7 @@ object FocusSoundController {
 
             if (track.state != AudioTrack.STATE_INITIALIZED) {
                 track.release()
-                deliver(onResult, false, "تعذر تهيئة مخرج الصوت في Android.")
+                playToneGeneratorFallback(context, cue, onResult)
                 return
             }
 
@@ -162,8 +163,7 @@ object FocusSoundController {
             )
             if (written != samples.size) {
                 track.release()
-                val detail = if (written < 0) "رمز الخطأ $written" else "تمت كتابة جزء من الصوت فقط"
-                deliver(onResult, false, "فشل تجهيز الصوت: $detail.")
+                playToneGeneratorFallback(context, cue, onResult)
                 return
             }
 
@@ -174,7 +174,7 @@ object FocusSoundController {
             if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
                 activeTracks.remove(track)
                 track.release()
-                deliver(onResult, false, "لم يبدأ Android تشغيل مسار الصوت.")
+                playToneGeneratorFallback(context, cue, onResult)
                 return
             }
 
@@ -194,12 +194,80 @@ object FocusSoundController {
                 activeTracks.remove(track)
                 try { track.release() } catch (_: Exception) {}
             }
+            playToneGeneratorFallback(context, cue, onResult)
+        }
+    }
+
+    /**
+     * Device-native fallback for phones whose PCM AudioTrack cannot initialize
+     * at the requested format. It uses Android's built-in media tone generator
+     * and keeps the same four semantic cues.
+     */
+    private fun playToneGeneratorFallback(
+        context: Context,
+        cue: Cue,
+        onResult: ((Boolean, String) -> Unit)?
+    ) {
+        val generator = try {
+            ToneGenerator(AudioManager.STREAM_MUSIC, 82)
+        } catch (error: Exception) {
             deliver(
                 onResult,
                 false,
-                "تعذر تشغيل الصوت: ${error.javaClass.simpleName}."
+                "تعذر تشغيل الصوت عبر AudioTrack أو مولّد نغمات Android: ${error.javaClass.simpleName}."
+            )
+            return
+        }
+
+        val pattern = when (cue) {
+            Cue.START, Cue.PREVIEW -> listOf(
+                ToneGenerator.TONE_PROP_ACK to 170,
+                ToneGenerator.TONE_PROP_ACK to 230
+            )
+            Cue.BREAK -> listOf(ToneGenerator.TONE_PROP_BEEP to 360)
+            Cue.FOCUS -> listOf(
+                ToneGenerator.TONE_PROP_PROMPT to 180,
+                ToneGenerator.TONE_PROP_PROMPT to 240
+            )
+            Cue.COMPLETE -> listOf(
+                ToneGenerator.TONE_PROP_ACK to 140,
+                ToneGenerator.TONE_PROP_ACK to 140,
+                ToneGenerator.TONE_PROP_ACK to 300
             )
         }
+
+        fun playTone(index: Int) {
+            if (index >= pattern.size) {
+                worker.postDelayed({
+                    try { generator.release() } catch (_: Exception) {}
+                    deliver(
+                        onResult,
+                        true,
+                        "تم تشغيل النغمة البديلة من مولّد Android. تحقق من سماعها عبر السماعة أو البلوتوث."
+                    )
+                }, 100L)
+                return
+            }
+
+            val (toneType, durationMs) = pattern[index]
+            val started = try {
+                generator.startTone(toneType, durationMs)
+            } catch (_: Exception) {
+                false
+            }
+            if (!started) {
+                try { generator.release() } catch (_: Exception) {}
+                deliver(onResult, false, "تعذر بدء النغمة البديلة في Android. تحقق من مستوى صوت الوسائط ومخرج الصوت.")
+                return
+            }
+
+            worker.postDelayed({
+                try { generator.stopTone() } catch (_: Exception) {}
+                playTone(index + 1)
+            }, durationMs + 90L)
+        }
+
+        playTone(0)
     }
 
     private fun createSamples(cue: Cue): ShortArray {
