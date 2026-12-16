@@ -61,6 +61,46 @@ object FocusSoundController {
         }
     }
 
+    /**
+     * Plays every session cue in order so users can check the full sound set
+     * from Settings without waiting for an actual focus session.
+     */
+    fun playSessionSoundDemo(
+        context: Context,
+        onResult: ((success: Boolean, message: String) -> Unit)? = null
+    ) {
+        val appContext = context.applicationContext
+        val enabled = appContext.getSharedPreferences(
+            "focusgate_settings",
+            Context.MODE_PRIVATE
+        ).getBoolean("focus_sounds_enabled", true)
+
+        if (!enabled) {
+            deliver(onResult, false, "أصوات الجلسة متوقفة من الإعدادات.")
+            return
+        }
+
+        val cues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.COMPLETE)
+        worker.post {
+            fun playCue(index: Int) {
+                playOnWorker(appContext, cues[index]) { success, message ->
+                    if (!success) {
+                        deliver(onResult, false, message)
+                    } else if (index == cues.lastIndex) {
+                        deliver(
+                            onResult,
+                            true,
+                            "تم إرسال نغمات البداية والاستراحة والعودة للتركيز والانتهاء. تحقق من مستوى صوت الوسائط ومخرج الصوت."
+                        )
+                    } else {
+                        worker.postDelayed({ playCue(index + 1) }, 900L)
+                    }
+                }
+            }
+            playCue(0)
+        }
+    }
+
     private fun playOnWorker(
         context: Context,
         cue: Cue,
