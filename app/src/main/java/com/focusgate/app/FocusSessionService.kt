@@ -108,7 +108,7 @@ class FocusSessionService : Service() {
             return START_NOT_STICKY
         }
         val remaining = endAt - System.currentTimeMillis()
-        val seconds = remaining / 1000L
+        val seconds = remaining.coerceAtLeast(0L) / 1000L
         val time = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
         startForeground(NOTIFICATION_ID, buildNotification(time))
         handler.removeCallbacks(tick)
