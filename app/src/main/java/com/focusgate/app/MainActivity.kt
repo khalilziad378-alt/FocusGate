@@ -59,12 +59,12 @@ class MainActivity : Activity() {
     private var screenReady = false
     private var phaseBoundaryCheck: Runnable? = null
 
-    private val bg get() = if (dark) 0xFF171C24.toInt() else 0xFFF3F1EB.toInt()
-    private val surface get() = if (dark) 0xFF222A35.toInt() else 0xFFFAF9F5.toInt()
-    private val primaryText get() = if (dark) 0xFFE8EAF0.toInt() else 0xFF29313D.toInt()
-    private val secondaryText get() = if (dark) 0xFFB5BBC6.toInt() else 0xFF68717D.toInt()
-    private val accent get() = if (dark) 0xFF9BAFD0.toInt() else 0xFF526B91.toInt()
-    private val line get() = if (dark) 0xFF394451.toInt() else 0xFFE4E0D8.toInt()
+    private val bg get() = FocusPalette.background(dark)
+    private val surface get() = FocusPalette.surface(dark)
+    private val primaryText get() = FocusPalette.primaryText(dark)
+    private val secondaryText get() = FocusPalette.secondaryText(dark)
+    private val accent get() = FocusPalette.accent(dark)
+    private val line get() = FocusPalette.border(dark)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         dark = ThemeMode.isDark(this)
