@@ -303,10 +303,17 @@ class WebsiteBlockerActivity : Activity() {
         if (!::listContainer.isInitialized) return
         val domains = getDomains().sorted()
         val active = prefs.getBoolean(KEY_VPN_ACTIVE, false)
-        statusLabel.text = if (active) "حظر المواقع يعمل" else "حظر المواقع متوقف"
-        statusLabel.setTextColor(if (active) FocusPalette.success(dark) else secondaryText)
         val seen = prefs.getInt(KEY_DNS_QUERIES, 0)
         val blocked = prefs.getInt(KEY_DNS_BLOCKED, 0)
+        statusLabel.text = when {
+            !active -> "حظر المواقع متوقف"
+            seen == 0 -> "اتصال الحظر نشط · لم يُختبر بعد"
+            blocked == 0 -> "اتصال الحظر نشط · لم يرصد طلبًا محظورًا بعد"
+            else -> "اتصال الحظر نشط · حُظرت $blocked طلبات DNS"
+        }
+        statusLabel.setTextColor(
+            if (active && blocked > 0) FocusPalette.success(dark) else secondaryText
+        )
         val privateDnsMode = try {
             Settings.Global.getString(contentResolver, "private_dns_mode").orEmpty()
         } catch (_: Exception) {
