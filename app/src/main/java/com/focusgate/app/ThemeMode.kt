@@ -47,7 +47,12 @@ internal object FocusPalette {
         intArrayOf(0xFFE2EFEC.toInt(), 0xFFF6FAF8.toInt())
     }
 
-    const val SUCCESS = 0xFF247A4C.toInt()
-    const val WARNING = 0xFFB4691E.toInt()
-    const val DANGER = 0xFFA8383B.toInt()
+    fun success(dark: Boolean) =
+        if (dark) 0xFF6FCF9A.toInt() else 0xFF247A4C.toInt()
+
+    fun warning(dark: Boolean) =
+        if (dark) 0xFFE6B46B.toInt() else 0xFF9A560B.toInt()
+
+    fun danger(dark: Boolean) =
+        if (dark) 0xFFF08F93.toInt() else 0xFFA8383B.toInt()
 }
