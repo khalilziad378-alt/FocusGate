@@ -79,9 +79,14 @@ class FocusBlockPolicyTest {
             }
             assertEquals(XmlPullParser.START_TAG, event)
             val androidNs = "http://schemas.android.com/apk/res/android"
-            assertEquals(
-                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-                parser.getAttributeIntValue(androidNs, "accessibilityEventTypes", 0)
+            val eventTypes = parser.getAttributeIntValue(androidNs, "accessibilityEventTypes", 0)
+            assertTrue(
+                "The service must receive foreground-window state events",
+                eventTypes and AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED != 0
+            )
+            assertTrue(
+                "The service must receive window-list changes as a fallback",
+                eventTypes and AccessibilityEvent.TYPE_WINDOWS_CHANGED != 0
             )
             assertFalse(
                 "The service must not be able to read screen contents",
@@ -205,7 +210,10 @@ class FocusBlockPolicyTest {
             instrumentation.waitForIdleSync()
             assertNotNull(findText(activity.window.decorView, "وضع التركيز"))
             assertNotNull(findText(activity.window.decorView, "تفعيل مؤقت بومودورو"))
-            assertNotNull(findEditText(activity.window.decorView, "أدخل المدة بالدقائق"))
+            assertNotNull(findEditText(activity.window.decorView, "اكتب العدد هنا"))
+            assertNotNull(findText(activity.window.decorView, "ثوانٍ"))
+            assertNotNull(findText(activity.window.decorView, "دقائق"))
+            assertNotNull(findText(activity.window.decorView, "ساعات"))
             assertNotNull("Study mode selector should be visible", findText(activity.window.decorView, "مذاكرة"))
             assertNotNull("Block mode selector should be visible", findText(activity.window.decorView, "حظر"))
             assertNotNull("Commitment mode selector should be visible", findText(activity.window.decorView, "التزام"))
@@ -216,11 +224,35 @@ class FocusBlockPolicyTest {
             instrumentation.waitForIdleSync()
             assertEquals("determined", prefs.getString("focus_mode", "study"))
             assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
+            assertEquals(null, findText(activity.window.decorView, "🍅 تقنية بومودورو"))
+
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "التزام")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals("strict", prefs.getString("focus_mode", "study"))
+            assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
+
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "المذاكرة")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals("study", prefs.getString("focus_mode", "study"))
+            assertNotNull(findText(activity.window.decorView, "🍅 تقنية بومودورو"))
         } finally {
             activity.finish()
             prefs.edit().putString("focus_mode", oldMode).putLong("session_end_at", oldEnd).commit()
             instrumentation.waitForIdleSync()
         }
+    }
+
+    @Test
+    fun durationUnitControlsPreserveExactSeconds() {
+        assertEquals(45, SessionDuration.parse("45", "seconds"))
+        assertEquals(45, SessionDuration.parse("0.75", "minutes"))
+        assertEquals(45, SessionDuration.parse("0.0125", "hours"))
+        assertEquals("0.75", SessionDuration.convertInput(45, "minutes"))
+        assertEquals("0.0125", SessionDuration.convertInput(45, "hours"))
     }
 
     @Test
@@ -237,7 +269,7 @@ class FocusBlockPolicyTest {
         try {
             instrumentation.waitForIdleSync()
             val toggle = findText(activity.window.decorView, "تفعيل مؤقت بومودورو") as? android.widget.CheckBox
-            val regularDuration = findEditText(activity.window.decorView, "أدخل المدة بالدقائق")
+            val regularDuration = findEditText(activity.window.decorView, "اكتب العدد هنا")
             val focusDuration = findEditText(activity.window.decorView, "تركيز")
             assertNotNull("Pomodoro toggle should be visible", toggle)
             assertNotNull("Regular duration should be available outside Pomodoro", regularDuration)
@@ -347,6 +379,8 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "خدمة حظر التطبيقات"))
             assertNotNull(findText(activity.window.decorView, "إدارة المواقع"))
             assertNotNull(findText(activity.window.decorView, "إعدادات الإشعارات"))
+            assertNotNull(findText(activity.window.decorView, "أصوات الجلسة"))
+            assertNotNull(findText(activity.window.decorView, "تجربة الصوت"))
         } finally {
             activity.finish()
             instrumentation.waitForIdleSync()
@@ -371,6 +405,7 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "إضافة إلى قائمة الحظر"))
             assertNotNull(findText(activity.window.decorView, "حظر المواقع متوقف"))
             assertNotNull(findText(activity.window.decorView, "قائمتك فارغة"))
+            assertNotNull(findText(activity.window.decorView, "طلبات DNS التي وصلت للنفق"))
         } finally {
             activity.finish()
             prefs.edit().putBoolean("site_vpn_active", oldActive).putStringSet("blocked_sites", oldDomains).commit()
@@ -423,6 +458,7 @@ class FocusBlockPolicyTest {
             val profile = FocusProfileStore.createFromCurrent(context, "اختبار بومودورو")
                 .copy(
                     appListMode = "block",
+                    durationSeconds = 47,
                     pomodoroEnabled = true,
                     focusMinutes = 40,
                     breakMinutes = 8,
@@ -435,6 +471,7 @@ class FocusBlockPolicyTest {
             val saved = FocusProfileStore.all(context).firstOrNull { it.id == profile.id }
             assertNotNull(saved)
             assertEquals("block", saved!!.appListMode)
+            assertEquals(47, saved.durationSeconds)
             assertEquals(40, saved.focusMinutes)
             assertEquals(8, saved.breakMinutes)
             assertEquals(3, saved.rounds)
