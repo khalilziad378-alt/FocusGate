@@ -6,10 +6,14 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
 import android.net.VpnService
 import android.view.Gravity
+import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
@@ -21,6 +25,13 @@ class ScheduledStartActivity : Activity() {
     private var continuingWithoutVpn = false
     private var vpnStartAccepted = false
     private var startHandled = false
+    private var dark = true
+    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
+    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
+    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
+    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
+    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
+    private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,18 +43,178 @@ class ScheduledStartActivity : Activity() {
             return
         }
 
+        dark = prefs.getBoolean("dark_theme", true)
+        buildScheduleScreen(profile!!)
+
+    }
+
+    private fun buildScheduleScreen(item: FocusProfile) {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(22))
+            setBackgroundColor(bg)
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        scroll.addView(content, android.view.ViewGroup.LayoutParams(-1, -2))
+
+        content.addView(TextView(this).apply {
+            text = "FOCUSGATE"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
             gravity = Gravity.CENTER
-            setPadding(dp(24), dp(24), dp(24), dp(24))
-            addView(TextView(this@ScheduledStartActivity).apply {
-                text = "موعد جلسة FocusGate"
-                textSize = 22f
-                gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(4))
+        })
+        content.addView(TextView(this).apply {
+            text = "حان وقت التركيز"
+            textSize = 25f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            gravity = Gravity.CENTER
+        })
+        content.addView(TextView(this).apply {
+            text = "موعد جلسة مجدولة"
+            textSize = 12f
+            setTextColor(secondaryText)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(17))
+        })
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (dark) intArrayOf(0xFF263D68.toInt(), 0xFF1B2941.toInt())
+                else intArrayOf(0xFFDCE7FF.toInt(), 0xFFF0F4FF.toInt())
+            ).apply { cornerRadius = dp(22).toFloat() }
+        }
+        hero.addView(TextView(this).apply {
+            text = item.name
+            textSize = 21f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        val modeName = when (item.mode) {
+            "determined" -> "وضع الحظر"
+            "strict" -> "وضع الالتزام"
+            else -> "وضع المذاكرة"
+        }
+        hero.addView(TextView(this).apply {
+            text = modeName
+            textSize = 12f
+            setTextColor(accent)
+            setPadding(0, dp(5), 0, dp(12))
+        })
+        val planned = if (item.pomodoroEnabled) {
+            item.focusMinutes * item.rounds + item.breakMinutes * (item.rounds - 1)
+        } else item.durationMinutes
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        details.addView(detailTile("المدة الكاملة", planned.toString() + " دقيقة"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        details.addView(detailTile("التطبيقات", if (item.mode == MODE_STUDY) "غير محظورة" else item.allowedPackages.size.toString() + " محدد"), LinearLayout.LayoutParams(0, -2, 1f))
+        hero.addView(details)
+        if (item.pomodoroEnabled) {
+            hero.addView(TextView(this).apply {
+                text = item.focusMinutes.toString() + " تركيز · " + item.breakMinutes + " راحة · " + item.rounds + " جولات"
+                textSize = 11f
+                setTextColor(secondaryText)
+                setPadding(0, dp(10), 0, 0)
             })
         }
-        setContentView(content)
-        content.post { showStartPrompt() }
+        val heroLp = LinearLayout.LayoutParams(-1, -2)
+        heroLp.bottomMargin = dp(14)
+        content.addView(hero, heroLp)
+
+        val permissions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = rounded(surface, border)
+        }
+        permissions.addView(TextView(this).apply {
+            text = "قبل البدء"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        val accessibilityOk = item.mode == MODE_STUDY || isAccessibilityBlockingEnabled()
+        permissions.addView(TextView(this).apply {
+            text = if (accessibilityOk) "صلاحية حظر التطبيقات: جاهزة أو غير مطلوبة لهذا الوضع."
+            else "تحتاج إلى تفعيل خدمة إمكانية الوصول قبل بدء الحظر."
+            textSize = 11f
+            setTextColor(if (accessibilityOk) secondaryText else 0xFFD69A42.toInt())
+            setPadding(0, dp(5), 0, 0)
+        })
+        if (item.blockedDomains.isNotEmpty() && item.mode != MODE_STUDY) {
+            permissions.addView(TextView(this).apply {
+                text = "يتضمن هذا الملف حظر " + item.blockedDomains.size + " نطاقًا، وقد يطلب Android موافقة VPN."
+                textSize = 11f
+                setTextColor(secondaryText)
+                setPadding(0, dp(5), 0, 0)
+            })
+        }
+        val permissionLp = LinearLayout.LayoutParams(-1, -2)
+        permissionLp.bottomMargin = dp(14)
+        content.addView(permissions, permissionLp)
+
+        val start = Button(this).apply {
+            styleButton(this, true)
+            text = "تأكيد وبدء الجلسة"
+            setOnClickListener { showStartPrompt() }
+        }
+        content.addView(start, LinearLayout.LayoutParams(-1, dp(52)))
+        val cancel = Button(this).apply {
+            styleButton(this, false)
+            text = "تجاهل هذا الموعد"
+            setOnClickListener { finish() }
+        }
+        val cancelLp = LinearLayout.LayoutParams(-1, dp(48))
+        cancelLp.topMargin = dp(8)
+        content.addView(cancel, cancelLp)
+
+        page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        setContentView(page)
+    }
+
+    private fun detailTile(label: String, value: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(10), dp(9), dp(10), dp(9))
+        background = rounded(bg, border)
+        addView(TextView(this@ScheduledStartActivity).apply {
+            text = label
+            textSize = 10f
+            setTextColor(secondaryText)
+        })
+        addView(TextView(this@ScheduledStartActivity).apply {
+            text = value
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            setPadding(0, dp(3), 0, 0)
+        })
+    }
+
+    private fun rounded(color: Int, stroke: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(15).toFloat()
+        setStroke(dp(1), stroke)
+    }
+
+    private fun styleButton(button: Button, primary: Boolean) {
+        button.apply {
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
+            background = rounded(if (primary) accent else surface, if (primary) accent else border)
+            stateListAnimator = null
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+        }
     }
 
     private fun showStartPrompt() {
