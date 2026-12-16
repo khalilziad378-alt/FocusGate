@@ -194,7 +194,7 @@ class VpnDnsBlockService : VpnService() {
         val isBlocked = BlockedDomain.matches(question.first, blocked)
         val totalQueries = dnsQueries.incrementAndGet()
         if (isBlocked) dnsBlocked.incrementAndGet()
-        if (isBlocked || totalQueries % 4L == 0L) persistDnsCounters()
+        if (isBlocked || totalQueries % 4L == 0L) persistDnsCounters(force = isBlocked)
 
         val dnsResponse = if (isBlocked) {
             createNameError(query, question.second)
