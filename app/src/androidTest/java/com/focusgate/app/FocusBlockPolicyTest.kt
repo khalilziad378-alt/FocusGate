@@ -186,6 +186,14 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "وضع التركيز"))
             assertNotNull(findText(activity.window.decorView, "تفعيل مؤقت بومودورو"))
             assertNotNull(findEditText(activity.window.decorView, "أدخل المدة بالدقائق"))
+            assertNotNull("Study mode selector should be visible", findText(activity.window.decorView, "مذاكرة"))
+            assertNotNull("Block mode selector should be visible", findText(activity.window.decorView, "حظر"))
+            assertNotNull("Commitment mode selector should be visible", findText(activity.window.decorView, "التزام"))
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "حظر")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals("determined", prefs.getString("focus_mode", "study"))
             assertEquals(null, findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
         } finally {
             activity.finish()
