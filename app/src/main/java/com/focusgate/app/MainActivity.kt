@@ -943,6 +943,7 @@ class MainActivity : Activity() {
      * next deadline instead of marking the whole session as stopped early.
      */
     private fun waitForSessionServiceBoundary(attempt: Int = 0) {
+        if (phaseBoundaryCheck != null) return
         val end = prefs.getLong(KEY_END_AT, 0L)
         if (end <= 0L) {
             phaseBoundaryCheck = null
