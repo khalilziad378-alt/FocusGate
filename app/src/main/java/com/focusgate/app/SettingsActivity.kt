@@ -213,7 +213,7 @@ class SettingsActivity : Activity() {
         }
         val notificationCard = card()
         val notificationSwitch = Switch(this).apply {
-            text = "إخفاء إشعارات التطبيقات المحظورة"
+            text = "تأجيل إشعارات التطبيقات المحظورة"
             textSize = 14f
             setTextColor(primaryText)
             isChecked = prefs.getBoolean("mute_blocked_app_notifications", false) && notificationAccessGranted
@@ -238,7 +238,7 @@ class SettingsActivity : Activity() {
         notificationCard.addView(notificationSwitch)
         notificationCard.addView(TextView(this).apply {
             text = if (notificationAccessGranted) {
-                "عند تفعيل الخيار، يخفي FocusGate إشعارات التطبيقات التي تحظرها سياسة الجلسة أثناء الجلسة فقط. لا يستخدم إذن عدم الإزعاج، ولا يمس إشعارات الهاتف والطوارئ والتطبيقات الأساسية."
+                "عند تفعيل الخيار، يؤجل FocusGate إشعارات التطبيقات التي تحظرها سياسة الجلسة حتى انتهاء الجلسة، ثم يعيد Android إظهارها. لا يستخدم إذن عدم الإزعاج، ولا يمس إشعارات الهاتف والطوارئ والتطبيقات الأساسية."
             } else {
                 "ميزة اختيارية تحتاج إذن «الوصول إلى الإشعارات» من Android. لا تحتاج إذن عدم الإزعاج. بعد منح الإذن، ارجع وفعّل المفتاح."
             }
@@ -248,7 +248,7 @@ class SettingsActivity : Activity() {
         })
         notificationCard.addView(settingRow(
             "إذن الوصول إلى الإشعارات",
-            if (notificationAccessGranted) "الإذن ممنوح. سيُستخدم فقط لإخفاء إشعارات التطبيقات المحظورة أثناء الجلسة عند تفعيل الخيار."
+            if (notificationAccessGranted) "الإذن ممنوح. سيُستخدم فقط لتأجيل إشعارات التطبيقات المحظورة حتى نهاية الجلسة عند تفعيل الخيار."
             else "الإذن غير ممنوح. لا يستطيع FocusGate تصفية إشعارات التطبيقات قبل موافقتك.",
             if (notificationAccessGranted) "مراجعة الإذن" else "منح الإذن"
         ) { openSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) })

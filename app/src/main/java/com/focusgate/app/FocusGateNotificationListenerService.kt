@@ -79,13 +79,14 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
         if (!shouldSuppress) return
 
         try {
-            // This deliberately removes the notification from the shade; it is
-            // not a silent/retain notification operation.
-            cancelNotification(sbn.key)
+            // Defer the notification only until the current session ends.
+            // Android posts it again when the snooze duration expires.
+            val remainingMillis = (sessionEndAt - System.currentTimeMillis()).coerceAtLeast(1L)
+            snoozeNotification(sbn.key, remainingMillis)
         } catch (_: SecurityException) {
             // Android may revoke listener access while the service is connected.
         } catch (_: IllegalArgumentException) {
-            // The notification may disappear before cancellation is processed.
+            // The notification may disappear before snoozing is processed.
         }
     }
 
