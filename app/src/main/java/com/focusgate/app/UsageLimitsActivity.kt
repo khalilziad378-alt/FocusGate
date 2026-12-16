@@ -39,8 +39,10 @@ class UsageLimitsActivity : Activity() {
     private data class AppItem(val packageName: String, val label: String)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         dark = ThemeMode.isDark(this)
+        setTheme(ThemeMode.themeResourceId(dark))
+        super.onCreate(savedInstanceState)
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScreen()
         renderApps()
@@ -51,6 +53,7 @@ class UsageLimitsActivity : Activity() {
         val systemDark = ThemeMode.isDark(this)
         val themeChanged = systemDark != dark
         dark = systemDark
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         if (themeChanged) {
             buildScreen()
