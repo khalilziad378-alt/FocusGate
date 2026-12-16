@@ -73,7 +73,7 @@ class FocusStatsActivity : Activity() {
             ).apply { cornerRadius = dp(22).toFloat() }
         }
         hero.addView(TextView(this).apply {
-            text = "وقت التركيز المسجل اليوم"
+            text = "مدة الجلسات المسجلة اليوم"
             textSize = 12f
             setTextColor(secondaryText)
         })
