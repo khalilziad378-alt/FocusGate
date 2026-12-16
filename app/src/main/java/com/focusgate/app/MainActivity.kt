@@ -52,6 +52,9 @@ class MainActivity : Activity() {
     private var activeMode = MODE_STUDY
     private var dark = false
     private var loadedSettingsSnapshot: String? = null
+    // Prevent listeners fired while the screen is being assembled from reading
+    // lateinit views that belong to a previous or not-yet-built view hierarchy.
+    private var screenReady = false
 
     private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
     private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
@@ -108,6 +111,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildScreen() {
+        screenReady = false
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(14))
@@ -405,7 +409,7 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     updatePomodoroSummary()
-                    if (::sessionButton.isInitialized && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) {
+                    if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) {
                         renderSession()
                     }
                 }
@@ -418,7 +422,7 @@ class MainActivity : Activity() {
         durationInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                if (::sessionButton.isInitialized && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
+                if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
@@ -433,7 +437,7 @@ class MainActivity : Activity() {
             pomoBreakInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
             pomoRoundsInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()
             updatePomodoroSummary()
-            if (::sessionButton.isInitialized && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
+            if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= System.currentTimeMillis()) renderSession()
         }
         pomodoroCheck.setOnCheckedChangeListener { _, _ -> updatePomodoroFields() }
         updatePomodoroFields()
@@ -546,6 +550,7 @@ class MainActivity : Activity() {
         }
         pageScroll.addView(root, ViewGroup.LayoutParams(-1, -2))
         setContentView(pageScroll)
+        screenReady = true
         updateModeInfo()
         renderSession()
     }
@@ -998,6 +1003,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderSession() {
+        if (!screenReady) return
         val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
         if (!active) {
             timer?.cancel()
