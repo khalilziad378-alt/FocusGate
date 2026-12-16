@@ -70,6 +70,9 @@ class FocusTimerRingView(context: Context) : View(context) {
         canvas.drawCircle(cx, cy, outerRadius, fillPaint)
         fillPaint.shader = null
 
+        val darkAppearance = ThemeMode.isDark(context)
+        trackPaint.color = if (darkAppearance) 0x664C756E else 0x557F9F98
+        innerPaint.color = if (darkAppearance) 0x1830403D else 0x18FFFFFF
         trackPaint.strokeWidth = stroke
         canvas.drawCircle(cx, cy, radius, trackPaint)
 
