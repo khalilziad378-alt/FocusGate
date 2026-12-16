@@ -53,9 +53,11 @@ internal object FocusBlockPolicy {
         ownPackage: String,
         selectedPackages: Set<String>,
         blockSelectedPackages: Boolean,
-        essentialPackages: Set<String> = emptySet()
+        essentialPackages: Set<String> = emptySet(),
+        restrictSystemManagementInCommitment: Boolean = false
     ): Boolean {
         if (packageName.isNullOrBlank()) return false
+        if (restrictSystemManagementInCommitment && isSystemManagementPackage(packageName)) return true
         if (isEssentialPackage(packageName, ownPackage, essentialPackages)) return false
         return if (blockSelectedPackages) {
             packageName in selectedPackages
@@ -63,6 +65,18 @@ internal object FocusBlockPolicy {
             packageName !in selectedPackages
         }
     }
+
+
+    /**
+     * In Commitment mode, block ordinary entry points for changing focus policy
+     * or uninstalling the app. Emergency calling and core system UI remain available.
+     */
+    private fun isSystemManagementPackage(packageName: String): Boolean = packageName in setOf(
+        "com.android.settings",
+        "com.google.android.settings",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller"
+    )
 
     fun shouldBlockForMode(
         mode: String,
