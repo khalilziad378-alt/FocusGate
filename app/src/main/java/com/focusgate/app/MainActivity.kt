@@ -703,9 +703,9 @@ class MainActivity : Activity() {
             isAllCaps = false
             setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
             background = GradientDrawable().apply {
-                setColor(if (primary) accent else surface)
+                setColor(if (primary) FocusPalette.primaryButton(dark) else surface)
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), if (primary) accent else line)
+                setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else line)
             }
             stateListAnimator = null
             elevation = if (primary) dp(2).toFloat() else 0f
@@ -1343,9 +1343,9 @@ class MainActivity : Activity() {
             button.isEnabled = prefs.getLong(KEY_END_AT, 0L) <= 0L
             button.setTextColor(if (isSelected) 0xFFFFFFFF.toInt() else accent)
             button.background = GradientDrawable().apply {
-                setColor(if (isSelected) accent else surface)
+                setColor(if (isSelected) FocusPalette.primaryButton(dark) else surface)
                 cornerRadius = dp(13).toFloat()
-                setStroke(dp(1), if (isSelected) accent else line)
+                setStroke(dp(1), if (isSelected) FocusPalette.primaryButton(dark) else line)
             }
             button.alpha = if (button.isEnabled) 1f else 0.62f
         }
