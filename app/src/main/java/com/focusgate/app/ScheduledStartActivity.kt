@@ -34,7 +34,10 @@ class ScheduledStartActivity : Activity() {
     private val border get() = FocusPalette.border(dark)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        dark = ThemeMode.isDark(this)
+        setTheme(ThemeMode.themeResourceId(dark))
         super.onCreate(savedInstanceState)
+        ThemeMode.applyWindow(this, dark)
         val profileId = intent.getStringExtra(FocusScheduleManager.EXTRA_PROFILE_ID)
         profile = FocusProfileStore.all(this).firstOrNull { it.id == profileId }
         if (profile == null) {
