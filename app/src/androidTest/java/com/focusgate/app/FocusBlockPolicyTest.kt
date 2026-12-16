@@ -321,7 +321,11 @@ class FocusBlockPolicyTest {
             }
             instrumentation.waitForIdleSync()
             assertEquals("strict", prefs.getString("focus_mode", "study"))
-            assertNotNull(findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة"))
+            assertEquals(
+                "Commitment mode opens its own dedicated screen, not the selectable app-list panel",
+                null,
+                findText(activity.window.decorView, "التطبيقات المسموح بها أثناء الجلسة")
+            )
 
             instrumentation.runOnMainSync {
                 modeStrip.getChildAt(0).performClick()
