@@ -127,6 +127,14 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun scheduleBootReceiverIsNotExportedToOtherApplications() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val component = ComponentName(context, FocusScheduleBootReceiver::class.java)
+        val info = context.packageManager.getReceiverInfo(component, PackageManager.MATCH_ALL)
+        assertFalse("Boot/time receiver must not accept external app broadcasts", info.exported)
+    }
+
+    @Test
     fun settingsAndWebsiteManagementScreensAreRegistered() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.packageManager.getActivityInfo(
