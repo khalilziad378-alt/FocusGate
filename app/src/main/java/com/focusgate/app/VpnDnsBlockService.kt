@@ -227,10 +227,17 @@ class VpnDnsBlockService : VpnService() {
             if (!protect(socket)) return null
             socket.soTimeout = DNS_TIMEOUT_MS
             val resolver = InetAddress.getByName(UPSTREAM_DNS)
-            socket.send(DatagramPacket(query, query.size, resolver, DNS_PORT))
+            // Connect the protected UDP socket to the selected resolver so the
+            // kernel rejects datagrams from unrelated source addresses/ports.
+            socket.connect(resolver, DNS_PORT)
+            socket.send(DatagramPacket(query, query.size))
             val buffer = ByteArray(4096)
             val response = DatagramPacket(buffer, buffer.size)
             socket.receive(response)
+            if (response.length < 12) return null
+            // A resolver response must match the transaction ID and have QR=1.
+            if (response.data[0] != query[0] || response.data[1] != query[1]) return null
+            if ((response.data[2].toInt() and 0x80) == 0) return null
             response.data.copyOf(response.length)
         } catch (_: Exception) {
             null
