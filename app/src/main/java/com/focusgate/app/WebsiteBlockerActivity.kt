@@ -8,7 +8,6 @@ import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
@@ -20,45 +19,31 @@ import android.widget.Toast
 class WebsiteBlockerActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var dark = true
-    private val bg get() = FocusPalette.background(dark)
-    private val surface get() = FocusPalette.surface(dark)
-    private val primaryText get() = FocusPalette.primaryText(dark)
-    private val secondaryText get() = FocusPalette.secondaryText(dark)
-    private val accent get() = FocusPalette.accent(dark)
-    private val border get() = FocusPalette.border(dark)
+    private val bg get() = if (dark) 0xFF101827.toInt() else 0xFFF3F6FC.toInt()
+    private val surface get() = if (dark) 0xFF1D293B.toInt() else 0xFFFFFFFF.toInt()
+    private val primaryText get() = if (dark) 0xFFF2F5FA.toInt() else 0xFF17213A.toInt()
+    private val secondaryText get() = if (dark) 0xFFB2BED0.toInt() else 0xFF596579.toInt()
+    private val accent get() = if (dark) 0xFF91ACFF.toInt() else 0xFF355CDE.toInt()
+    private val border get() = if (dark) 0xFF344258.toInt() else 0xFFE3E9F2.toInt()
     private lateinit var domainInput: EditText
     private lateinit var listContainer: LinearLayout
     private lateinit var statusLabel: TextView
-    private lateinit var diagnosticLabel: TextView
-    private lateinit var countLabel: TextView
     private lateinit var toggleButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        dark = ThemeMode.isDark(this)
-        setTheme(ThemeMode.themeResourceId(dark))
         super.onCreate(savedInstanceState)
-        ThemeMode.applyWindow(this, dark)
-        prefs.edit().putBoolean("dark_theme", dark).apply()
+        dark = prefs.getBoolean("dark_theme", true)
         buildScreen()
     }
 
     override fun onResume() {
         super.onResume()
-        val systemDark = ThemeMode.isDark(this)
-        val themeChanged = systemDark != dark
-        dark = systemDark
-        ThemeMode.applyWindow(this, dark)
-        prefs.edit().putBoolean("dark_theme", dark).apply()
-        if (themeChanged) buildScreen()
         if (::statusLabel.isInitialized) refreshList()
     }
 
     private fun buildScreen() {
         val scrollPage = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(22))
-        }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scrollPage.addView(content, android.view.ViewGroup.LayoutParams(-1, -2))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -68,55 +53,25 @@ class WebsiteBlockerActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(Button(this).apply {
-            styleButton(this, false)
-            text = "رجوع"
-            setOnClickListener { finish() }
-        })
+        val back = Button(this).apply { styleButton(this, false); text = "رجوع"; setOnClickListener { finish() } }
+        header.addView(back)
         content.addView(header)
+
         content.addView(TextView(this).apply {
-            text = "أدر المواقع التي تريد إبعادها عن جلسات التركيز."
+            text = "أضف اسم النطاق الذي تريد منعه، مثل example.com. سيشمل الحظر النطاقات الفرعية أيضًا."
             textSize = 13f
             setTextColor(secondaryText)
-            setPadding(0, dp(5), 0, dp(15))
+            setPadding(0, dp(7), 0, dp(14))
         })
 
         val statusCard = card()
-        val statusTop = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        statusLabel = TextView(this).apply {
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(primaryText)
-        }
-        statusTop.addView(statusLabel, LinearLayout.LayoutParams(0, -2, 1f))
-        countLabel = TextView(this).apply {
-            textSize = 11f
-            setTextColor(accent)
-            setPadding(dp(9), dp(5), dp(9), dp(5))
-            background = rounded(FocusPalette.accentSurface(dark), accent)
-        }
-        statusTop.addView(countLabel)
-        statusCard.addView(statusTop)
-        statusCard.addView(TextView(this).apply {
-            text = "يعمل الحظر عبر VPN محلي على طلبات DNS القياسية، وليس على محتوى صفحات الويب."
-            textSize = 11f
-            setTextColor(secondaryText)
-            setPadding(0, dp(6), 0, dp(5))
-        })
-        diagnosticLabel = TextView(this).apply {
-            textSize = 11f
-            setTextColor(secondaryText)
-            setPadding(0, 0, 0, dp(10))
-        }
-        statusCard.addView(diagnosticLabel)
+        statusLabel = TextView(this).apply { textSize = 14f; setTextColor(primaryText) }
+        statusCard.addView(statusLabel)
         toggleButton = Button(this).apply {
             styleButton(this, true)
             setOnClickListener { toggleVpn() }
         }
-        statusCard.addView(toggleButton, matchHeight(48))
+        statusCard.addView(toggleButton, matchHeight(50))
         content.addView(statusCard)
 
         val entryCard = card()
@@ -126,14 +81,8 @@ class WebsiteBlockerActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         })
-        entryCard.addView(TextView(this).apply {
-            text = "اكتب النطاق الأساسي مثل example.com؛ سيشمل الحظر نطاقاته الفرعية."
-            textSize = 11f
-            setTextColor(secondaryText)
-            setPadding(0, dp(4), 0, dp(8))
-        })
         domainInput = EditText(this).apply {
-            hint = "example.com"
+            hint = "example.com أو https://example.com/path"
             textSize = 14f
             isSingleLine = true
             setTextColor(primaryText)
@@ -144,71 +93,31 @@ class WebsiteBlockerActivity : Activity() {
         }
         entryCard.addView(domainInput, matchHeight(48))
         val addButton = Button(this).apply {
-            styleButton(this, true)
+            styleButton(this, false)
             text = "إضافة إلى قائمة الحظر"
             setOnClickListener { addDomain() }
         }
         entryCard.addView(addButton, matchHeight(46))
-        val entryLp = LinearLayout.LayoutParams(-1, -2)
-        entryLp.topMargin = dp(2)
-        content.addView(entryCard, entryLp)
+        content.addView(entryCard)
 
         val listCard = card()
-        val listHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        listHeader.addView(TextView(this).apply {
-            text = "قائمة المواقع"
+        listCard.addView(TextView(this).apply {
+            text = "المواقع المحظورة"
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        listHeader.addView(TextView(this).apply {
-            text = "يمكنك حذف أي نطاق لاحقًا"
-            textSize = 10f
-            setTextColor(secondaryText)
+            setPadding(0, 0, 0, dp(8))
         })
-        listCard.addView(listHeader)
-        listContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(8), 0, 0)
-        }
+        listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         listCard.addView(listContainer)
         content.addView(listCard)
 
-        val privacyCard = card()
-        privacyCard.addView(TextView(this).apply {
-            text = "الخصوصية وحدود الحظر"
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(primaryText)
-        })
-        privacyCard.addView(TextView(this).apply {
-            text = "تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1). لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. الحظر لا يستطيع رؤية DNS-over-HTTPS داخل بعض المتصفحات، أو DNS-over-TLS، أو طلبات DNS التي تستخدم IPv6، أو الاتصال المباشر بعنوان IP. نمرر حركة IPv6 العادية حتى لا ينقطع الإنترنت، لذلك يجب أن يمر DNS عبر خادم IPv4 المحلي حتى تتم تصفيته. عند عدم مرور الطلبات إلى النفق، راجع DNS الخاص في Android وخيار DNS الآمن داخل المتصفح."
+        content.addView(TextView(this).apply {
+            text = "الخصوصية والحدود: يعمل الحظر محليًا على الجهاز عبر VPN من Android. تُرسل طلبات DNS غير المحظورة فقط إلى Cloudflare (1.1.1.1)، ولا يقرأ التطبيق محتوى الصفحات أو يسجل سجل التصفح. قد تتجاوز بعض المتصفحات أو التطبيقات الحظر عند استخدام DNS مشفّر خاص بها (مثل DNS-over-HTTPS) أو الاتصال بعنوان IP مباشر. قد تحتاج إلى تعطيل وضع DNS الخاص الصارم في Android حتى تصل طلبات DNS إلى عامل التصفية. ولتصفح المواقع المسموح بها أثناء جلسة التركيز، أضف المتصفح إلى قائمة التطبيقات المسموح بها في الشاشة الرئيسية."
             textSize = 11f
             setTextColor(secondaryText)
-            setPadding(0, dp(5), 0, 0)
+            setPadding(dp(2), dp(5), dp(2), dp(12))
         })
-        privacyCard.addView(TextView(this).apply {
-            text = "للاختبار الفعلي: أوقف DNS الخاص في Android مؤقتًا، وأوقف خيار Secure DNS داخل المتصفح. هذان المساران المشفّران قد يتجاوزان مرشح DNS المحلي."
-            textSize = 11f
-            setTextColor(secondaryText)
-            setPadding(0, dp(8), 0, dp(6))
-        })
-        privacyCard.addView(Button(this).apply {
-            styleButton(this, false)
-            text = "فتح إعدادات الشبكة وDNS الخاص"
-            textSize = 11f
-            setOnClickListener {
-                try {
-                    startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-                } catch (_: Exception) {
-                    startActivity(Intent(Settings.ACTION_SETTINGS))
-                }
-            }
-        }, matchHeight(44))
-        content.addView(privacyCard)
 
         setContentView(scrollPage)
         refreshList()
@@ -294,90 +203,51 @@ class WebsiteBlockerActivity : Activity() {
         } catch (_: Exception) {
             Toast.makeText(this, "تعذر بدء خدمة حظر المواقع. تحقق من عدم تشغيل VPN آخر.", Toast.LENGTH_LONG).show()
         }
-        listOf(350L, 900L, 1_800L, 3_000L).forEach { delay ->
-            statusLabel.postDelayed({ refreshList() }, delay)
-        }
+        statusLabel.postDelayed({ refreshList() }, 700)
     }
 
     private fun refreshList() {
         if (!::listContainer.isInitialized) return
         val domains = getDomains().sorted()
         val active = prefs.getBoolean(KEY_VPN_ACTIVE, false)
-        statusLabel.text = if (active) "حظر المواقع يعمل" else "حظر المواقع متوقف"
-        statusLabel.setTextColor(if (active) FocusPalette.success(dark) else secondaryText)
-        val seen = prefs.getInt(KEY_DNS_QUERIES, 0)
-        val blocked = prefs.getInt(KEY_DNS_BLOCKED, 0)
-        val privateDnsMode = try {
-            Settings.Global.getString(contentResolver, "private_dns_mode").orEmpty()
-        } catch (_: Exception) {
-            ""
+        statusLabel.text = if (active) {
+            "الحالة: حظر المواقع مفعّل"
+        } else {
+            "الحالة: الحظر متوقف"
         }
-        val privateDnsMayBypass = privateDnsMode == "hostname" || privateDnsMode == "opportunistic"
-        diagnosticLabel.text = when {
-            !active -> "بعد التفعيل، افتح الموقع المحظور من جديد لمراقبة طلبات DNS."
-            seen == 0 -> "النفق يعمل، لكن لم يرصد طلب DNS بعد. قد يستخدم الهاتف أو المتصفح DNS مشفّرًا يتجاوز هذا النوع من الحظر."
-            else -> "طلبات DNS التي وصلت للنفق: $seen · طلبات حُظرت: $blocked. جرّب فتح الموقع في تبويب جديد بعد التفعيل."
-        } + if (active && privateDnsMayBypass) {
-            "\nملاحظة: إعداد DNS الخاص في Android قد يتجاوز التصفية المحلية."
-        } else ""
-        countLabel.text = domains.size.toString() + " موقع"
         toggleButton.text = if (active) "إيقاف حظر المواقع" else "تفعيل حظر المواقع"
         toggleButton.isEnabled = active || domains.isNotEmpty()
-        toggleButton.alpha = if (toggleButton.isEnabled) 1f else 0.5f
 
         listContainer.removeAllViews()
         if (domains.isEmpty()) {
-            val empty = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(14), dp(18), dp(14), dp(18))
-                background = rounded(bg, border)
-            }
-            empty.addView(TextView(this).apply {
-                text = "قائمتك فارغة"
-                textSize = 14f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(primaryText)
-            })
-            empty.addView(TextView(this).apply {
-                text = "أضف أول نطاق لتبدأ إدارة المواقع المشتتة."
-                textSize = 11f
+            listContainer.addView(TextView(this).apply {
+                text = "لم تضف أي مواقع بعد."
+                textSize = 13f
                 setTextColor(secondaryText)
-                setPadding(0, dp(4), 0, 0)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(15), 0, dp(15))
             })
-            listContainer.addView(empty)
         }
         domains.forEach { domain ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(11), dp(9), dp(7), dp(9))
-                background = rounded(bg, border)
+                setPadding(dp(8), dp(6), dp(4), dp(6))
+                background = rounded(surface, border)
             }
-            val details = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-            }
-            details.addView(TextView(this@WebsiteBlockerActivity).apply {
+            row.addView(TextView(this).apply {
                 text = domain
                 textSize = 14f
-                setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
-            })
-            details.addView(TextView(this@WebsiteBlockerActivity).apply {
-                text = "يشمل النطاقات الفرعية"
-                textSize = 10f
-                setTextColor(secondaryText)
-                setPadding(0, dp(2), 0, 0)
-            })
-            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(Button(this).apply {
                 styleButton(this, false)
                 text = "حذف"
-                textSize = 11f
+                textSize = 12f
                 setOnClickListener { removeDomain(domain) }
             })
             val params = LinearLayout.LayoutParams(-1, -2)
-            params.bottomMargin = dp(7)
+            params.bottomMargin = dp(6)
             listContainer.addView(row, params)
         }
     }
@@ -396,7 +266,7 @@ class WebsiteBlockerActivity : Activity() {
         button.apply {
             isAllCaps = false
             setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = rounded(if (primary) FocusPalette.primaryButton(dark) else surface, if (primary) FocusPalette.primaryButton(dark) else border)
+            background = rounded(if (primary) accent else surface, if (primary) accent else border)
             stateListAnimator = null
             setPadding(dp(12), dp(5), dp(12), dp(5))
         }
@@ -417,8 +287,6 @@ class WebsiteBlockerActivity : Activity() {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
         private const val KEY_VPN_ACTIVE = "site_vpn_active"
-        private const val KEY_DNS_QUERIES = "site_dns_queries"
-        private const val KEY_DNS_BLOCKED = "site_dns_blocked"
         private const val REQUEST_VPN_PERMISSION = 5200
     }
 }

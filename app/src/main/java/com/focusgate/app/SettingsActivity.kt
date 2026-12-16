@@ -163,6 +163,7 @@ class SettingsActivity : Activity() {
                         soundStatus.setTextColor(if (success) FocusPalette.success(dark) else FocusPalette.danger(dark))
                     }
                 } else {
+                    FocusSoundController.stopAll()
                     soundStatus.text = "أصوات الجلسة متوقفة."
                     soundStatus.setTextColor(secondaryText)
                 }
@@ -170,7 +171,7 @@ class SettingsActivity : Activity() {
         }
         soundCard.addView(soundSwitch)
         soundCard.addView(TextView(this).apply {
-            text = "تنبيه مختلف عند البداية والراحة والعودة للتركيز واكتمال الجلسة. زر التجربة يشغّل النغمات الأربع بالتتابع. الصوت يُولّد محليًا ولا يحتاج إلى إنترنت."
+            text = "تنبيه مختلف عند البداية والراحة والعودة للتركيز واكتمال الجلسة. زر التجربة يشغّل النغمات الأربع بالتتابع، ولا يعلن اكتمالها إلا بعد انتهاء مسار التشغيل برمجيًا. الصوت محلي ولا يحتاج إلى إنترنت."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))

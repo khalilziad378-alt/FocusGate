@@ -9,22 +9,28 @@ import android.media.ToneGenerator
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Generates a few short, original PCM cues locally.
+ * Generates short local session cues.
  *
- * AudioTrack is used instead of ToneGenerator because the app needs distinct,
- * testable session cues rather than telephony/DTMF tones. Playback and track
- * cleanup happen on a dedicated worker thread, never on the UI thread.
+ * Playback is serialized on a worker thread. AudioTrack is kept alive until
+ * playbackHeadPosition confirms that all PCM frames have been consumed.
+ * ToneGenerator is a fallback for devices where AudioTrack cannot start.
+ *
+ * A successful callback means Android accepted playback and the app observed
+ * completion. It cannot prove that the speaker/headset was physically audible.
  */
 object FocusSoundController {
     enum class Cue { START, BREAK, FOCUS, COMPLETE, PREVIEW }
 
     private const val SAMPLE_RATE = 22_050
-    private const val GAP_MS = 45
-    private const val OUTPUT_GAIN = 0.78f
+    private const val GAP_MS = 55
+    private const val OUTPUT_GAIN = 0.96f
+    private const val POLL_INTERVAL_MS = 25L
+    private const val COMPLETION_TIMEOUT_EXTRA_MS = 2_000L
 
     private data class Note(
         val frequencyHz: Double,
@@ -35,107 +41,169 @@ object FocusSoundController {
     private val workerThread = HandlerThread("FocusGate-Audio").apply { start() }
     private val worker = Handler(workerThread.looper)
     private val main = Handler(Looper.getMainLooper())
-    private val activeTracks = mutableSetOf<AudioTrack>()
 
-    /**
-     * The callback reports whether Android accepted and started the PCM stream.
-     * It cannot prove that a speaker/headset is physically audible.
-     */
+    private var activeTrack: AudioTrack? = null
+    private var activeTrackPoll: Runnable? = null
+    private var activeTrackCallback: ((Boolean, String) -> Unit)? = null
+
+    private var activeTone: ToneGenerator? = null
+    private var activeToneCallback: ((Boolean, String) -> Unit)? = null
+    private var activeDemoCallback: ((Boolean, String) -> Unit)? = null
+    private var demoGeneration = 0L
+
+    /** Start one cue. A newer request replaces any cue that is still playing. */
     fun play(
         context: Context,
         cue: Cue,
         onResult: ((success: Boolean, message: String) -> Unit)? = null
     ) {
         val appContext = context.applicationContext
-        val enabled = appContext.getSharedPreferences(
-            "focusgate_settings",
-            Context.MODE_PRIVATE
-        ).getBoolean("focus_sounds_enabled", true)
-
-        if (!enabled) {
-            deliver(onResult, false, "أصوات الجلسة متوقفة من الإعدادات.")
-            return
-        }
-
         worker.post {
-            playOnWorker(appContext, cue, onResult)
+            cancelDemo("استُبدلت تجربة الصوت بطلب تشغيل جديد.")
+            stopCurrentPlayback("استُبدلت النغمة بطلب أحدث.")
+            if (!soundsEnabled(appContext)) {
+                deliver(onResult, false, "أصوات الجلسة متوقفة من الإعدادات.")
+                return@post
+            }
+            playOnWorker(appContext, cue) { success, message ->
+                deliver(onResult, success, message)
+            }
         }
     }
 
-    /**
-     * Plays every session cue in order so users can check the full sound set
-     * from Settings without waiting for an actual focus session.
-     */
+    /** Play the four session cues sequentially and report only after completion. */
     fun playSessionSoundDemo(
         context: Context,
         onResult: ((success: Boolean, message: String) -> Unit)? = null
     ) {
         val appContext = context.applicationContext
-        val enabled = appContext.getSharedPreferences(
-            "focusgate_settings",
-            Context.MODE_PRIVATE
-        ).getBoolean("focus_sounds_enabled", true)
-
-        if (!enabled) {
-            deliver(onResult, false, "أصوات الجلسة متوقفة من الإعدادات.")
-            return
-        }
-
-        val cues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.COMPLETE)
         worker.post {
-            fun playCue(index: Int) {
-                val stillEnabled = appContext.getSharedPreferences(
-                    "focusgate_settings",
-                    Context.MODE_PRIVATE
-                ).getBoolean("focus_sounds_enabled", true)
-                if (!stillEnabled) {
-                    deliver(onResult, false, "تم إيقاف تجربة الصوت لأن أصوات الجلسة أُوقفت.")
+            cancelDemo("بدأ اختبار صوت جديد.")
+            stopCurrentPlayback("بدأ اختبار صوت جديد.")
+            if (!soundsEnabled(appContext)) {
+                deliver(onResult, false, "أصوات الجلسة متوقفة من الإعدادات.")
+                return@post
+            }
+
+            val token = ++demoGeneration
+            activeDemoCallback = onResult
+            val cues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.COMPLETE)
+
+            fun finishDemo(success: Boolean, message: String) {
+                if (token != demoGeneration) return
+                val callback = activeDemoCallback
+                activeDemoCallback = null
+                deliver(callback, success, message)
+            }
+
+            fun playNext(index: Int) {
+                if (token != demoGeneration) return
+                if (!soundsEnabled(appContext)) {
+                    finishDemo(false, "أُوقف اختبار الصوت لأن أصوات الجلسة أُوقفت.")
+                    return
+                }
+                if (index >= cues.size) {
+                    finishDemo(
+                        true,
+                        "اكتمل تشغيل النغمات الأربع برمجيًا. هذا يؤكد انتهاء مسار التشغيل، لكنه لا يثبت السماع الفعلي. افحص مستوى صوت الإشعارات والوسائط."
+                    )
                     return
                 }
 
                 playOnWorker(appContext, cues[index]) { success, message ->
+                    if (token != demoGeneration) return@playOnWorker
                     if (!success) {
-                        deliver(onResult, false, message)
-                    } else if (index == cues.lastIndex) {
-                        deliver(
-                            onResult,
-                            true,
-                            "تم إرسال نغمات البداية والاستراحة والعودة للتركيز والانتهاء. تحقق من مستوى صوت الوسائط ومخرج الصوت."
-                        )
+                        finishDemo(false, message)
                     } else {
-                        worker.postDelayed({ playCue(index + 1) }, 900L)
+                        worker.postDelayed({ playNext(index + 1) }, 350L)
                     }
                 }
             }
-            playCue(0)
+
+            playNext(0)
         }
+    }
+
+    /** Stop a running cue/demo immediately when the user disables session sounds. */
+    fun stopAll() {
+        worker.post {
+            cancelDemo("تم إيقاف اختبار الصوت.")
+            stopCurrentPlayback("تم إيقاف الصوت من الإعدادات.")
+        }
+    }
+
+    private fun soundsEnabled(context: Context): Boolean =
+        context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+            .getBoolean("focus_sounds_enabled", true)
+
+    private fun cancelDemo(message: String) {
+        demoGeneration++
+        val callback = activeDemoCallback
+        activeDemoCallback = null
+        if (callback != null) deliver(callback, false, message)
     }
 
     private fun playOnWorker(
         context: Context,
         cue: Cue,
-        onResult: ((Boolean, String) -> Unit)?
+        onFinished: ((Boolean, String) -> Unit)?
     ) {
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) <= 0) {
-            // Media can be muted while notification audio remains available.
-            playToneGeneratorFallback(context, cue, onResult)
+        if (!soundsEnabled(context)) {
+            onFinished?.invoke(false, "أصوات الجلسة متوقفة من الإعدادات.")
             return
         }
-
-        releaseActiveTracks()
 
         val samples = createSamples(cue)
         if (samples.isEmpty()) {
-            deliver(onResult, false, "تعذر إنشاء بيانات نغمة الاختبار.")
+            onFinished?.invoke(false, "تعذر إنشاء بيانات النغمة.")
             return
         }
 
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val streams = preferredStreams(audioManager)
+        if (streams.isEmpty()) {
+            onFinished?.invoke(
+                false,
+                "مستوى صوت الوسائط والإشعارات يساوي صفرًا. ارفع أحدهما ثم أعد الاختبار."
+            )
+            return
+        }
+
+        for (stream in streams) {
+            if (startAudioTrack(context, stream, samples, cue, onFinished)) return
+        }
+
+        playToneGeneratorFallback(streams, cue, onFinished)
+    }
+
+    /**
+     * Streams on the user's currently audible output. Prefer the stream with
+     * the higher relative volume instead of assuming MEDIA is always audible.
+     */
+    private fun preferredStreams(audioManager: AudioManager): List<Int> {
+        return listOf(AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_MUSIC)
+            .distinct()
+            .map { stream ->
+                val max = audioManager.getStreamMaxVolume(stream).coerceAtLeast(1)
+                val current = audioManager.getStreamVolume(stream)
+                Triple(stream, current, current.toFloat() / max.toFloat())
+            }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.third }
+            .map { it.first }
+    }
+
+    private fun startAudioTrack(
+        context: Context,
+        stream: Int,
+        samples: ShortArray,
+        cue: Cue,
+        onFinished: ((Boolean, String) -> Unit)?
+    ): Boolean {
         var track: AudioTrack? = null
         try {
             val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .setLegacyStreamType(stream)
                 .build()
             val format = AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -152,116 +220,158 @@ object FocusSoundController {
 
             if (track.state != AudioTrack.STATE_INITIALIZED) {
                 track.release()
-                playToneGeneratorFallback(context, cue, onResult)
-                return
+                return false
             }
 
-            val written = track.write(
-                samples,
-                0,
-                samples.size,
-                AudioTrack.WRITE_BLOCKING
-            )
+            val written = track.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
             if (written != samples.size) {
                 track.release()
-                playToneGeneratorFallback(context, cue, onResult)
-                return
+                return false
             }
 
             track.setVolume(OUTPUT_GAIN)
-            activeTracks.add(track)
+            activeTrack = track
+            activeTrackCallback = onFinished
             track.play()
 
             if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
-                activeTracks.remove(track)
-                track.release()
-                playToneGeneratorFallback(context, cue, onResult)
-                return
+                clearTrack(track)
+                return false
             }
 
-            val playingTrack = track
-            val durationMs = samples.size * 1_000L / SAMPLE_RATE
-            worker.postDelayed({
-                releaseTrack(playingTrack)
-            }, durationMs + 250L)
-
-            deliver(
-                onResult,
-                true,
-                "أرسل FocusGate نغمة الاختبار إلى صوت الوسائط. ارفع مستوى الوسائط إن لم تسمعها."
-            )
-        } catch (error: Exception) {
+            monitorTrack(context, cue, track, samples.size, stream)
+            return true
+        } catch (_: Exception) {
             if (track != null) {
-                activeTracks.remove(track)
-                try { track.release() } catch (_: Exception) {}
+                if (activeTrack === track) clearTrack(track)
+                else try { track.release() } catch (_: Exception) {}
             }
-            playToneGeneratorFallback(context, cue, onResult)
+            return false
         }
     }
 
     /**
-     * Device-native fallback for phones whose PCM AudioTrack cannot initialize
-     * at the requested format. It uses Android's built-in media tone generator
-     * and keeps the same four semantic cues.
+     * Poll the playback head rather than releasing the track after a guessed
+     * delay. The timeout is a failure path, not a success path.
      */
-    private fun playToneGeneratorFallback(
+    private fun monitorTrack(
         context: Context,
         cue: Cue,
-        onResult: ((Boolean, String) -> Unit)?
+        track: AudioTrack,
+        expectedFrames: Int,
+        stream: Int
     ) {
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val streams = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION)
-            .distinct()
-            .filter { audioManager.getStreamVolume(it) > 0 }
+        val startedAt = SystemClock.elapsedRealtime()
+        val expectedDuration = expectedFrames * 1_000L / SAMPLE_RATE
+        val poll = object : Runnable {
+            override fun run() {
+                if (activeTrack !== track) return
+
+                val playedFrames = track.playbackHeadPosition.toLong() and 0xffffffffL
+                if (playedFrames >= expectedFrames.toLong()) {
+                    val callback = activeTrackCallback
+                    clearTrack(track)
+                    callback?.invoke(
+                        true,
+                        "اكتمل تشغيل النغمة حتى آخر إطار عبر " + streamName(stream) + "."
+                    )
+                    return
+                }
+
+                val elapsed = SystemClock.elapsedRealtime() - startedAt
+                if (track.playState != AudioTrack.PLAYSTATE_PLAYING ||
+                    elapsed > expectedDuration + COMPLETION_TIMEOUT_EXTRA_MS
+                ) {
+                    clearTrack(track)
+                    playToneGeneratorFallback(
+                        preferredStreams(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager),
+                        cue,
+                        activeTrackCallback
+                    )
+                    return
+                }
+
+                worker.postDelayed(this, POLL_INTERVAL_MS)
+            }
+        }
+        activeTrackPoll = poll
+        worker.postDelayed(poll, POLL_INTERVAL_MS)
+    }
+
+    private fun clearTrack(track: AudioTrack) {
+        if (activeTrack !== track) {
+            try { track.release() } catch (_: Exception) {}
+            return
+        }
+        activeTrackPoll?.let { worker.removeCallbacks(it) }
+        activeTrackPoll = null
+        activeTrack = null
+        try {
+            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+        } catch (_: Exception) {}
+        try { track.release() } catch (_: Exception) {}
+    }
+
+    private fun playToneGeneratorFallback(
+        streams: List<Int>,
+        cue: Cue,
+        onFinished: ((Boolean, String) -> Unit)?
+    ) {
         if (streams.isEmpty()) {
-            deliver(onResult, false, "صوت الوسائط والإشعارات مغلق. ارفع أحدهما ثم أعد التجربة.")
+            onFinished?.invoke(false, "تعذر تشغيل AudioTrack، ولا يوجد مستوى صوت متاح للإشعارات أو الوسائط.")
             return
         }
 
         val pattern = when (cue) {
             Cue.START, Cue.PREVIEW -> listOf(
-                ToneGenerator.TONE_PROP_ACK to 170,
-                ToneGenerator.TONE_PROP_ACK to 230
+                ToneGenerator.TONE_PROP_ACK to 180,
+                ToneGenerator.TONE_PROP_ACK to 260
             )
-            Cue.BREAK -> listOf(ToneGenerator.TONE_PROP_BEEP to 360)
+            Cue.BREAK -> listOf(ToneGenerator.TONE_PROP_BEEP to 420)
             Cue.FOCUS -> listOf(
-                ToneGenerator.TONE_PROP_PROMPT to 180,
-                ToneGenerator.TONE_PROP_PROMPT to 240
+                ToneGenerator.TONE_PROP_PROMPT to 210,
+                ToneGenerator.TONE_PROP_PROMPT to 280
             )
             Cue.COMPLETE -> listOf(
-                ToneGenerator.TONE_PROP_ACK to 140,
-                ToneGenerator.TONE_PROP_ACK to 140,
-                ToneGenerator.TONE_PROP_ACK to 300
+                ToneGenerator.TONE_PROP_ACK to 160,
+                ToneGenerator.TONE_PROP_ACK to 160,
+                ToneGenerator.TONE_PROP_ACK to 340
             )
         }
 
-        fun playOnStream(streamIndex: Int) {
+        fun tryStream(streamIndex: Int) {
             if (streamIndex >= streams.size) {
-                deliver(
-                    onResult,
+                onFinished?.invoke(
                     false,
-                    "تعذر تهيئة مخرج الصوت في Android عبر صوت الوسائط أو الإشعارات. تحقق من مخرج الصوت ثم أعد تشغيل التطبيق."
+                    "فشل تشغيل النغمة عبر AudioTrack وToneGenerator. تحقق من الصوت ومخرج السماعة."
                 )
                 return
             }
 
+            val stream = streams[streamIndex]
             val generator = try {
-                ToneGenerator(streams[streamIndex], 90)
+                ToneGenerator(stream, 100)
             } catch (_: Exception) {
-                playOnStream(streamIndex + 1)
+                tryStream(streamIndex + 1)
                 return
             }
 
-            fun playTone(index: Int) {
+            activeTone = generator
+            activeToneCallback = onFinished
+
+            fun playStep(index: Int) {
+                if (activeTone !== generator) return
                 if (index >= pattern.size) {
                     worker.postDelayed({
+                        if (activeTone !== generator) return@postDelayed
+                        activeTone = null
+                        activeToneCallback = null
                         try { generator.release() } catch (_: Exception) {}
-                        deliver(
-                            onResult,
+                        onFinished?.invoke(
                             true,
-                            "شُغّلت النغمة عبر مخرج Android البديل. اختبر السماع من مكبر الهاتف ثم البلوتوث."
+                            "اكتمل تسلسل ToneGenerator عبر " + streamName(stream) + ". تحقق من السماع الفعلي على الهاتف."
                         )
-                    }, 100L)
+                    }, 120L)
                     return
                 }
 
@@ -271,42 +381,74 @@ object FocusSoundController {
                 } catch (_: Exception) {
                     false
                 }
+
                 if (!started) {
+                    if (activeTone === generator) {
+                        activeTone = null
+                        activeToneCallback = null
+                    }
                     try { generator.stopTone() } catch (_: Exception) {}
                     try { generator.release() } catch (_: Exception) {}
-                    playOnStream(streamIndex + 1)
+                    tryStream(streamIndex + 1)
                     return
                 }
 
                 worker.postDelayed({
+                    if (activeTone !== generator) return@postDelayed
                     try { generator.stopTone() } catch (_: Exception) {}
-                    playTone(index + 1)
-                }, durationMs + 90L)
+                    playStep(index + 1)
+                }, durationMs + 100L)
             }
 
-            playTone(0)
+            playStep(0)
         }
 
-        playOnStream(0)
+        tryStream(0)
     }
+
+    private fun stopCurrentPlayback(message: String) {
+        val track = activeTrack
+        val trackCallback = activeTrackCallback
+        if (track != null) {
+            clearTrack(track)
+            activeTrackCallback = null
+            trackCallback?.invoke(false, message)
+        } else {
+            activeTrackPoll?.let { worker.removeCallbacks(it) }
+            activeTrackPoll = null
+        }
+
+        val generator = activeTone
+        val toneCallback = activeToneCallback
+        if (generator != null) {
+            activeTone = null
+            activeToneCallback = null
+            try { generator.stopTone() } catch (_: Exception) {}
+            try { generator.release() } catch (_: Exception) {}
+            toneCallback?.invoke(false, message)
+        }
+    }
+
+    private fun streamName(stream: Int): String =
+        if (stream == AudioManager.STREAM_NOTIFICATION) "صوت الإشعارات" else "صوت الوسائط"
 
     private fun createSamples(cue: Cue): ShortArray {
         val notes = when (cue) {
             Cue.START, Cue.PREVIEW -> listOf(
-                Note(587.33, 125, 0.34),
-                Note(783.99, 175, 0.36)
+                Note(587.33, 145, 0.52),
+                Note(783.99, 195, 0.58)
             )
             Cue.BREAK -> listOf(
-                Note(493.88, 260, 0.30)
+                Note(493.88, 310, 0.48)
             )
             Cue.FOCUS -> listOf(
-                Note(659.25, 130, 0.32),
-                Note(587.33, 170, 0.32)
+                Note(659.25, 145, 0.50),
+                Note(587.33, 190, 0.50)
             )
             Cue.COMPLETE -> listOf(
-                Note(523.25, 145, 0.28),
-                Note(659.25, 145, 0.32),
-                Note(783.99, 260, 0.36)
+                Note(523.25, 155, 0.48),
+                Note(659.25, 155, 0.54),
+                Note(783.99, 290, 0.60)
             )
         }
 
@@ -318,8 +460,8 @@ object FocusSoundController {
 
         notes.forEachIndexed { index, note ->
             val count = noteSamples[index]
-            val attackSamples = (SAMPLE_RATE * 0.012).toInt().coerceAtLeast(1)
-            val releaseSamples = (SAMPLE_RATE * 0.040).toInt().coerceAtLeast(1)
+            val attackSamples = (SAMPLE_RATE * 0.014).toInt().coerceAtLeast(1)
+            val releaseSamples = (SAMPLE_RATE * 0.045).toInt().coerceAtLeast(1)
 
             for (i in 0 until count) {
                 val attack = (i.toDouble() / attackSamples).coerceIn(0.0, 1.0)
@@ -327,7 +469,7 @@ object FocusSoundController {
                 val envelope = minOf(attack, release)
                 val phase = 2.0 * PI * note.frequencyHz * i / SAMPLE_RATE
                 val fundamental = sin(phase)
-                val harmonic = sin(phase * 2.0) * 0.12
+                val harmonic = sin(phase * 2.0) * 0.10
                 val value = (fundamental + harmonic) * note.amplitude * envelope
                 output[cursor + i] = (value * Short.MAX_VALUE)
                     .toInt()
@@ -338,22 +480,6 @@ object FocusSoundController {
             if (index < notes.lastIndex) cursor += gapSamples
         }
         return output
-    }
-
-    private fun releaseActiveTracks() {
-        activeTracks.toList().forEach { releaseTrack(it) }
-    }
-
-    private fun releaseTrack(track: AudioTrack) {
-        activeTracks.remove(track)
-        try {
-            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
-        } catch (_: Exception) {
-        }
-        try {
-            track.release()
-        } catch (_: Exception) {
-        }
     }
 
     private fun deliver(

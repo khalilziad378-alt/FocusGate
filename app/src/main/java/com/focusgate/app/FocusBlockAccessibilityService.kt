@@ -2,170 +2,101 @@ package com.focusgate.app
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.Looper
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
-import java.util.concurrent.ConcurrentHashMap
+import android.view.inputmethod.InputMethodManager
 
 /**
- * Watches foreground package changes for active focus sessions and explicitly
- * enabled daily limits. It does not retrieve window content, text, passwords,
- * or screen hierarchy.
+ * Watches only foreground package changes while a focus session is active.
+ * It does not retrieve window content, text, passwords, or screen hierarchy.
  */
 class FocusBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedPackage: String? = null
     private var lastBlockedAt = 0L
-    @Volatile private var lastForegroundPackage: String? = null
-    private val handler = Handler(Looper.getMainLooper())
-    private val essentialPackages by lazy { EssentialAppPackages.resolve(this) }
-    private val usageWorker = HandlerThread("FocusGate-UsageStats").apply { start() }
-    private val usageWorkerHandler = Handler(usageWorker.looper)
-    private val usageChecksPending = ConcurrentHashMap.newKeySet<String>()
-
-    private val usageLimitPoller = object : Runnable {
-        override fun run() {
-            val target = lastForegroundPackage
-            if (!target.isNullOrBlank() && !isSafetyExempt(target)) {
-                checkDailyTimeLimitInBackground(target)
-            }
-            handler.postDelayed(this, USAGE_LIMIT_POLL_MS)
-        }
-    }
-
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putBoolean(KEY_SERVICE_CONNECTED, true).apply()
-        handler.removeCallbacks(usageLimitPoller)
-        handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
-    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val eventType = event?.eventType ?: return
-        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        ) return
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
-        val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
-        val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
-        val sessionMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, mode) ?: mode
-        val sessionActive = sessionMode != MODE_STUDY && endAt > 0L
+        val endAt = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getLong(KEY_END_AT, 0L)
+        if (endAt <= System.currentTimeMillis()) {
+            lastBlockedPackage = null
+            return
+        }
 
         val foregroundPackage = event.packageName?.toString() ?: return
-        if (foregroundPackage != lastForegroundPackage) {
-            lastForegroundPackage = foregroundPackage
-            UsageLimitManager.recordLaunch(applicationContext, foregroundPackage)
-        }
+        val allowedPackages = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()
 
-        val safetyExempt = isSafetyExempt(foregroundPackage)
-        val launchLimitBlocked = !safetyExempt &&
-            UsageLimitManager.isDailyLaunchLimitReached(applicationContext, foregroundPackage)
-        val selectedPackages: Set<String> = if (sessionMode == MODE_STRICT) {
-            CommitmentAllowedPackages.resolve(this)
-        } else {
-            sessionPrefs.getStringSet(KEY_ALLOWED, emptySet<String>())?.toSet() ?: emptySet()
-        }
-        // Commitment mode has a fixed role-based allowlist. It must not inherit
-        // a user-selected blocklist, which would accidentally leave other apps open.
-        val blockSelectedPackages = if (sessionMode == MODE_STRICT) false
-            else sessionPrefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) == MODE_BLOCK_LIST
-        val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlockFromSelection(
-            foregroundPackage,
-            packageName,
-            selectedPackages,
-            blockSelectedPackages,
-            essentialPackages
-        )
-
-        if (sessionBlocked || launchLimitBlocked) {
-            blockForegroundPackage(
+        if (!FocusBlockPolicy.shouldBlock(
                 foregroundPackage,
-                if (launchLimitBlocked) "بلوغ عدد مرات الفتح اليومي" else "جلسة التركيز"
+                packageName,
+                allowedPackages,
+                essentialPackages()
             )
-        } else {
+        ) {
             lastBlockedPackage = null
-            if (!safetyExempt) checkDailyTimeLimitInBackground(foregroundPackage)
+            return
         }
-    }
 
-    private fun checkDailyTimeLimitInBackground(target: String) {
-        if (!usageChecksPending.add(target)) return
-        usageWorkerHandler.post {
-            val reached = try {
-                UsageLimitManager.isDailyTimeLimitReached(applicationContext, target)
-            } catch (_: Exception) {
-                false
-            }
-            usageChecksPending.remove(target)
-            if (reached) {
-                handler.post {
-                    if (lastForegroundPackage == target && !isSafetyExempt(target)) {
-                        blockForegroundPackage(target, "بلوغ حد الوقت اليومي")
-                    }
-                }
-            }
-        }
-    }
-
-    private fun isSafetyExempt(target: String): Boolean =
-        FocusBlockPolicy.isSafetyExemptPackage(target, packageName, essentialPackages)
-
-    private fun blockForegroundPackage(target: String, reason: String) {
         val now = System.currentTimeMillis()
-        if (target == lastBlockedPackage && now - lastBlockedAt < DEBOUNCE_MS) return
+        if (foregroundPackage == lastBlockedPackage && now - lastBlockedAt < DEBOUNCE_MS) {
+            return
+        }
 
-        lastBlockedPackage = target
+        lastBlockedPackage = foregroundPackage
         lastBlockedAt = now
+
         Toast.makeText(
             applicationContext,
-            "تم إيقاف التطبيق بسبب $reason.",
+            "هذا التطبيق غير مسموح به أثناء جلسة التركيز",
             Toast.LENGTH_SHORT
         ).show()
-        // Prefer the accessibility global action. Fall back to Android's Home
-        // intent on vendors where the global action is not accepted.
-        val movedHome = performGlobalAction(GLOBAL_ACTION_HOME)
-        if (!movedHome) {
+        // Return to the launcher instead of closing or taking control of the other app.
+        performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    private fun essentialPackages(): Set<String> {
+        val packages = FocusBlockPolicy.essentialPackages.toMutableSet()
+
+        fun addResolvedPackage(intent: Intent) {
             try {
-                startActivity(
-                    Intent(Intent.ACTION_MAIN)
-                        .addCategory(Intent.CATEGORY_HOME)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+                packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName?.let(packages::add)
             } catch (_: Exception) {
-                Toast.makeText(applicationContext, "تعذر إرجاع التطبيق إلى الشاشة الرئيسية.", Toast.LENGTH_LONG).show()
+                // Keep the static essential package list if a role is unavailable.
             }
         }
+
+        addResolvedPackage(Intent(Settings.ACTION_SETTINGS))
+        addResolvedPackage(Intent(Intent.ACTION_DIAL))
+        addResolvedPackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+
+        // Keep every enabled input method available so the user can always type.
+        try {
+            val inputManager = getSystemService(InputMethodManager::class.java)
+            inputManager?.enabledInputMethodList?.forEach { method ->
+                packages.add(method.packageName)
+            }
+        } catch (_: Exception) {
+            val defaultIme = Settings.Secure.getString(
+                contentResolver,
+                Settings.Secure.DEFAULT_INPUT_METHOD
+            )?.substringBefore('/')
+            if (!defaultIme.isNullOrBlank()) packages.add(defaultIme)
+        }
+
+        return packages
     }
 
     override fun onInterrupt() {
         // No spoken or audible feedback is produced by this service.
     }
 
-    override fun onDestroy() {
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putBoolean(KEY_SERVICE_CONNECTED, false).apply()
-        handler.removeCallbacks(usageLimitPoller)
-        usageWorkerHandler.removeCallbacksAndMessages(null)
-        usageWorker.quitSafely()
-        super.onDestroy()
-    }
-
     companion object {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_ALLOWED = "allowed_packages"
-        private const val KEY_MODE = "focus_mode"
-        private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
-        private const val MODE_STRICT = "strict"
-        private const val KEY_APP_LIST_MODE = "app_list_mode"
-        private const val KEY_SERVICE_CONNECTED = "accessibility_service_connected"
-        private const val MODE_ALLOW_LIST = "allow"
-        private const val MODE_BLOCK_LIST = "block"
-        private const val MODE_STUDY = "study"
         private const val DEBOUNCE_MS = 900L
-        private const val USAGE_LIMIT_POLL_MS = 15_000L
     }
 }
