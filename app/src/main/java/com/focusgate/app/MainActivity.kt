@@ -370,13 +370,9 @@ class MainActivity : Activity() {
             KEY_DURATION_SECONDS,
             prefs.getInt(KEY_DURATION, 25) * 60
         ).coerceIn(1, SessionDuration.MAX_SECONDS)
-        val savedAmount = when (selectedDurationUnit) {
-            "seconds" -> savedSeconds
-            "hours" -> ((savedSeconds + 3599) / 3600).coerceAtLeast(1)
-            else -> ((savedSeconds + 59) / 60).coerceAtLeast(1)
-        }
+        val savedAmount = SessionDuration.convertInput(savedSeconds, selectedDurationUnit)
         durationInput = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             hint = "اكتب العدد هنا"
             setText(savedAmount.toString())
             textSize = 16f
@@ -408,12 +404,7 @@ class MainActivity : Activity() {
                     val seconds = currentDurationSeconds()
                     selectedDurationUnit = unit
                     if (seconds != null) {
-                        val converted = when (unit) {
-                            "seconds" -> seconds
-                            "hours" -> ((seconds + 3599) / 3600).coerceAtLeast(1)
-                            else -> ((seconds + 59) / 60).coerceAtLeast(1)
-                        }
-                        durationInput.setText(converted.toString())
+                        durationInput.setText(SessionDuration.convertInput(seconds, unit))
                     }
                     prefs.edit().putString(KEY_DURATION_UNIT, unit).apply()
                     updateDurationUnitButtons()
