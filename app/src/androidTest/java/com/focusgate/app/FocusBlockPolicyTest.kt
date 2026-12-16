@@ -427,30 +427,53 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun settingsScreenFollowsSystemThemeAndShowsCoreControls() {
+    fun settingsScreenOffersSystemLightAndDarkAppearanceChoices() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val expectedThemeDescription = if (ThemeMode.isDark(context)) {
-            "الوضع الداكن مفعّل في Android."
-        } else {
-            "الوضع الفاتح مفعّل في Android."
-        }
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldAppearance = ThemeMode.selectedMode(context)
+        prefs.edit().putString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM).commit()
+
         val intent = Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as SettingsActivity
         try {
             instrumentation.waitForIdleSync()
-            val screen = activity.window.decorView
+            var screen = activity.window.decorView
             assertNotNull(findText(screen, "الإعدادات"))
-            assertNotNull(findText(screen, "المظهر يتبع إعدادات النظام"))
-            assertNotNull(findText(screen, expectedThemeDescription))
+            assertNotNull(findText(screen, "مظهر التطبيق"))
+            assertNotNull(findText(screen, "غيّر مظهر FocusGate وحده دون التأثير في إعدادات مظهر Android."))
+            assertNotNull(findText(screen, "النظام"))
+            assertNotNull(findText(screen, "فاتح"))
+            assertNotNull(findText(screen, "داكن"))
             assertNotNull(findText(screen, "خدمة حظر التطبيقات"))
             assertNotNull(findText(screen, "إدارة المواقع"))
             assertNotNull(findText(screen, "إعدادات الإشعارات"))
             assertNotNull(findText(screen, "أصوات الجلسة"))
             assertNotNull(findText(screen, "زر التجربة يشغّل النغمات الأربع بالتتابع"))
             assertNotNull(findText(screen, "تجربة الصوت"))
+
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "داكن")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(ThemeMode.DARK, ThemeMode.selectedMode(context))
+            assertTrue(ThemeMode.isDark(context))
+
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "فاتح")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(ThemeMode.LIGHT, ThemeMode.selectedMode(context))
+            assertFalse(ThemeMode.isDark(context))
+
+            instrumentation.runOnMainSync {
+                findText(activity.window.decorView, "النظام")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(ThemeMode.SYSTEM, ThemeMode.selectedMode(context))
         } finally {
             activity.finish()
+            prefs.edit().putString(ThemeMode.KEY_APPEARANCE_MODE, oldAppearance).commit()
             instrumentation.waitForIdleSync()
         }
     }
