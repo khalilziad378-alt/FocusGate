@@ -1,18 +1,49 @@
 package com.focusgate.app
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.view.View
 
-/** Uses the device-wide Android appearance instead of a separate app theme setting. */
+/** App appearance can follow Android or be overridden only inside FocusGate. */
 internal object ThemeMode {
-    fun isDark(context: Context): Boolean =
-        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+    const val KEY_APPEARANCE_MODE = "appearance_mode"
+    const val SYSTEM = "system"
+    const val LIGHT = "light"
+    const val DARK = "dark"
+
+    fun selectedMode(context: Context): String =
+        context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+            .getString(KEY_APPEARANCE_MODE, SYSTEM)
+            ?.takeIf { it in setOf(SYSTEM, LIGHT, DARK) } ?: SYSTEM
+
+    fun isDark(context: Context): Boolean = when (selectedMode(context)) {
+        DARK -> true
+        LIGHT -> false
+        else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
+    }
+
+    /** Call before Activity.onCreate so native Android widgets use the same appearance. */
+    fun themeResourceId(dark: Boolean): Int =
+        if (dark) R.style.AppTheme_Dark else R.style.AppTheme_Light
+
+    /** Keep system bars in sync when a user override differs from Android's setting. */
+    fun applyWindow(activity: Activity, dark: Boolean) {
+        activity.window.statusBarColor = FocusPalette.background(dark)
+        activity.window.navigationBarColor = FocusPalette.background(dark)
+        val view = activity.window.decorView
+        var flags = view.systemUiVisibility
+        val lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            (if (android.os.Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+        flags = if (dark) flags and lightFlags.inv() else flags or lightFlags
+        view.systemUiVisibility = flags
+    }
 }
 
 /**
- * Shared, low-glare palette used by every FocusGate screen.
- * Semantic colors remain consistent in light and dark appearances.
+ * Shared palette for every FocusGate screen. Semantic colors remain consistent
+ * in light and dark appearances.
  */
 internal object FocusPalette {
     fun background(dark: Boolean) =
