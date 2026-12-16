@@ -34,7 +34,7 @@ class SettingsActivity : Activity() {
     private fun buildScreen() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(20))
+            setPadding(dp(18), dp(16), dp(18), dp(20))
             setBackgroundColor(bg)
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(bg) }
@@ -43,8 +43,8 @@ class SettingsActivity : Activity() {
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
-            text = "إعدادات التطبيق"
-            textSize = 25f
+            text = "الإعدادات"
+            textSize = 26f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -54,148 +54,156 @@ class SettingsActivity : Activity() {
             setOnClickListener { finish() }
         })
         content.addView(header)
-
-        content.addView(section("المظهر"))
-        content.addView(card().apply {
-            addView(TextView(this@SettingsActivity).apply {
-                text = if (dark) "المظهر الحالي: داكن" else "المظهر الحالي: فاتح"
-                textSize = 14f
-                setTextColor(primaryText)
-            })
-            addView(Button(this@SettingsActivity).apply {
-                styleButton(this, true)
-                text = "تبديل المظهر"
-                setOnClickListener {
-                    dark = !dark
-                    prefs.edit().putBoolean("dark_theme", dark).apply()
-                    buildScreen()
-                }
-            })
+        content.addView(TextView(this).apply {
+            text = "تحكم في طريقة عمل FocusGate وصلاحياته."
+            textSize = 13f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, dp(16))
         })
 
-        content.addView(section("التركيز والأتمتة"))
-        content.addView(card().apply {
-            addView(TextView(this@SettingsActivity).apply {
-                text = "ملفات التركيز والجداول"
-                textSize = 15f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(primaryText)
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "احفظ إعدادات مختلفة للمذاكرة والحظر، وجدول تفعيلها في أيام وأوقات تختارها."
-                textSize = 12f
-                setTextColor(secondaryText)
-                setPadding(0, dp(4), 0, dp(8))
-            })
-            addView(Button(this@SettingsActivity).apply {
-                styleButton(this, false)
-                text = "إدارة الملفات الشخصية"
-                setOnClickListener { startActivity(Intent(this@SettingsActivity, FocusProfilesActivity::class.java)) }
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "حدود الاستخدام اليومية"
-                textSize = 15f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(primaryText)
-                setPadding(0, dp(10), 0, 0)
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "حدد وقتًا يوميًا أو عدد مرات فتح لكل تطبيق، مع صلاحية إحصائيات الاستخدام."
-                textSize = 12f
-                setTextColor(secondaryText)
-                setPadding(0, dp(4), 0, dp(8))
-            })
-            addView(Button(this@SettingsActivity).apply {
-                styleButton(this, false)
-                text = "إدارة حدود الاستخدام"
-                setOnClickListener { startActivity(Intent(this@SettingsActivity, UsageLimitsActivity::class.java)) }
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "إحصائيات جلسات التركيز"
-                textSize = 15f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(primaryText)
-                setPadding(0, dp(10), 0, 0)
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "راجع عدد الجلسات المكتملة والمتوقفة والمدة الإجمالية المسجلة محليًا."
-                textSize = 12f
-                setTextColor(secondaryText)
-                setPadding(0, dp(4), 0, dp(8))
-            })
-            addView(Button(this@SettingsActivity).apply {
-                styleButton(this, false)
-                text = "عرض الإحصائيات"
-                setOnClickListener { startActivity(Intent(this@SettingsActivity, FocusStatsActivity::class.java)) }
-            })
+        val appearance = card()
+        appearance.addView(TextView(this).apply {
+            text = "المظهر"
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
         })
+        val appearanceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        appearanceRow.addView(TextView(this@SettingsActivity).apply {
+            text = if (dark) "الوضع الحالي: داكن" else "الوضع الحالي: فاتح"
+            textSize = 12f
+            setTextColor(secondaryText)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        appearanceRow.addView(Button(this).apply {
+            styleButton(this, true)
+            text = if (dark) "التبديل إلى الفاتح" else "التبديل إلى الداكن"
+            textSize = 11f
+            setOnClickListener {
+                dark = !dark
+                prefs.edit().putBoolean("dark_theme", dark).apply()
+                buildScreen()
+            }
+        })
+        appearance.addView(appearanceRow)
+        content.addView(appearance)
 
-        content.addView(section("الأذونات والخدمات"))
-        content.addView(card().apply {
-            addView(TextView(this@SettingsActivity).apply {
-                text = "خدمة حظر التطبيقات"
-                textSize = 15f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(primaryText)
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "تحتاج إلى تفعيل يدوي من إعدادات إمكانية الوصول. تعمل أثناء جلسات الحظر، وكذلك عند بلوغ حدود الاستخدام اليومية إذا فُعّلت."
-                textSize = 12f
-                setTextColor(secondaryText)
-                setPadding(0, dp(4), 0, dp(8))
-            })
-            addView(Button(this@SettingsActivity).apply {
-                styleButton(this, false)
-                text = "إعدادات إمكانية الوصول"
-                setOnClickListener { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) }
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "حظر المواقع"
-                textSize = 15f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(primaryText)
-                setPadding(0, dp(10), 0, 0)
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "يحتاج موافقتك على اتصال VPN محلي. يعمل على طلبات DNS ولا يقرأ محتوى الصفحات."
-                textSize = 12f
-                setTextColor(secondaryText)
-                setPadding(0, dp(4), 0, dp(8))
-            })
-            addView(Button(this@SettingsActivity).apply {
-                styleButton(this, false)
-                text = "إدارة المواقع المحظورة"
-                setOnClickListener { startActivity(Intent(this@SettingsActivity, WebsiteBlockerActivity::class.java)) }
-            })
-        })
+        content.addView(section("إدارة التركيز"))
+        val focusCard = card()
+        focusCard.addView(settingRow(
+            "الملفات والجداول",
+            "أنشئ أوضاعًا مستقلة للمذاكرة والحظر، وحدد الأيام والمواعيد.",
+            "فتح الملفات"
+        ) { startActivity(Intent(this, FocusProfilesActivity::class.java)) })
+        focusCard.addView(separator())
+        focusCard.addView(settingRow(
+            "حدود الاستخدام اليومية",
+            "ضع حدًا للوقت أو عدد مرات فتح التطبيق في اليوم.",
+            "إدارة الحدود"
+        ) { startActivity(Intent(this, UsageLimitsActivity::class.java)) })
+        focusCard.addView(separator())
+        focusCard.addView(settingRow(
+            "إحصائيات التركيز",
+            "راجع الجلسات التي بدأت أو اكتملت والوقت المسجل.",
+            "عرض الإحصائيات"
+        ) { startActivity(Intent(this, FocusStatsActivity::class.java)) })
+        content.addView(focusCard)
 
-        content.addView(section("الإشعارات"))
-        content.addView(card().apply {
-            addView(TextView(this@SettingsActivity).apply {
-                text = "إشعارات الجلسة والحظر"
-                textSize = 14f
-                setTextColor(primaryText)
-            })
-            addView(Button(this@SettingsActivity).apply {
-                styleButton(this, false)
-                text = "إعدادات إشعارات FocusGate"
-                setOnClickListener {
-                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                    openIntent(intent)
-                }
-            })
+        content.addView(section("الصلاحيات والخدمات"))
+        val permissions = card()
+        val accessibilityEnabled = isAccessibilityBlockingEnabled()
+        permissions.addView(settingRow(
+            "خدمة حظر التطبيقات",
+            if (accessibilityEnabled) "الخدمة مفعّلة. تعمل عند استخدام أوضاع الحظر وحدود مرات الفتح."
+            else "الخدمة غير مفعّلة. يلزم تشغيلها يدويًا من إعدادات إمكانية الوصول.",
+            if (accessibilityEnabled) "مراجعة الإذن" else "تفعيل الخدمة"
+        ) { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) })
+        permissions.addView(separator())
+        val vpnActive = prefs.getBoolean("site_vpn_active", false)
+        permissions.addView(settingRow(
+            "حظر المواقع",
+            if (vpnActive) "اتصال VPN المحلي ظاهر كمفعّل."
+            else "أدر قائمة المواقع وامنح موافقة VPN المحلية عند الحاجة.",
+            "إدارة المواقع"
+        ) { startActivity(Intent(this, WebsiteBlockerActivity::class.java)) })
+        permissions.addView(separator())
+        permissions.addView(settingRow(
+            "إشعارات FocusGate",
+            "تحكم في تنبيهات الجلسات ومواعيد الملفات.",
+            "إعدادات الإشعارات"
+        ) {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            openIntent(intent)
         })
+        content.addView(permissions)
+
+        val privacy = card()
+        privacy.addView(TextView(this).apply {
+            text = "الخصوصية والتحكم"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        privacy.addView(TextView(this).apply {
+            text = "الإحصائيات وملفات التركيز محفوظة محليًا. يمكنك إيقاف جلسة الحظر أو تعطيل صلاحيات FocusGate من إعدادات Android في أي وقت. التطبيق لا يمنع إزالة تثبيته."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, 0)
+        })
+        content.addView(privacy)
 
         content.addView(TextView(this).apply {
-            text = "FocusGate · الإصدار 0.1.0\nيمكنك إيقاف خدمات الحظر من داخل التطبيق أو من إعدادات Android في أي وقت."
+            text = "FocusGate · الإصدار 0.1.0"
             textSize = 11f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(12))
+            setPadding(0, dp(8), 0, dp(10))
         })
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(page)
+    }
+
+    private fun settingRow(title: String, description: String, actionLabel: String, action: () -> Unit) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+            addView(TextView(this@SettingsActivity).apply {
+                text = title
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+            })
+            addView(TextView(this@SettingsActivity).apply {
+                text = description
+                textSize = 11f
+                setTextColor(secondaryText)
+                setPadding(0, dp(3), 0, dp(7))
+            })
+            addView(Button(this@SettingsActivity).apply {
+                styleButton(this, false)
+                text = actionLabel
+                textSize = 11f
+                setOnClickListener { action() }
+            })
+        }
+
+    private fun separator() = android.view.View(this).apply {
+        setBackgroundColor(border)
+        layoutParams = LinearLayout.LayoutParams(-1, dp(1))
+    }
+
+    private fun isAccessibilityBlockingEnabled(): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val target = android.content.ComponentName(this, FocusBlockAccessibilityService::class.java)
+        return enabledServices.split(':').any {
+            android.content.ComponentName.unflattenFromString(it) == target
+        }
     }
 
     private fun openSystemSettings(action: String) {
