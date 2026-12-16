@@ -99,7 +99,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     }
 
     private fun isSafetyExempt(target: String): Boolean =
-        !FocusBlockPolicy.isEssentialPackage(target, packageName, essentialPackages)
+        FocusBlockPolicy.isSafetyExemptPackage(target, packageName, essentialPackages)
 
     private fun blockForegroundPackage(target: String, reason: String) {
         val now = System.currentTimeMillis()
