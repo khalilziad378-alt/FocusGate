@@ -143,7 +143,7 @@ class FocusSessionService : Service() {
         } else {
             Notification.Builder(this)
         }
-        builder
+        return builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("انتهت جلسة التركيز")
             .setContentText("أكملت الوقت المحدد لجلسة المذاكرة.")
