@@ -105,6 +105,46 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        persistCurrentDraftSettings()
+        super.onPause()
+    }
+
+    /**
+     * Profiles are created from SharedPreferences by FocusProfileStore.
+     * Persist valid screen edits before another activity (such as Profiles)
+     * reads those values. Never rewrite configuration while a session exists.
+     */
+    private fun persistCurrentDraftSettings() {
+        if (!screenReady || !::pomodoroCheck.isInitialized) return
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
+
+        val editor = prefs.edit()
+            .putString(KEY_MODE, activeMode)
+            .putStringSet(KEY_ALLOWED, selectedPackages.toSet())
+            .putString(KEY_APP_LIST_MODE, if (isBlockListMode()) MODE_BLOCK_LIST else MODE_ALLOW_LIST)
+
+        if (pomodoroCheck.isChecked) {
+            val focus = pomoFocusInput.text.toString().trim().toIntOrNull()
+            val rest = pomoBreakInput.text.toString().trim().toIntOrNull()
+            val rounds = pomoRoundsInput.text.toString().trim().toIntOrNull()
+            if (focus in 1..180 && rest in 1..60 && rounds in 1..12 &&
+                focus!! * rounds!! + rest!! * (rounds - 1) <= 720
+            ) {
+                editor.putBoolean(KEY_POMODORO_ENABLED, true)
+                    .putInt(KEY_DURATION, focus)
+                    .putInt(KEY_POMODORO_FOCUS, focus)
+                    .putInt(KEY_POMODORO_BREAK, rest)
+                    .putInt(KEY_POMODORO_ROUNDS, rounds)
+            }
+        } else {
+            val duration = durationInput.text.toString().trim().toIntOrNull()
+            if (duration in 1..720) editor.putInt(KEY_DURATION, duration!!)
+            editor.putBoolean(KEY_POMODORO_ENABLED, false)
+        }
+        editor.apply()
+    }
+
     override fun onDestroy() {
         timer?.cancel()
         timer = null
