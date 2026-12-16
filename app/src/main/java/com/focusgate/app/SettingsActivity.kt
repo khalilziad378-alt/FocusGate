@@ -29,8 +29,10 @@ class SettingsActivity : Activity() {
     private var hasResumedOnce = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         dark = ThemeMode.isDark(this)
+        setTheme(ThemeMode.themeResourceId(dark))
+        super.onCreate(savedInstanceState)
+        ThemeMode.applyWindow(this, dark)
         prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScreen()
     }
@@ -39,6 +41,7 @@ class SettingsActivity : Activity() {
         super.onResume()
         if (hasResumedOnce) {
             dark = ThemeMode.isDark(this)
+            ThemeMode.applyWindow(this, dark)
             prefs.edit().putBoolean("dark_theme", dark).apply()
             buildScreen()
         }
@@ -77,17 +80,44 @@ class SettingsActivity : Activity() {
 
         val appearance = card()
         appearance.addView(TextView(this).apply {
-            text = "المظهر يتبع إعدادات النظام"
+            text = "مظهر التطبيق"
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         })
         appearance.addView(TextView(this).apply {
-            text = if (dark) "الوضع الداكن مفعّل في Android." else "الوضع الفاتح مفعّل في Android."
+            text = "غيّر مظهر FocusGate وحده دون التأثير في إعدادات مظهر Android."
             textSize = 12f
             setTextColor(secondaryText)
-            setPadding(0, dp(4), 0, 0)
+            setPadding(0, dp(4), 0, dp(9))
         })
+        val appearanceOptions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val selectedAppearance = ThemeMode.selectedMode(this)
+        listOf(
+            "النظام" to ThemeMode.SYSTEM,
+            "فاتح" to ThemeMode.LIGHT,
+            "داكن" to ThemeMode.DARK
+        ).forEachIndexed { index, (label, mode) ->
+            appearanceOptions.addView(Button(this).apply {
+                styleButton(this, selectedAppearance == mode)
+                text = label
+                textSize = 12f
+                minWidth = 0
+                setOnClickListener {
+                    prefs.edit().putString(ThemeMode.KEY_APPEARANCE_MODE, mode).apply()
+                    dark = ThemeMode.isDark(this@SettingsActivity)
+                    ThemeMode.applyWindow(this@SettingsActivity, dark)
+                    prefs.edit().putBoolean("dark_theme", dark).apply()
+                    buildScreen()
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                if (index < 2) marginEnd = dp(6)
+            })
+        }
+        appearance.addView(appearanceOptions)
         content.addView(appearance)
 
         content.addView(section("إدارة التركيز"))
