@@ -153,6 +153,43 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun secondaryScreensFollowSystemThemeInsteadOfStalePreference() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldDark = prefs.getBoolean("dark_theme", true)
+        val expectedDark = ThemeMode.isDark(context)
+        val screens = listOf(
+            FocusProfilesActivity::class.java,
+            FocusStatsActivity::class.java,
+            UsageLimitsActivity::class.java,
+            WebsiteBlockerActivity::class.java
+        )
+
+        try {
+            for (screen in screens) {
+                prefs.edit().putBoolean("dark_theme", !expectedDark).commit()
+                val activity = instrumentation.startActivitySync(
+                    Intent(context, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                try {
+                    instrumentation.waitForIdleSync()
+                    assertEquals(
+                        "${screen.simpleName} must follow the Android system appearance",
+                        expectedDark,
+                        prefs.getBoolean("dark_theme", !expectedDark)
+                    )
+                } finally {
+                    activity.finish()
+                    instrumentation.waitForIdleSync()
+                }
+            }
+        } finally {
+            prefs.edit().putBoolean("dark_theme", oldDark).commit()
+        }
+    }
+
+    @Test
     fun mainScreenShowsAllowlistInBlockingModeAndPermissionReview() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
