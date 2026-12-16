@@ -151,7 +151,7 @@ class ScheduledStartActivity : Activity() {
             setTextColor(if (accessibilityOk) secondaryText else 0xFFD69A42.toInt())
             setPadding(0, dp(5), 0, 0)
         })
-        if (item.blockedDomains.isNotEmpty() && item.mode != MODE_STUDY) {
+        if (item.blockedDomains.isNotEmpty()) {
             permissions.addView(TextView(this).apply {
                 text = "يتضمن هذا الملف حظر " + item.blockedDomains.size + " نطاقًا، وقد يطلب Android موافقة VPN."
                 textSize = 11f
@@ -284,7 +284,7 @@ class ScheduledStartActivity : Activity() {
 
     private fun requestVpnIfNeeded() {
         val item = profile ?: return finish()
-        if (item.mode == MODE_STUDY || item.blockedDomains.isEmpty()) {
+        if (item.blockedDomains.isEmpty()) {
             FocusProfileVpnController.stop(this)
             startScheduledSession()
             return
@@ -358,7 +358,7 @@ class ScheduledStartActivity : Activity() {
         startHandled = true
         FocusProfileStore.apply(this, item)
 
-        if (item.mode != MODE_STUDY && item.blockedDomains.isNotEmpty() &&
+        if (item.blockedDomains.isNotEmpty() &&
             !continuingWithoutVpn && !vpnStartAccepted
         ) {
             // Consent was granted, but VPN startup can still fail on a device.
@@ -366,7 +366,7 @@ class ScheduledStartActivity : Activity() {
             showVpnFallbackDialog()
             return
         }
-        if (item.mode == MODE_STUDY || item.blockedDomains.isEmpty() || continuingWithoutVpn) {
+        if (item.blockedDomains.isEmpty() || continuingWithoutVpn) {
             FocusProfileVpnController.stop(this)
         }
 
