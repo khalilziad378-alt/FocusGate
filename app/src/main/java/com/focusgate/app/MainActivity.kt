@@ -562,8 +562,9 @@ class MainActivity : Activity() {
         updatePomodoroFields()
         updateModeInfo()
         root.addView(setup, matchHeight(-2))
+        // Keep Pomodoro controls immediately below the mode summary.
+        root.addView(pomodoroPanel, 6, matchHeight(-2))
         root.addView(timerSettings, matchHeight(-2))
-        root.addView(pomodoroPanel, matchHeight(-2))
 
         appsCardView = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -1320,7 +1321,16 @@ appsCardView.addView(appsCountLabel)
             val isBreak = prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
             countLabel.text = (if (isBreak) "استراحة" else "تركيز") + " · الجولة " + round + "/" + rounds
         } else {
-            countLabel.text = if (active) "جلسة تركيز نشطة" else "جاهز"
+            countLabel.text = if (active) {
+                "جلسة تركيز نشطة"
+            } else if (pomoEnabled) {
+                val focus = pomoFocusInput.text.toString().toIntOrNull() ?: 25
+                val rest = pomoBreakInput.text.toString().toIntOrNull() ?: 5
+                val rounds = pomoRoundsInput.text.toString().toIntOrNull() ?: 4
+                "$rounds جولات · تركيز $focus د / راحة $rest د"
+            } else {
+                "جاهز"
+            }
         }
         val remainingForDisplay = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
         val isPomodoroBreak = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
