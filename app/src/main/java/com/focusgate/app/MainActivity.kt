@@ -360,7 +360,7 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
-            isChecked = prefs.getBoolean(KEY_POMODORO_ENABLED, false)
+            isChecked = activeMode == MODE_STUDY && prefs.getBoolean(KEY_POMODORO_ENABLED, false)
         }
         pomodoroPanel.addView(pomodoroCheck)
 
@@ -405,7 +405,16 @@ class MainActivity : Activity() {
                 text = label
                 textSize = 11f
                 setOnClickListener {
+                    val seconds = currentDurationSeconds()
                     selectedDurationUnit = unit
+                    if (seconds != null) {
+                        val converted = when (unit) {
+                            "seconds" -> seconds
+                            "hours" -> ((seconds + 3599) / 3600).coerceAtLeast(1)
+                            else -> ((seconds + 59) / 60).coerceAtLeast(1)
+                        }
+                        durationInput.setText(converted.toString())
+                    }
                     prefs.edit().putString(KEY_DURATION_UNIT, unit).apply()
                     updateDurationUnitButtons()
                     renderSession()
@@ -711,6 +720,9 @@ class MainActivity : Activity() {
         }
         if (::pomodoroPanel.isInitialized) {
             pomodoroPanel.visibility = if (activeMode == MODE_STUDY) View.VISIBLE else View.GONE
+        }
+        if (::timerRing.isInitialized) {
+            timerRing.isRestPhase = false
         }
     }
 
