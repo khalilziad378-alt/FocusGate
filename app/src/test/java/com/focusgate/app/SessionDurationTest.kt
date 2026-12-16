@@ -13,6 +13,14 @@ class SessionDurationTest {
     }
 
     @Test
+    fun fractionalUnitsPreserveSecondPrecision() {
+        assertEquals(45, SessionDuration.parse("0.75", "minutes"))
+        assertEquals(45, SessionDuration.parse("0.0125", "hours"))
+        assertEquals("0.75", SessionDuration.convertInput(45, "minutes"))
+        assertEquals("0.0125", SessionDuration.convertInput(45, "hours"))
+    }
+
+    @Test
     fun rejectsInvalidAndOverTwelveHourValues() {
         assertNull(SessionDuration.parse("", "minutes"))
         assertNull(SessionDuration.parse("0", "seconds"))
