@@ -70,11 +70,17 @@ kotlin {
 // Fail closed if a release APK/AAB packaging task is requested without the
 // private release signing material. Debug builds remain available for testing.
 tasks.configureEach {
-    if (name.startsWith("packageRelease") || name.startsWith("bundleRelease")) {
+    // lintRelease also creates intermediate resource-package tasks; those are
+    // not distributable APK/AAB outputs and must remain runnable without a key.
+    // Guard only the final APK/AAB packaging tasks.
+    if (name == "packageRelease" ||
+        name == "packageReleaseBundle" ||
+        name.startsWith("bundleRelease")
+    ) {
         doFirst {
             if (!hasFocusGateReleaseSigning) {
                 throw GradleException(
-                    "Refusing to package a Release build without the private FocusGate signing key. " +
+                    "Refusing to package a Release APK/AAB without the private FocusGate signing key. " +
                         "Configure all FOCUSGATE_KEYSTORE_PATH/STORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD values."
                 )
             }
