@@ -36,6 +36,9 @@ class MainActivity : Activity() {
     private lateinit var sessionLabel: TextView
     private lateinit var sessionButton: Button
     private lateinit var modeChoiceButtons: List<Button>
+    private lateinit var heroCard: FrameLayout
+    private lateinit var heroArt: ImageView
+    private lateinit var heroCaption: TextView
     private lateinit var durationUnitButtons: List<Button>
     private lateinit var pomodoroPanel: LinearLayout
     private lateinit var timerSettingsPanel: LinearLayout
@@ -244,6 +247,25 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        val soundToggle = ImageView(this).apply { setPadding(dp(9), dp(9), dp(9), dp(9)) }
+        fun refreshSoundIcon() {
+            val on = prefs.getBoolean("focus_sounds_enabled", true)
+            soundToggle.setImageResource(if (on) R.drawable.ic_sound_on else R.drawable.ic_sound_off)
+            soundToggle.setColorFilter(if (on) accent else secondaryText)
+            soundToggle.contentDescription = if (on) "إيقاف أصوات التنبيه" else "تشغيل أصوات التنبيه"
+        }
+        refreshSoundIcon()
+        soundToggle.setOnClickListener {
+            val now = !prefs.getBoolean("focus_sounds_enabled", true)
+            prefs.edit().putBoolean("focus_sounds_enabled", now).apply()
+            if (!now) FocusSoundController.stopAll()
+            refreshSoundIcon()
+        }
+        soundToggle.setOnLongClickListener {
+            startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            true
+        }
+        header.addView(soundToggle, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(6) })
         header.addView(Button(this).apply {
             styleButton(this, false)
             text = "إعدادات"
@@ -275,9 +297,24 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(1), 0, dp(11))
         })
-        root.addView(FocusHeroArtworkView(this), LinearLayout.LayoutParams(-1, dp(132)).apply {
-            bottomMargin = dp(14)
-        })
+        heroArt = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        heroCaption = TextView(this).apply {
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(0xFFFFFFFF.toInt())
+            maxWidth = dp(170)
+        }
+        heroCard = FrameLayout(this).apply {
+            elevation = dp(5).toFloat()
+            addView(heroCaption, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply {
+                marginStart = dp(20)
+            })
+            addView(heroArt, FrameLayout.LayoutParams(dp(112), dp(112), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = dp(14)
+            })
+        }
+        root.addView(heroCard, LinearLayout.LayoutParams(-1, dp(132)).apply { bottomMargin = dp(14) })
+        updateModeHero()
 
         // The session card is the primary action, following the quick-start pattern
         // used by focus apps. Configuration stays below it instead of dominating
@@ -352,15 +389,18 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
-        val modeLabels = listOf("🍅 مذاكرة", "🛡 الحظر", "🔒 الالتزام")
+        val modeLabels = listOf("مذاكرة", "الحظر", "الالتزام")
+        val modeIcons = listOf(R.drawable.ic_nav_study, R.drawable.ic_nav_block, R.drawable.ic_nav_commit)
         modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
                 text = label
                 textSize = 11f
                 minWidth = 0
-                minimumHeight = dp(48)
-                setPadding(dp(3), dp(5), dp(3), dp(5))
+                minimumHeight = dp(56)
+                setPadding(dp(3), dp(4), dp(3), dp(4))
+                setCompoundDrawablesWithIntrinsicBounds(0, modeIcons[index], 0, 0)
+                compoundDrawablePadding = dp(2)
                 contentDescription = "اختيار وضع " + label.substringAfter(" ")
                 setOnClickListener { setActiveMode(modeValues[index]) }
             }
@@ -865,7 +905,7 @@ appsCardView.addView(appsCountLabel)
         modeChoiceButtons.forEachIndexed { index, button ->
             modeNavigation.addView(
                 button,
-                LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                LinearLayout.LayoutParams(0, dp(56), 1f).apply {
                     if (index < modeChoiceButtons.lastIndex) marginEnd = dp(5)
                 }
             )
@@ -890,7 +930,7 @@ appsCardView.addView(appsCountLabel)
             insets
         }
         screenShell.addView(pageScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        screenShell.addView(modeNavigation, LinearLayout.LayoutParams(-1, dp(58)))
+        screenShell.addView(modeNavigation, LinearLayout.LayoutParams(-1, dp(68)))
         setContentView(screenShell)
         screenReady = true
         updateModeInfo()
@@ -979,6 +1019,35 @@ appsCardView.addView(appsCountLabel)
             .isNotificationListenerAccessGranted(
                 ComponentName(this, FocusGateNotificationListenerService::class.java)
             )
+
+    private fun updateModeHero() {
+        if (!::heroCard.isInitialized) return
+        val art: Int
+        val colors: IntArray
+        val caption: String
+        when (activeMode) {
+            MODE_DETERMINED -> {
+                art = R.drawable.art_mode_block
+                colors = intArrayOf(0xFF0E4F5C.toInt(), 0xFF1E8C95.toInt())
+                caption = "درع الحظر\nيبعد المشتتات"
+            }
+            MODE_STRICT -> {
+                art = R.drawable.art_mode_commit
+                colors = intArrayOf(0xFF1B2440.toInt(), 0xFF3F4678.toInt())
+                caption = "التزام كامل\nحتى ينتهي الوقت"
+            }
+            else -> {
+                art = R.drawable.art_mode_study
+                colors = intArrayOf(0xFF8E2C2A.toInt(), 0xFFD9604F.toInt())
+                caption = "جلسة بومودورو\nتركيز ثم راحة"
+            }
+        }
+        heroArt.setImageResource(art)
+        heroCaption.text = caption
+        heroCard.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
+            cornerRadius = dp(24).toFloat()
+        }
+    }
 
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
@@ -1188,6 +1257,7 @@ appsCardView.addView(appsCountLabel)
         }
         prefs.edit().putString(KEY_MODE, mode).apply()
         updateModeInfo()
+        updateModeHero()
         updateModeChoiceButtons()
         updateBlockPermissionUi()
         renderSession()
@@ -1781,6 +1851,7 @@ appsCardView.addView(appsCountLabel)
             prefs.getBoolean(KEY_BLOCK_WEBSITES_ENABLED, false).toString(),
             prefs.getBoolean(KEY_BLOCK_POMODORO_ENABLED, false).toString(),
             prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false).toString(),
+            prefs.getBoolean("focus_sounds_enabled", true).toString(),
             (prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet()) ?: emptySet()).sorted().joinToString(","),
             prefs.getBoolean(KEY_VPN_ACTIVE, false).toString()
         ).joinToString("|")
@@ -1793,6 +1864,9 @@ appsCardView.addView(appsCountLabel)
             val isSelected = index == selected
             button.isEnabled = prefs.getLong(KEY_END_AT, 0L) <= 0L
             button.setTextColor(if (isSelected) 0xFFFFFFFF.toInt() else accent)
+            button.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
+                if (isSelected) 0xFFFFFFFF.toInt() else accent
+            )
             button.background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 if (isSelected) FocusPalette.primaryButtonGradient(dark)

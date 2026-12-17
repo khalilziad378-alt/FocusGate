@@ -11,6 +11,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -113,7 +114,7 @@ class CommitmentHomeActivity : Activity() {
 
         timerRing = FocusTimerRingView(this)
         val timerFrame = android.widget.FrameLayout(this).apply {
-            addView(timerRing, android.widget.FrameLayout.LayoutParams(dp(244), dp(244), Gravity.CENTER))
+            addView(timerRing, android.widget.FrameLayout.LayoutParams(dp(204), dp(204), Gravity.CENTER))
             timerText = TextView(this@CommitmentHomeActivity).apply {
                 text = "--:--"
                 textSize = 34f
@@ -122,9 +123,9 @@ class CommitmentHomeActivity : Activity() {
                 gravity = Gravity.CENTER
                 includeFontPadding = false
             }
-            addView(timerText, android.widget.FrameLayout.LayoutParams(dp(190), dp(100), Gravity.CENTER))
+            addView(timerText, android.widget.FrameLayout.LayoutParams(dp(160), dp(90), Gravity.CENTER))
         }
-        root.addView(timerFrame, LinearLayout.LayoutParams(-1, dp(252)))
+        root.addView(timerFrame, LinearLayout.LayoutParams(-1, dp(212)))
 
         phaseText = TextView(this).apply {
             textSize = 12f
@@ -152,36 +153,26 @@ class CommitmentHomeActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(42)))
 
         val grid = GridLayout(this).apply {
-            columnCount = 2
+            columnCount = 1
             useDefaultMargins = false
         }
-        addAppTile(grid, "📞", "الهاتف", Intent(Intent.ACTION_DIAL), surface, primary, secondary, border)
+        addAppTile(grid, R.drawable.ic_app_phone, "الهاتف", Intent(Intent.ACTION_DIAL), surface, primary, secondary, border)
         val messaging = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING)
         if (packageManager.resolveActivity(messaging, 0) == null) {
             messaging.action = Intent.ACTION_SENDTO
             messaging.data = Uri.parse("smsto:")
             messaging.categories.clear()
         }
-        addAppTile(grid, "✉️", "الرسائل", messaging, surface, primary, secondary, border)
+        addAppTile(grid, R.drawable.ic_app_sms, "الرسائل", messaging, surface, primary, secondary, border)
 
         val whatsapp = listOf("com.whatsapp", "com.whatsapp.w4b")
             .firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
         if (whatsapp != null) {
-            addAppTile(grid, "💬", "واتساب", whatsapp, surface, primary, secondary, border)
+            addAppTile(grid, R.drawable.ic_app_whatsapp, "واتساب", whatsapp, surface, primary, secondary, border)
         } else {
-            addUnavailableTile(grid, "💬", "واتساب غير مثبت", surface, primary, secondary, border)
+            addUnavailableTile(grid, R.drawable.ic_app_whatsapp, "واتساب غير مثبت", surface, primary, secondary, border)
         }
 
-        addAppTile(
-            grid,
-            "🗺️",
-            "الخرائط",
-            Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")),
-            surface,
-            primary,
-            secondary,
-            border
-        )
 
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -192,7 +183,7 @@ class CommitmentHomeActivity : Activity() {
 
     private fun addAppTile(
         grid: GridLayout,
-        emoji: String,
+        iconRes: Int,
         label: String,
         intent: Intent,
         surface: Int,
@@ -200,7 +191,7 @@ class CommitmentHomeActivity : Activity() {
         secondary: Int,
         border: Int
     ) {
-        val tile = makeTile(grid, emoji, label, surface, primary, secondary, border)
+        val tile = makeTile(grid, iconRes, label, surface, primary, secondary, border)
         tile.isEnabled = true
         tile.setOnClickListener {
             try {
@@ -213,20 +204,20 @@ class CommitmentHomeActivity : Activity() {
 
     private fun addUnavailableTile(
         grid: GridLayout,
-        emoji: String,
+        iconRes: Int,
         label: String,
         surface: Int,
         primary: Int,
         secondary: Int,
         border: Int
     ) {
-        val tile = makeTile(grid, emoji, label, surface, primary, secondary, border)
+        val tile = makeTile(grid, iconRes, label, surface, primary, secondary, border)
         tile.alpha = 0.55f
     }
 
     private fun makeTile(
         grid: GridLayout,
-        emoji: String,
+        iconRes: Int,
         label: String,
         surface: Int,
         primary: Int,
@@ -234,47 +225,35 @@ class CommitmentHomeActivity : Activity() {
         border: Int
     ): LinearLayout {
         val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(12), dp(8), dp(12))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 FocusPalette.cardGradient(dark)
             ).apply {
-                cornerRadius = dp(22).toFloat()
+                cornerRadius = dp(26).toFloat()
                 setStroke(dp(1), border)
             }
-            elevation = dp(5).toFloat()
+            elevation = dp(6).toFloat()
+            contentDescription = label
         }
-        val iconOrb = android.widget.FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(FocusPalette.accentSurface(dark), FocusPalette.cardGradient(dark)[1])
-            ).apply {
-                shape = GradientDrawable.OVAL
-                setStroke(dp(1), border)
-            }
-            elevation = dp(3).toFloat()
-            addView(TextView(this@CommitmentHomeActivity).apply {
-                text = emoji
-                textSize = 26f
-                gravity = Gravity.CENTER
-            }, android.widget.FrameLayout.LayoutParams(-1, -1))
-        }
-        tile.addView(iconOrb, LinearLayout.LayoutParams(dp(56), dp(56)))
+        tile.addView(ImageView(this).apply {
+            setImageResource(iconRes)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(16) })
         tile.addView(TextView(this).apply {
             text = label
-            textSize = 14f
+            textSize = 20f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primary)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(7), 0, 0)
-        }, LinearLayout.LayoutParams(-1, dp(30)))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         val lp = GridLayout.LayoutParams().apply {
             width = 0
-            height = dp(120)
+            height = dp(76)
             columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-            setMargins(dp(5), dp(5), dp(5), dp(5))
+            setMargins(dp(4), dp(5), dp(4), dp(5))
         }
         grid.addView(tile, lp)
         return tile
