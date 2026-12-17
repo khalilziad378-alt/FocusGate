@@ -181,6 +181,14 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     private fun handleCommitmentAppUsage(foregroundPackage: String): Boolean {
         val now = SystemClock.elapsedRealtime()
+        val sessionStartedAt = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getLong(KEY_SESSION_STARTED_AT, 0L)
+        if (sessionStartedAt != trackedCommitmentSessionStartedAt) {
+            commitmentUsageTracker.reset()
+            handler.removeCallbacks(commitmentUsageTicker)
+            commitmentLimitPackages = null
+            trackedCommitmentSessionStartedAt = sessionStartedAt
+        }
         val limitedPackages = commitmentLimitPackages
             ?: CommitmentUsageStore.timeLimitedPackages(this).also { commitmentLimitPackages = it }
 
