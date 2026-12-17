@@ -166,18 +166,18 @@ class FocusProfilesActivity : Activity() {
     }
 
     private fun activateProfile(profile: FocusProfile) {
-        FocusProfileStore.apply(this, profile)
-        if (profile.mode != "determined" || !profile.blockWebsitesEnabled) {
-            Toast.makeText(this, "تم تفعيل الملف الشخصي. حظر المواقع غير مطلوب في هذا الملف.", Toast.LENGTH_LONG).show()
-            finish()
-            return
-        }
-        if (profile.blockedDomains.isEmpty()) {
+        val websiteBlockingRequired = profile.mode == "determined" && profile.blockWebsitesEnabled
+        if (websiteBlockingRequired && profile.blockedDomains.isEmpty()) {
             Toast.makeText(
                 this,
-                "تم تفعيل الملف، لكن قائمة المواقع فارغة. أضف النطاقات ثم احفظ الملف مرة أخرى.",
+                "لم يُفعّل الملف: قائمة المواقع فارغة. أضف النطاقات ثم احفظ الملف مرة أخرى.",
                 Toast.LENGTH_LONG
             ).show()
+            return
+        }
+        FocusProfileStore.apply(this, profile)
+        if (!websiteBlockingRequired) {
+            Toast.makeText(this, "تم تفعيل الملف الشخصي. حظر المواقع غير مطلوب في هذا الملف.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
