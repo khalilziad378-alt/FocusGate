@@ -25,6 +25,8 @@ class MainActivity : Activity() {
     private val selectedPackages = linkedSetOf<String>()
     private data class LaunchableApp(val packageName: String, val label: String, val resolveInfo: android.content.pm.ResolveInfo)
     private var allLaunchableApps = listOf<LaunchableApp>()
+    private var appListLoaded = false
+    private var appListLoadInProgress = false
     private val appIconCache = android.util.LruCache<String, android.graphics.drawable.Drawable>(48)
     private lateinit var appSearch: EditText
     private lateinit var root: LinearLayout
@@ -796,15 +798,50 @@ appsCardView.addView(appsCountLabel)
 
     @Suppress("DEPRECATION")
     private fun loadLaunchableApps() {
-        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-        allLaunchableApps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-            .filter { it.activityInfo.packageName != packageName }
-            .distinctBy { it.activityInfo.packageName }
-            .map { info ->
-                LaunchableApp(info.activityInfo.packageName, info.loadLabel(packageManager).toString(), info)
+        // The app list is only needed for the ordinary blocking mode. Avoid
+        // querying packages and loading dozens of labels/icons on cold startup
+        // when the default study/commitment surfaces do not display that list.
+        if (activeMode != MODE_DETERMINED || appListLoaded || appListLoadInProgress) return
+        if (!::listContainer.isInitialized) return
+
+        appListLoadInProgress = true
+        listContainer.removeAllViews()
+        listContainer.addView(TextView(this).apply {
+            text = "جارٍ تجهيز قائمة التطبيقات..."
+            textSize = 12f
+            setTextColor(secondaryText)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(18), dp(12), dp(18))
+        })
+
+        Thread({
+            val loaded = try {
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                    .filter { it.activityInfo.packageName != packageName }
+                    .distinctBy { it.activityInfo.packageName }
+                    .map { info ->
+                        LaunchableApp(
+                            info.activityInfo.packageName,
+                            info.loadLabel(packageManager).toString(),
+                            info
+                        )
+                    }
+                    .sortedBy { it.label.lowercase(Locale.getDefault()) }
+            } catch (_: Exception) {
+                emptyList()
             }
-            .sortedBy { it.label.lowercase(Locale.getDefault()) }
-        renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
+
+            runOnUiThread {
+                appListLoadInProgress = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                allLaunchableApps = loaded
+                appListLoaded = true
+                if (activeMode == MODE_DETERMINED) {
+                    renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
+                }
+            }
+        }, "FocusGate-AppList").start()
     }
 
     private fun renderAppList(query: String) {
@@ -924,6 +961,10 @@ appsCardView.addView(appsCountLabel)
         updateModeChoiceButtons()
         updateBlockPermissionUi()
         renderSession()
+        if (mode == MODE_DETERMINED) {
+            if (appListLoaded) renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
+            else loadLaunchableApps()
+        }
     }
 
     private fun updateDurationUnitButtons() {
