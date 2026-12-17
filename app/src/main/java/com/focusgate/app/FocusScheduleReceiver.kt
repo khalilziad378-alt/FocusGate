@@ -33,6 +33,11 @@ object FocusScheduleManager {
             alarmManager.cancel(profilePendingIntent(context, id))
         }
 
+        if (!FocusRuntimeManager.isEnabled(context)) {
+            prefs.edit().putStringSet(KEY_SCHEDULED_IDS, emptySet()).apply()
+            return
+        }
+
         val now = System.currentTimeMillis()
         val newlyScheduled = profiles
             .filter { it.scheduleEnabled && it.scheduleDaysMask != 0 }
@@ -143,6 +148,10 @@ object FocusScheduleManager {
 
 class FocusScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        if (!FocusRuntimeManager.isEnabled(context)) {
+            FocusScheduleManager.scheduleNext(context)
+            return
+        }
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED ||
             intent?.action == Intent.ACTION_TIME_CHANGED ||
             intent?.action == Intent.ACTION_TIMEZONE_CHANGED ||
