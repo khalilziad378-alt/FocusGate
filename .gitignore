@@ -13,3 +13,6 @@ local.properties
 *.pfx
 .env
 .env.*
+*credentials*.txt
+*-secrets*.txt
+بيانات-التوقيع.txt
