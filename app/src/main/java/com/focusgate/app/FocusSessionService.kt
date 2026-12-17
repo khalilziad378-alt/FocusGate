@@ -188,12 +188,20 @@ class FocusSessionService : Service() {
         builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(
-                if (prefs.getBoolean("pomodoro_enabled", false)) {
-                    val isBreak = prefs.getBoolean("pomodoro_is_break", false)
-                    val round = prefs.getInt("pomodoro_current_round", 1)
-                    val rounds = prefs.getInt("pomodoro_rounds", 4)
-                    "FocusGate · " + (if (isBreak) "استراحة" else "تركيز") + " · الجولة " + round + "/" + rounds
-                } else "FocusGate · جلسة تركيز نشطة"
+                when {
+                    prefs.getBoolean("pomodoro_enabled", false) -> {
+                        val isBreak = prefs.getBoolean("pomodoro_is_break", false)
+                        val round = prefs.getInt("pomodoro_current_round", 1)
+                        val rounds = prefs.getInt("pomodoro_rounds", 4)
+                        val mode = prefs.getString(KEY_ACTIVE_SESSION_MODE, prefs.getString("focus_mode", "study")) ?: "study"
+                        val prefix = if (mode == MODE_BLOCKING) "الحظر · " else "بومودورو · "
+                        "FocusGate · " + prefix + (if (isBreak) "استراحة" else "تركيز") + " · الجولة " + round + "/" + rounds
+                    }
+                    isStrictSession() -> "FocusGate · وضع الالتزام"
+                    prefs.getString(KEY_ACTIVE_SESSION_MODE, prefs.getString("focus_mode", "study")) == MODE_BLOCKING ->
+                        "FocusGate · جلسة الحظر"
+                    else -> "FocusGate · وضع بومودورو"
+                }
             )
             .setContentText(notificationStatusText(time))
             .setContentIntent(pending)
