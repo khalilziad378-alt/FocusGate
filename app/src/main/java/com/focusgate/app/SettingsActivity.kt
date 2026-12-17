@@ -169,7 +169,6 @@ class SettingsActivity : Activity() {
             setPadding(0, dp(4), 0, dp(9))
         })
 
-        val soundControls = mutableListOf<android.view.View>()
         val cueOptions = listOf(
             FocusSoundController.Cue.START,
             FocusSoundController.Cue.BREAK,
@@ -289,15 +288,10 @@ class SettingsActivity : Activity() {
             cueActions.addView(resetButton, LinearLayout.LayoutParams(0, dp(40), 0.9f))
             cuePanel.addView(cueActions)
 
-            soundControls.addAll(listOf(cueSwitch, chooseButton, previewButton, resetButton))
             soundCard.addView(cuePanel)
             if (index < cueOptions.lastIndex) soundCard.addView(separator())
         }
 
-        val updateSoundControls = {
-            val enabled = soundSwitch.isChecked
-            soundControls.forEach { it.isEnabled = enabled }
-        }
         soundSwitch.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("focus_sounds_enabled", checked).apply()
             if (!checked) {
@@ -308,9 +302,7 @@ class SettingsActivity : Activity() {
                 soundStatus.text = "تم تفعيل الأصوات العامة. تحكم الآن في كل حدث على حدة."
                 soundStatus.setTextColor(FocusPalette.success(dark))
             }
-            updateSoundControls()
         }
-        updateSoundControls()
 
         val soundTestButton = Button(this).apply {
             styleButton(this, false)
