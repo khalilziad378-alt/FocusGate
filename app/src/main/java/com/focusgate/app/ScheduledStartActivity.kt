@@ -21,6 +21,8 @@ class ScheduledStartActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var profile: FocusProfile? = null
     private var checkingAccessibilitySettings = false
+    private var checkingNotificationSettings = false
+    private var continuingWithoutNotifications = false
     private var waitingForVpnConsent = false
     private var continuingWithoutVpn = false
     private var vpnStartAccepted = false
@@ -108,7 +110,7 @@ class ScheduledStartActivity : Activity() {
         val modeName = when (item.mode) {
             "determined" -> "وضع الحظر"
             "strict" -> "وضع الالتزام"
-            else -> "وضع المذاكرة"
+            else -> "وضع بومودورو"
         }
         hero.addView(TextView(this).apply {
             text = modeName
@@ -116,7 +118,8 @@ class ScheduledStartActivity : Activity() {
             setTextColor(accent)
             setPadding(0, dp(5), 0, dp(12))
         })
-        val plannedSeconds = if (item.pomodoroEnabled) {
+        val usesPomodoro = usesPomodoro(item)
+        val plannedSeconds = if (usesPomodoro) {
             (item.focusMinutes * item.rounds + item.breakMinutes * (item.rounds - 1)) * 60
         } else item.durationSeconds
         val details = LinearLayout(this).apply {
@@ -126,7 +129,7 @@ class ScheduledStartActivity : Activity() {
         details.addView(detailTile("المدة الكاملة", SessionDuration.formatLabel(plannedSeconds)), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         details.addView(detailTile("التطبيقات", if (item.mode == MODE_STUDY) "غير محظورة" else item.allowedPackages.size.toString() + " محدد"), LinearLayout.LayoutParams(0, -2, 1f))
         hero.addView(details)
-        if (item.pomodoroEnabled) {
+        if (usesPomodoro) {
             hero.addView(TextView(this).apply {
                 text = item.focusMinutes.toString() + " تركيز · " + item.breakMinutes + " راحة · " + item.rounds + " جولات"
                 textSize = 11f
@@ -149,7 +152,7 @@ class ScheduledStartActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         })
-        val accessibilityOk = item.mode == MODE_STUDY || isAccessibilityBlockingEnabled()
+        val accessibilityOk = !requiresAppBlocking(item) || isAccessibilityBlockingEnabled()
         permissions.addView(TextView(this).apply {
             text = if (accessibilityOk) "صلاحية حظر التطبيقات: جاهزة أو غير مطلوبة لهذا الوضع."
             else "تحتاج إلى تفعيل خدمة إمكانية الوصول قبل بدء الحظر."
@@ -157,9 +160,34 @@ class ScheduledStartActivity : Activity() {
             setTextColor(if (accessibilityOk) secondaryText else FocusPalette.warning(dark))
             setPadding(0, dp(5), 0, 0)
         })
-        if (item.blockedDomains.isNotEmpty()) {
+        if (requiresWebsiteBlocking(item)) {
             permissions.addView(TextView(this).apply {
-                text = "يتضمن هذا الملف حظر " + item.blockedDomains.size + " نطاقًا، وقد يطلب Android موافقة VPN."
+                text = "حظر المواقع مفعّل لهذا الملف: " + item.blockedDomains.size + " نطاقًا. يحتاج إذن VPN."
+                textSize = 11f
+                setTextColor(secondaryText)
+                setPadding(0, dp(5), 0, 0)
+            })
+        }
+        if (item.mode == MODE_DETERMINED && item.blockNotificationsEnabled) {
+            val ready = hasNotificationListenerAccess()
+            permissions.addView(TextView(this).apply {
+                text = if (ready) "تأجيل الإشعارات: الإذن متاح."
+                else "تأجيل الإشعارات: يحتاج إذن الوصول إلى الإشعارات."
+                textSize = 11f
+                setTextColor(if (ready) secondaryText else FocusPalette.warning(dark))
+                setPadding(0, dp(5), 0, 0)
+            })
+        }
+        if (item.mode == MODE_DETERMINED) {
+            val features = buildList {
+                if (item.blockAppsEnabled) add("التطبيقات")
+                if (item.blockWebsitesEnabled) add("المواقع")
+                if (item.blockNotificationsEnabled) add("الإشعارات")
+                if (item.blockPomodoroEnabled) add("بومودورو")
+            }
+            permissions.addView(TextView(this).apply {
+                text = if (features.isEmpty()) "لا توجد قيود مفعّلة في هذا الملف."
+                else "مكوّنات الحظر: " + features.joinToString(" · ")
                 textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, dp(5), 0, 0)
@@ -248,10 +276,10 @@ class ScheduledStartActivity : Activity() {
 
     private fun ensureRequiredPermissions() {
         val item = profile ?: return finish()
-        if (item.mode != MODE_STUDY && !isAccessibilityBlockingEnabled()) {
+        if (requiresAppBlocking(item) && !isAccessibilityBlockingEnabled()) {
             AlertDialog.Builder(this)
                 .setTitle("حظر التطبيقات غير مفعّل")
-                .setMessage("يحتاج هذا الملف إلى خدمة إمكانية الوصول حتى يمنع التطبيقات غير المسموح بها. لن يبدأ الحظر قبل تفعيل الخدمة.")
+                .setMessage("يحتاج هذا الملف إلى خدمة إمكانية الوصول حتى يطبق حظر التطبيقات. لن يبدأ هذا الجزء قبل تفعيل الخدمة.")
                 .setPositiveButton("فتح إعدادات الحظر") { _, _ ->
                     checkingAccessibilitySettings = true
                     try {
@@ -265,19 +293,67 @@ class ScheduledStartActivity : Activity() {
                 .show()
             return
         }
-        requestVpnIfNeeded()
+        requestNotificationAccessIfNeeded(item)
+    }
+
+    private fun requestNotificationAccessIfNeeded(item: FocusProfile) {
+        if (item.mode != MODE_DETERMINED || !item.blockNotificationsEnabled ||
+            continuingWithoutNotifications || hasNotificationListenerAccess()
+        ) {
+            requestVpnIfNeeded()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إذن الإشعارات مطلوب")
+            .setMessage("هذا الملف يتضمن تأجيل إشعارات التطبيقات المحظورة. امنح إذن الوصول إلى الإشعارات، أو تابع دون هذه الميزة.")
+            .setPositiveButton("فتح إعدادات الإشعارات") { _, _ ->
+                checkingNotificationSettings = true
+                try {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                } catch (_: Exception) {
+                    checkingNotificationSettings = false
+                    showNotificationFallbackDialog()
+                }
+            }
+            .setNeutralButton("المتابعة دون الإشعارات") { _, _ ->
+                continuingWithoutNotifications = true
+                requestVpnIfNeeded()
+            }
+            .setNegativeButton("إلغاء") { _, _ -> finish() }
+            .show()
     }
 
     override fun onResume() {
         super.onResume()
+        val item = profile ?: return
         if (checkingAccessibilitySettings) {
             checkingAccessibilitySettings = false
-            if (profile?.mode == MODE_STUDY || isAccessibilityBlockingEnabled()) {
-                requestVpnIfNeeded()
+            if (!requiresAppBlocking(item) || isAccessibilityBlockingEnabled()) {
+                requestNotificationAccessIfNeeded(item)
             } else {
                 showCannotBlockDialog()
             }
+        } else if (checkingNotificationSettings) {
+            checkingNotificationSettings = false
+            if (hasNotificationListenerAccess()) {
+                requestVpnIfNeeded()
+            } else {
+                showNotificationFallbackDialog()
+            }
         }
+    }
+
+    private fun showNotificationFallbackDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("تأجيل الإشعارات غير متاح")
+            .setMessage("لم يتم منح إذن الوصول إلى الإشعارات. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد.")
+            .setPositiveButton("المتابعة دون الإشعارات") { _, _ ->
+                continuingWithoutNotifications = true
+                requestVpnIfNeeded()
+            }
+            .setNegativeButton("إلغاء") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
     }
 
     private fun showCannotBlockDialog() {
@@ -290,9 +366,12 @@ class ScheduledStartActivity : Activity() {
 
     private fun requestVpnIfNeeded() {
         val item = profile ?: return finish()
-        if (item.blockedDomains.isEmpty()) {
-            FocusProfileVpnController.stop(this)
+        if (!requiresWebsiteBlocking(item)) {
             startScheduledSession()
+            return
+        }
+        if (item.blockedDomains.isEmpty()) {
+            showVpnFallbackDialog()
             return
         }
 
@@ -350,8 +429,14 @@ class ScheduledStartActivity : Activity() {
         if (startHandled) return
         val item = profile ?: return finish()
 
-        if (item.mode != MODE_STUDY && !isAccessibilityBlockingEnabled()) {
+        if (requiresAppBlocking(item) && !isAccessibilityBlockingEnabled()) {
             showCannotBlockDialog()
+            return
+        }
+        if (item.mode == MODE_DETERMINED && item.blockNotificationsEnabled &&
+            !continuingWithoutNotifications && !hasNotificationListenerAccess()
+        ) {
+            showNotificationFallbackDialog()
             return
         }
 
@@ -364,7 +449,7 @@ class ScheduledStartActivity : Activity() {
         startHandled = true
         FocusProfileStore.apply(this, item)
 
-        if (item.blockedDomains.isNotEmpty() &&
+        if (requiresWebsiteBlocking(item) &&
             !continuingWithoutVpn && !vpnStartAccepted
         ) {
             // Consent was granted, but VPN startup can still fail on a device.
@@ -372,13 +457,20 @@ class ScheduledStartActivity : Activity() {
             showVpnFallbackDialog()
             return
         }
-        if (item.blockedDomains.isEmpty() || continuingWithoutVpn) {
+        if (item.blockedDomains.isEmpty()) {
             FocusProfileVpnController.stop(this)
         }
 
         val durationSeconds = scheduledDurationSeconds(item)
+        val usePomodoro = usesPomodoro(item)
         prefs.edit()
-            .putBoolean(KEY_POMODORO_ENABLED, item.pomodoroEnabled)
+            .putString(KEY_ACTIVE_SESSION_MODE, item.mode)
+            .putBoolean(KEY_BLOCK_APPS_ENABLED, requiresAppBlocking(item))
+            .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, requiresWebsiteBlocking(item) && !continuingWithoutVpn)
+            .putBoolean(KEY_BLOCK_POMODORO_ENABLED, item.mode == MODE_DETERMINED && item.blockPomodoroEnabled)
+            .putBoolean(KEY_FILTER_NOTIFICATIONS,
+                item.mode == MODE_DETERMINED && item.blockNotificationsEnabled && !continuingWithoutNotifications)
+            .putBoolean(KEY_POMODORO_ENABLED, usePomodoro)
             .putInt(KEY_POMODORO_FOCUS, item.focusMinutes.coerceIn(1, 180))
             .putInt(KEY_POMODORO_BREAK, item.breakMinutes.coerceIn(1, 60))
             .putInt(KEY_POMODORO_ROUNDS, item.rounds.coerceIn(1, 12))
@@ -412,6 +504,25 @@ class ScheduledStartActivity : Activity() {
         }
     }
 
+    private fun requiresAppBlocking(item: FocusProfile): Boolean =
+        item.mode == MODE_STRICT ||
+            (item.mode == MODE_DETERMINED && item.blockAppsEnabled)
+
+    private fun requiresWebsiteBlocking(item: FocusProfile): Boolean =
+        item.mode == MODE_DETERMINED && item.blockWebsitesEnabled && item.blockedDomains.isNotEmpty()
+
+    private fun usesPomodoro(item: FocusProfile): Boolean = when (item.mode) {
+        MODE_STUDY -> item.pomodoroEnabled
+        MODE_DETERMINED -> item.blockPomodoroEnabled
+        else -> false
+    }
+
+    private fun hasNotificationListenerAccess(): Boolean =
+        getSystemService(android.app.NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(
+                ComponentName(this, FocusGateNotificationListenerService::class.java)
+            )
+
     private fun isAccessibilityBlockingEnabled(): Boolean {
         val enabledServices = Settings.Secure.getString(
             contentResolver,
@@ -423,7 +534,7 @@ class ScheduledStartActivity : Activity() {
         }
     }
 
-    private fun scheduledDurationSeconds(item: FocusProfile): Int = if (item.pomodoroEnabled) {
+    private fun scheduledDurationSeconds(item: FocusProfile): Int = if (usesPomodoro(item)) {
         item.focusMinutes.coerceIn(1, 180) * 60
     } else {
         item.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS)
@@ -434,7 +545,14 @@ class ScheduledStartActivity : Activity() {
     companion object {
         private const val REQUEST_VPN_CONSENT = 7501
         private const val MODE_STUDY = "study"
+        private const val MODE_BLOCKING = "determined"
+        private const val MODE_STRICT = "strict"
         private const val KEY_END_AT = "session_end_at"
+        private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
+        private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
+        private const val KEY_BLOCK_WEBSITES_ENABLED = "block_websites_in_session"
+        private const val KEY_BLOCK_POMODORO_ENABLED = "block_pomodoro_enabled"
+        private const val KEY_FILTER_NOTIFICATIONS = "mute_blocked_app_notifications"
         private const val KEY_DURATION = "session_duration_minutes"
         private const val KEY_DURATION_SECONDS = "session_duration_seconds"
         private const val KEY_POMODORO_ENABLED = "pomodoro_enabled"
