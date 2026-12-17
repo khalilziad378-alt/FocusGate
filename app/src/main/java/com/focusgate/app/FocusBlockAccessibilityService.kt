@@ -246,15 +246,18 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     private fun blockForegroundPackage(target: String, reason: String) {
         val now = System.currentTimeMillis()
-        if (target == lastBlockedPackage && now - lastBlockedAt < DEBOUNCE_MS) return
-
-        lastBlockedPackage = target
-        lastBlockedAt = now
-        Toast.makeText(
-            applicationContext,
-            "تم إيقاف التطبيق بسبب $reason.",
-            Toast.LENGTH_SHORT
-        ).show()
+        val shouldShowMessage = target != lastBlockedPackage || now - lastBlockedAt >= DEBOUNCE_MS
+        if (shouldShowMessage) {
+            lastBlockedPackage = target
+            lastBlockedAt = now
+            Toast.makeText(
+                applicationContext,
+                "تم إيقاف التطبيق بسبب $reason.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        // Always return a blocked foreground app home, even when the same app
+        // is reopened rapidly after its one-hour Commitment quota was exhausted.
         // Prefer the accessibility global action. Fall back to Android's Home
         // intent on vendors where the global action is not accepted.
         val movedHome = performGlobalAction(GLOBAL_ACTION_HOME)
