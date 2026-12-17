@@ -111,7 +111,7 @@ object FocusProfileStore {
             .putBoolean("pomodoro_enabled", profile.pomodoroEnabled)
             .putBoolean("block_apps_enabled", profile.blockAppsEnabled)
             .putBoolean("block_websites_in_session", profile.blockWebsitesEnabled)
-            .putBoolean("mute_blocked_app_notifications", profile.blockNotificationsEnabled)
+            .putBoolean("mute_blocked_app_notifications", profile.blockAppsEnabled && profile.blockNotificationsEnabled)
             .putBoolean("block_pomodoro_enabled", profile.blockPomodoroEnabled)
             .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
             .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
