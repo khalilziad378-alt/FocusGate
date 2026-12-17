@@ -95,7 +95,7 @@ class FocusStatsActivity : Activity() {
             setPadding(0, dp(6), 0, dp(3))
         })
         hero.addView(TextView(this).apply {
-            text = stats.todaySessions.toString() + " جلسة بدأت اليوم"
+            text = stats.todaySessions.toString() + " جلسة سُجلت اليوم"
             textSize = 12f
             setTextColor(secondaryText)
         })
