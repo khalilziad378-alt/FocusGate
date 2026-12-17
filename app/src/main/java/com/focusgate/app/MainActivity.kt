@@ -626,6 +626,9 @@ class MainActivity : Activity() {
             isChecked = prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(KEY_BLOCK_APPS_ENABLED, checked).apply()
+                if (!checked && ::blockNotificationsSwitch.isInitialized && blockNotificationsSwitch.isChecked) {
+                    blockNotificationsSwitch.isChecked = false
+                }
                 updateModeInfo()
                 updateBlockOptionsStatus()
                 if (checked && !appListLoaded) loadLaunchableApps()
@@ -659,7 +662,14 @@ class MainActivity : Activity() {
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) && hasNotificationListenerAccess()
             setOnCheckedChangeListener { _, checked ->
-                if (checked && !hasNotificationListenerAccess()) {
+                if (checked && !blockAppsSwitch.isChecked) {
+                    blockNotificationsSwitch.isChecked = false
+                    Toast.makeText(
+                        this@MainActivity,
+                        "فعّل حظر التطبيقات أولاً؛ تأجيل الإشعارات يتبع التطبيقات المحظورة في الجلسة.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else if (checked && !hasNotificationListenerAccess()) {
                     blockNotificationsSwitch.isChecked = false
                     Toast.makeText(
                         this@MainActivity,
