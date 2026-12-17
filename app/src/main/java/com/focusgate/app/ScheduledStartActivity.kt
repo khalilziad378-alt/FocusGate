@@ -477,7 +477,7 @@ class ScheduledStartActivity : Activity() {
             .putBoolean(KEY_BLOCK_APPS_ENABLED, requiresAppBlocking(item))
             .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, requiresWebsiteBlocking(item) && !continuingWithoutVpn)
             .putBoolean(KEY_BLOCK_POMODORO_ENABLED, item.mode == MODE_DETERMINED && item.blockPomodoroEnabled)
-            .putBoolean(KEY_FILTER_NOTIFICATIONS,
+            .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS,
                 item.mode == MODE_DETERMINED && item.blockAppsEnabled && item.blockNotificationsEnabled &&
                     !continuingWithoutNotifications)
             .putBoolean(KEY_POMODORO_ENABLED, usePomodoro)
@@ -563,6 +563,7 @@ class ScheduledStartActivity : Activity() {
         private const val KEY_BLOCK_WEBSITES_ENABLED = "block_websites_in_session"
         private const val KEY_BLOCK_POMODORO_ENABLED = "block_pomodoro_enabled"
         private const val KEY_FILTER_NOTIFICATIONS = "mute_blocked_app_notifications"
+        private const val KEY_SESSION_FILTER_NOTIFICATIONS = "session_mute_blocked_notifications"
         private const val KEY_DURATION = "session_duration_minutes"
         private const val KEY_DURATION_SECONDS = "session_duration_seconds"
         private const val KEY_POMODORO_ENABLED = "pomodoro_enabled"
