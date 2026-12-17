@@ -1,10 +1,14 @@
 package com.focusgate.app
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import java.util.concurrent.ConcurrentHashMap
@@ -23,6 +27,44 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     private val usageWorkerThreadLazy = lazy { HandlerThread("FocusGate-UsageStats").apply { start() } }
     private val usageWorkerHandler by lazy { Handler(usageWorkerThreadLazy.value.looper) }
     private val usageChecksPending = ConcurrentHashMap.newKeySet<String>()
+    private val commitmentUsageTracker = CommitmentUsageTracker()
+    private var commitmentLimitPackages: Set<String>? = null
+
+    private val commitmentUsageTicker = object : Runnable {
+        override fun run() {
+            val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            val activeEndAt = sessionPrefs.getLong(KEY_END_AT, 0L)
+            val activeMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, MODE_STUDY) ?: MODE_STUDY
+            if (activeMode != MODE_STRICT || activeEndAt <= System.currentTimeMillis()) {
+                persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
+                commitmentLimitPackages = null
+                return
+            }
+
+            persistCommitmentUsage(commitmentUsageTracker.checkpoint(SystemClock.elapsedRealtime()))
+            val currentPackage = commitmentUsageTracker.activePackage()
+            if (currentPackage != null &&
+                CommitmentUsageStore.isLimitReached(this@FocusBlockAccessibilityService, currentPackage)
+            ) {
+                commitmentUsageTracker.stop(SystemClock.elapsedRealtime())
+                blockForegroundPackage(currentPackage, "استهلاك ساعة الاستخدام المسموحة خلال جلسة الالتزام")
+                return
+            }
+            if (currentPackage != null) {
+                handler.postDelayed(this, COMMITMENT_USAGE_TICK_MS)
+            }
+        }
+    }
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
+                handler.removeCallbacks(commitmentUsageTicker)
+            }
+        }
+    }
+    private var screenOffReceiverRegistered = false
 
     private val usageLimitPoller = object : Runnable {
         override fun run() {
@@ -49,7 +91,21 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putBoolean(KEY_SERVICE_CONNECTED, true).apply()
         handler.removeCallbacks(usageLimitPoller)
+        handler.removeCallbacks(commitmentUsageTicker)
+        commitmentLimitPackages = null
         if (FocusRuntimeManager.isEnabled(this)) handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(screenOffReceiver, filter)
+        }
+        screenOffReceiverRegistered = true
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -79,6 +135,14 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         }
 
         val safetyExempt = isSafetyExempt(foregroundPackage)
+        val commitmentTimeLimitBlocked = if (sessionActive && sessionMode == MODE_STRICT) {
+            handleCommitmentAppUsage(foregroundPackage)
+        } else {
+            persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
+            handler.removeCallbacks(commitmentUsageTicker)
+            commitmentLimitPackages = null
+            false
+        }
         val launchLimitBlocked = !safetyExempt &&
             UsageLimitManager.isDailyLaunchLimitReached(applicationContext, foregroundPackage)
         val selectedPackages: Set<String> = if (sessionMode == MODE_STRICT) {
@@ -98,14 +162,47 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             essentialPackages
         )
 
-        if (sessionBlocked || launchLimitBlocked) {
+        if (sessionBlocked || launchLimitBlocked || commitmentTimeLimitBlocked) {
             blockForegroundPackage(
                 foregroundPackage,
-                if (launchLimitBlocked) "بلوغ عدد مرات الفتح اليومي" else "جلسة التركيز"
+                when {
+                    commitmentTimeLimitBlocked -> "استهلاك ساعة الاستخدام المسموحة خلال جلسة الالتزام"
+                    launchLimitBlocked -> "بلوغ عدد مرات الفتح اليومي"
+                    else -> "جلسة التركيز"
+                }
             )
         } else {
             lastBlockedPackage = null
             if (!safetyExempt) checkDailyTimeLimitInBackground(foregroundPackage)
+        }
+    }
+
+    private fun handleCommitmentAppUsage(foregroundPackage: String): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        val limitedPackages = commitmentLimitPackages
+            ?: CommitmentUsageStore.timeLimitedPackages(this).also { commitmentLimitPackages = it }
+
+        if (foregroundPackage !in limitedPackages) {
+            persistCommitmentUsage(commitmentUsageTracker.stop(now))
+            handler.removeCallbacks(commitmentUsageTicker)
+            return false
+        }
+
+        persistCommitmentUsage(commitmentUsageTracker.switchTo(foregroundPackage, now))
+        if (CommitmentUsageStore.isLimitReached(this, foregroundPackage)) {
+            commitmentUsageTracker.stop(now)
+            handler.removeCallbacks(commitmentUsageTicker)
+            return true
+        }
+
+        handler.removeCallbacks(commitmentUsageTicker)
+        handler.postDelayed(commitmentUsageTicker, COMMITMENT_USAGE_TICK_MS)
+        return false
+    }
+
+    private fun persistCommitmentUsage(delta: CommitmentUsageDelta?) {
+        if (delta != null) {
+            CommitmentUsageStore.addUsage(this, delta.packageName, delta.elapsedMillis)
         }
     }
 
@@ -169,6 +266,16 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
+        handler.removeCallbacks(commitmentUsageTicker)
+        if (screenOffReceiverRegistered) {
+            try {
+                unregisterReceiver(screenOffReceiver)
+            } catch (_: Exception) {
+                // The receiver may already have been unregistered by Android.
+            }
+            screenOffReceiverRegistered = false
+        }
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putBoolean(KEY_SERVICE_CONNECTED, false).apply()
         handler.removeCallbacks(usageLimitPoller)
@@ -194,5 +301,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val MODE_STUDY = "study"
         private const val DEBOUNCE_MS = 900L
         private const val USAGE_LIMIT_POLL_MS = 15_000L
+        private const val COMMITMENT_USAGE_TICK_MS = 1_000L
     }
 }
