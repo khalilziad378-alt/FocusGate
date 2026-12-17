@@ -258,10 +258,28 @@ class FocusBlockAccessibilityService : AccessibilityService() {
                 Toast.LENGTH_SHORT
             ).show()
         }
-        // Always return a blocked foreground app home, even when the same app
-        // is reopened rapidly after its one-hour Commitment quota was exhausted.
-        // Prefer the accessibility global action. Fall back to Android's Home
-        // intent on vendors where the global action is not accepted.
+        // Commitment blocks return to FocusGate's Commitment surface, so the
+        // user sees the countdown and available essentials again. Android's
+        // settings, emergency and recovery controls remain outside this policy.
+        val sessionMode = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(KEY_ACTIVE_SESSION_MODE, MODE_STUDY) ?: MODE_STUDY
+        if (sessionMode == MODE_STRICT) {
+            try {
+                startActivity(
+                    Intent(this, CommitmentHomeActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                )
+                return
+            } catch (_: Exception) {
+                // Fall through to Android Home if the Commitment surface cannot be shown.
+            }
+        }
+
+        // For ordinary blocking sessions, prefer the accessibility global action.
+        // Fall back to Android's Home intent on vendors where it is not accepted.
         val movedHome = performGlobalAction(GLOBAL_ACTION_HOME)
         if (!movedHome) {
             try {
