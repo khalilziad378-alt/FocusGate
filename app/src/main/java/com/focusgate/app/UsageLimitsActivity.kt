@@ -76,7 +76,7 @@ class UsageLimitsActivity : Activity() {
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
-            text = "حدود الاستخدام"
+            text = "حدود الاستخدام اليومية"
             textSize = 23f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
@@ -97,14 +97,14 @@ class UsageLimitsActivity : Activity() {
             background = rounded(FocusPalette.accentSurface(dark), border)
         }
         accessCard.addView(status)
-        accessCard.addView(button("صلاحية إحصائيات الاستخدام", false) {
+        accessCard.addView(button("فتح صلاحية إحصائيات الاستخدام", false) {
             try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
             catch (_: Exception) {
                 Toast.makeText(this, "تعذر فتح إعدادات إحصائيات الاستخدام.", Toast.LENGTH_LONG).show()
             }
         })
         enabledCheck = CheckBox(this).apply {
-            text = "تفعيل الحدود اليومية"
+            text = "تفعيل حدود الاستخدام"
             textSize = 14f
             setTextColor(primaryText)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
