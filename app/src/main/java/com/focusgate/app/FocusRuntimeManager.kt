@@ -25,8 +25,14 @@ object FocusRuntimeManager {
             if (prefs.getLong("session_end_at", 0L) > 0L) {
                 FocusStatsManager.finish(app, completed = false)
             }
+            val activeMode = prefs.getString(
+                "active_session_mode",
+                prefs.getString("focus_mode", "study")
+            )
+            if (activeMode == "strict") CommitmentUsageStore.reset(app)
             prefs.edit()
                 .putLong("session_end_at", 0L)
+                .remove("session_start_at")
                 .remove("active_session_mode")
                 .putBoolean("session_mute_blocked_notifications", false)
                 .putBoolean("pomodoro_enabled", false)
