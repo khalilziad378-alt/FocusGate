@@ -25,9 +25,8 @@ internal object CommitmentUsageStore {
 
         val phonePackage = resolve(Intent(Intent.ACTION_DIAL))
         val messagingIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING)
-        val messagingPackage = resolve(messagingIntent) ?: resolve(
-            Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))
-        )
+        val messagingPackage = resolve(messagingIntent)
+        val smsPackage = resolve(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")))
 
         val whatsappPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
             .filterTo(linkedSetOf()) { packageName ->
@@ -44,7 +43,8 @@ internal object CommitmentUsageStore {
             installedWhatsAppPackages = whatsappPackages,
             essentialPackages = essential,
             phonePackage = phonePackage,
-            messagingPackage = messagingPackage
+            messagingPackage = messagingPackage,
+            smsPackage = smsPackage
         )
     }
 
