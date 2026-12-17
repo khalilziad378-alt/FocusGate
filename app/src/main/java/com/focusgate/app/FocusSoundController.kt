@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.media.ToneGenerator
 import android.os.Handler
 import android.os.HandlerThread
@@ -41,6 +42,9 @@ object FocusSoundController {
     private val workerThread = HandlerThread("FocusGate-Audio").apply { start() }
     private val worker = Handler(workerThread.looper)
     private val main = Handler(Looper.getMainLooper())
+
+    private var activePlayer: MediaPlayer? = null
+    private var activePlayerCallback: ((Boolean, String) -> Unit)? = null
 
     private var activeTrack: AudioTrack? = null
     private var activeTrackPoll: Runnable? = null
@@ -105,7 +109,7 @@ object FocusSoundController {
                 if (index >= cues.size) {
                     finishDemo(
                         true,
-                        "اكتمل تشغيل النغمات الأربع برمجيًا. هذا يؤكد انتهاء مسار التشغيل، لكنه لا يثبت السماع الفعلي. افحص مستوى صوت الإشعارات والوسائط."
+                        "اكتمل تشغيل المؤثرات الصوتية الأربعة المرفقة. تأكد من سماع كل مؤثر على الهاتف."
                     )
                     return
                 }
@@ -153,12 +157,6 @@ object FocusSoundController {
             return
         }
 
-        val samples = createSamples(cue)
-        if (samples.isEmpty()) {
-            onFinished?.invoke(false, "تعذر إنشاء بيانات النغمة.")
-            return
-        }
-
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val streams = preferredStreams(audioManager)
         if (streams.isEmpty()) {
@@ -169,9 +167,94 @@ object FocusSoundController {
             return
         }
 
-        // Prefer Android's hardware tone generator for short cues. Some
-        // Android 10 vendor audio stacks accept AudioTrack writes while producing
-        // no audible output; AudioTrack remains the fallback if ToneGenerator fails.
+        // Bundled original WAV cues are the primary playback path. The
+        // generated Android tones remain only as a compatibility fallback.
+        if (playBundledSound(context, streams.first(), cue, onFinished)) return
+        playGeneratedFallback(context, streams, cue, onFinished)
+    }
+
+    private fun soundResource(cue: Cue): Int = when (cue) {
+        Cue.START, Cue.PREVIEW -> R.raw.focus_start
+        Cue.BREAK -> R.raw.focus_break
+        Cue.FOCUS -> R.raw.focus_resume
+        Cue.COMPLETE -> R.raw.focus_complete
+    }
+
+    /**
+     * Plays one of the original WAV files packaged in res/raw. MediaPlayer is
+     * prepared on the audio worker so decoding never blocks the UI thread.
+     */
+    private fun playBundledSound(
+        context: Context,
+        stream: Int,
+        cue: Cue,
+        onFinished: ((Boolean, String) -> Unit)?
+    ): Boolean {
+        val attributes = AudioAttributes.Builder()
+            .setLegacyStreamType(stream)
+            .build()
+        val player = try {
+            MediaPlayer.create(
+                context,
+                soundResource(cue),
+                attributes,
+                AudioManager.AUDIO_SESSION_ID_GENERATE
+            )
+        } catch (_: Exception) {
+            null
+        } ?: return false
+
+        return try {
+            activePlayer = player
+            activePlayerCallback = onFinished
+            player.setVolume(0.88f, 0.88f)
+            player.setOnCompletionListener { completed ->
+                if (activePlayer !== completed) {
+                    try { completed.release() } catch (_: Exception) {}
+                    return@setOnCompletionListener
+                }
+                activePlayer = null
+                activePlayerCallback = null
+                try { completed.release() } catch (_: Exception) {}
+                onFinished?.invoke(true, "تم تشغيل المؤثر الصوتي المرفق.")
+            }
+            player.setOnErrorListener { failed, _, _ ->
+                if (activePlayer === failed) {
+                    activePlayer = null
+                    activePlayerCallback = null
+                    try { failed.release() } catch (_: Exception) {}
+                    playGeneratedFallback(
+                        context,
+                        preferredStreams(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager),
+                        cue,
+                        onFinished
+                    )
+                }
+                true
+            }
+            player.start()
+            true
+        } catch (_: Exception) {
+            if (activePlayer === player) {
+                activePlayer = null
+                activePlayerCallback = null
+            }
+            try { player.release() } catch (_: Exception) {}
+            false
+        }
+    }
+
+    private fun playGeneratedFallback(
+        context: Context,
+        streams: List<Int>,
+        cue: Cue,
+        onFinished: ((Boolean, String) -> Unit)?
+    ) {
+        if (streams.isEmpty()) {
+            onFinished?.invoke(false, "تعذر تشغيل المؤثر الصوتي ولا يوجد مستوى صوت متاح.")
+            return
+        }
+        val samples = createSamples(cue)
         playToneGeneratorFallback(streams, cue, onFinished) {
             var trackStarted = false
             for (stream in streams) {
@@ -183,7 +266,7 @@ object FocusSoundController {
             if (!trackStarted) {
                 onFinished?.invoke(
                     false,
-                    "فشل تشغيل الصوت عبر ToneGenerator وAudioTrack. تحقق من مستوى الصوت ومخرج السماعة."
+                    "تعذر تشغيل المؤثر المرفق أو النغمة الاحتياطية. تحقق من مستوى الصوت ومخرج السماعة."
                 )
             }
         }
@@ -428,6 +511,18 @@ object FocusSoundController {
     }
 
     private fun stopCurrentPlayback(message: String) {
+        val player = activePlayer
+        val playerCallback = activePlayerCallback
+        if (player != null) {
+            activePlayer = null
+            activePlayerCallback = null
+            try {
+                if (player.isPlaying) player.stop()
+            } catch (_: Exception) {}
+            try { player.release() } catch (_: Exception) {}
+            playerCallback?.invoke(false, message)
+        }
+
         val track = activeTrack
         val trackCallback = activeTrackCallback
         if (track != null) {
