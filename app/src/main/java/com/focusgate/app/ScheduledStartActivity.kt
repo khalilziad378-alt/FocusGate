@@ -168,7 +168,7 @@ class ScheduledStartActivity : Activity() {
                 setPadding(0, dp(5), 0, 0)
             })
         }
-        if (item.mode == MODE_DETERMINED && item.blockAppsEnabled && item.blockNotificationsEnabled) {
+        if (item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled) {
             val ready = hasNotificationListenerAccess()
             permissions.addView(TextView(this).apply {
                 text = if (ready) "تأجيل الإشعارات: الإذن متاح."
@@ -178,7 +178,7 @@ class ScheduledStartActivity : Activity() {
                 setPadding(0, dp(5), 0, 0)
             })
         }
-        if (item.mode == MODE_DETERMINED) {
+        if (item.mode == MODE_BLOCKING) {
             val features = buildList {
                 if (item.blockAppsEnabled) add("التطبيقات")
                 if (item.blockWebsitesEnabled) add("المواقع")
@@ -297,7 +297,7 @@ class ScheduledStartActivity : Activity() {
     }
 
     private fun requestNotificationAccessIfNeeded(item: FocusProfile) {
-        if (item.mode != MODE_DETERMINED || !item.blockAppsEnabled || !item.blockNotificationsEnabled ||
+        if (item.mode != MODE_BLOCKING || !item.blockAppsEnabled || !item.blockNotificationsEnabled ||
             continuingWithoutNotifications || hasNotificationListenerAccess()
         ) {
             requestVpnIfNeeded()
@@ -446,7 +446,7 @@ class ScheduledStartActivity : Activity() {
             showCannotBlockDialog()
             return
         }
-        if (item.mode == MODE_DETERMINED && item.blockAppsEnabled && item.blockNotificationsEnabled &&
+        if (item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled &&
             !continuingWithoutNotifications && !hasNotificationListenerAccess()
         ) {
             showNotificationFallbackDialog()
@@ -476,9 +476,9 @@ class ScheduledStartActivity : Activity() {
             .putString(KEY_ACTIVE_SESSION_MODE, item.mode)
             .putBoolean(KEY_BLOCK_APPS_ENABLED, requiresAppBlocking(item))
             .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, requiresWebsiteBlocking(item) && !continuingWithoutVpn)
-            .putBoolean(KEY_BLOCK_POMODORO_ENABLED, item.mode == MODE_DETERMINED && item.blockPomodoroEnabled)
+            .putBoolean(KEY_BLOCK_POMODORO_ENABLED, item.mode == MODE_BLOCKING && item.blockPomodoroEnabled)
             .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS,
-                item.mode == MODE_DETERMINED && item.blockAppsEnabled && item.blockNotificationsEnabled &&
+                item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled &&
                     !continuingWithoutNotifications)
             .putBoolean(KEY_POMODORO_ENABLED, usePomodoro)
             .putInt(KEY_POMODORO_FOCUS, item.focusMinutes.coerceIn(1, 180))
@@ -516,14 +516,14 @@ class ScheduledStartActivity : Activity() {
 
     private fun requiresAppBlocking(item: FocusProfile): Boolean =
         item.mode == MODE_STRICT ||
-            (item.mode == MODE_DETERMINED && item.blockAppsEnabled)
+            (item.mode == MODE_BLOCKING && item.blockAppsEnabled)
 
     private fun requiresWebsiteBlocking(item: FocusProfile): Boolean =
-        item.mode == MODE_DETERMINED && item.blockWebsitesEnabled
+        item.mode == MODE_BLOCKING && item.blockWebsitesEnabled
 
     private fun usesPomodoro(item: FocusProfile): Boolean = when (item.mode) {
         MODE_STUDY -> item.pomodoroEnabled
-        MODE_DETERMINED -> item.blockPomodoroEnabled
+        MODE_BLOCKING -> item.blockPomodoroEnabled
         else -> false
     }
 
