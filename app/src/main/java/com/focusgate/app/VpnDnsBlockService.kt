@@ -496,9 +496,9 @@ class VpnDnsBlockService : VpnService() {
             // AdGuard DNS
             "94.140.14.14", "94.140.15.15", "94.140.14.15", "94.140.15.16",
             "94.140.14.140", "94.140.14.141",
-            // Cisco OpenDNS
+            // Cisco OpenDNS, including its dedicated legacy DoH endpoints
             "208.67.222.222", "208.67.220.220", "208.67.222.123", "208.67.220.123",
-            "208.67.222.2", "208.67.220.2",
+            "208.67.222.2", "208.67.220.2", "146.112.41.5", "146.112.41.2",
             // CleanBrowsing
             "185.228.168.168", "185.228.169.168", "185.228.168.10", "185.228.169.11",
             "185.228.168.9", "185.228.169.9"
@@ -517,10 +517,13 @@ class VpnDnsBlockService : VpnService() {
             "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff",
             "2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff",
             "2a10:50c0::1:ff", "2a10:50c0::2:ff",
-            // Cisco OpenDNS
-            "2620:119:35::35", "2620:119:53::53", "2620:0:ccc::2", "2620:0:ccd::2",
-            // CleanBrowsing
+            // Cisco OpenDNS standard, FamilyShield and Sandbox endpoints
+            "2620:119:35::35", "2620:119:53::53",
+            "2620:119:35::123", "2620:119:53::123",
+            "2620:0:ccc::2", "2620:0:ccd::2",
+            // CleanBrowsing family, adult and security endpoints
             "2a0d:2a00:1::", "2a0d:2a00:2::",
+            "2a0d:2a00:1::1", "2a0d:2a00:2::1",
             "2a0d:2a00:1::2", "2a0d:2a00:2::2"
         )
 
