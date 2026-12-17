@@ -43,8 +43,10 @@
 
 - الإصدار الحالي هو **0.3.0** (`versionCode 3`).
 - ملف APK Debug مخصص للتجربة، وليس إصدارًا نهائيًا للتوزيع.
-- يدعم بناء Release مفتاح توقيع خاصًا من أسرار GitHub التالية: `FOCUSGATE_KEYSTORE_BASE64` و`FOCUSGATE_STORE_PASSWORD` و`FOCUSGATE_KEY_ALIAS` و`FOCUSGATE_KEY_PASSWORD`.
-- عند عدم ضبط الأسرار الأربعة، يُبنى Debug فقط ولا يُنشأ ملف Release أصلًا. لا يسمح Gradle بتغليف Release دون المفتاح الخاص الثابت.
-- لا تحفظ ملف keystore أو كلمات مروره داخل المستودع العام. احتفظ بنسخة احتياطية آمنة من المفتاح الخاص؛ فقدان المفتاح يعني تعذر إصدار تحديث موقع بالشهادة نفسها.
+- سير عمل **Build FocusGate APK** التلقائي لا يصل إلى أسرار التوقيع؛ يبني Debug فقط ويفحص Lint لـ Debug وRelease.
+- بناء Release منفصل ويدوي باسم **Build signed FocusGate Release**، ويعمل من فرع `main` فقط عبر بيئة GitHub باسم `release-signing`.
+- أنشئ البيئة من Settings > Environments، وقيّد الفروع المسموح لها بالنشر إلى `main`، وفعّل Required reviewers إن كان متاحًا. أضف أسرار التوقيع الأربعة داخل **Environment secrets** في هذه البيئة، وليس Repository secrets:
+  `FOCUSGATE_KEYSTORE_BASE64` و`FOCUSGATE_STORE_PASSWORD` و`FOCUSGATE_KEY_ALIAS` و`FOCUSGATE_KEY_PASSWORD`.
+- لا تحفظ ملف keystore أو كلمات مروره داخل المستودع العام. احتفظ بنسختين احتياطيتين آمنتين من المفتاح؛ فقدانه يمنع إصدار تحديث موقع بالشهادة نفسها.
 - لم تُدمج تغييرات هذا الفرع في `main` بعد.
 - الاختبارات الآلية لا تغني عن اختبار التطبيق على الهاتف الفعلي، خصوصًا سلوك Infinix/XOS مع توفير الطاقة وVPN وإمكانية الوصول.
