@@ -39,12 +39,12 @@ android {
 
     buildTypes {
         release {
-            // Use a private keystore supplied through environment variables when configured.
-            // The debug key remains a temporary fallback for CI validation only.
+            // A distributable release must be signed with the private release key.
+            // Never fall back to the per-run debug key.
             signingConfig = if (hasFocusGateReleaseSigning) {
                 signingConfigs.getByName("focusGateRelease")
             } else {
-                signingConfigs.getByName("debug")
+                null
             }
             isMinifyEnabled = true
             isShrinkResources = true
@@ -64,6 +64,20 @@ android {
     }
 }
 
+// Fail closed if a release APK/AAB packaging task is requested without the
+// private release signing material. Debug builds remain available for testing.
+tasks.configureEach {
+    if (name.startsWith("packageRelease") || name.startsWith("bundleRelease")) {
+        doFirst {
+            if (!hasFocusGateReleaseSigning) {
+                throw GradleException(
+                    "Refusing to package a Release build without the private FocusGate signing key. " +
+                        "Configure all FOCUSGATE_KEYSTORE_PATH/STORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD values."
+                )
+            }
+        }
+    }
+}
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
