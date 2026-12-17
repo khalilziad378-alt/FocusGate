@@ -186,8 +186,8 @@ class FocusBlockPolicyTest {
             assertNotNull("The audio test must return a result", outcome)
             assertTrue(outcome!!.second, outcome.first)
             assertTrue(
-                "The bundled WAV path should be used for all four cues",
-                outcome.second.contains("MediaPlayer")
+                "All four bundled WAV files should complete through MediaPlayer",
+                outcome.second.contains("اكتمل تشغيل ملفات WAV الأربعة عبر MediaPlayer")
             )
         } finally {
             FocusSoundController.stopAll()
