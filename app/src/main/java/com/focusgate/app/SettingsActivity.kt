@@ -1,6 +1,7 @@
 package com.focusgate.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.content.ComponentName
@@ -126,6 +127,48 @@ class SettingsActivity : Activity() {
         appearance.addView(appearanceOptions)
         content.addView(appearance)
 
+        content.addView(section("تشغيل التطبيق"))
+        val runtimeCard = card()
+        val runtimeSwitch = Switch(this).apply {
+            text = "تشغيل خدمات FocusGate"
+            textSize = 14f
+            setTextColor(primaryText)
+            isChecked = FocusRuntimeManager.isEnabled(this@SettingsActivity)
+        }
+        var changingRuntimeSwitch = false
+        val runtimeHelp = TextView(this).apply {
+            text = "عند الإيقاف تنتهي الجلسة ويتوقف VPN والأصوات والمواعيد. إعداداتك تبقى محفوظة."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, dp(4))
+        }
+        runtimeSwitch.setOnCheckedChangeListener { _, checked ->
+            if (changingRuntimeSwitch) return@setOnCheckedChangeListener
+            if (checked) {
+                FocusRuntimeManager.setEnabled(this@SettingsActivity, true)
+                runtimeHelp.text = "الخدمات مفعّلة. لا يبدأ الحظر إلا عند تشغيله."
+            } else {
+                changingRuntimeSwitch = true
+                runtimeSwitch.isChecked = true
+                changingRuntimeSwitch = false
+                AlertDialog.Builder(this@SettingsActivity)
+                    .setTitle("إيقاف خدمات FocusGate؟")
+                    .setMessage("سيتم إنهاء الجلسة الحالية وإيقاف VPN والمواعيد. لن تُحذف إعداداتك.")
+                    .setPositiveButton("إيقاف") { _, _ ->
+                        FocusRuntimeManager.setEnabled(this@SettingsActivity, false)
+                        changingRuntimeSwitch = true
+                        runtimeSwitch.isChecked = false
+                        changingRuntimeSwitch = false
+                        runtimeHelp.text = "الخدمات متوقفة. يمكنك تشغيلها من هنا."
+                    }
+                    .setNegativeButton("إلغاء", null)
+                    .show()
+            }
+        }
+        runtimeCard.addView(runtimeSwitch)
+        runtimeCard.addView(runtimeHelp)
+        content.addView(runtimeCard)
+
         content.addView(section("إدارة التركيز"))
         val focusCard = card()
         focusCard.addView(settingRow(
@@ -217,6 +260,35 @@ class SettingsActivity : Activity() {
             }
             cuePanel.addView(fileLabel)
 
+            val presets = FocusSoundController.presetOptions()
+            val presetSpinner = android.widget.Spinner(this).apply {
+                adapter = android.widget.ArrayAdapter(
+                    this@SettingsActivity,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    presets.map { it.label }
+                ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                val savedIndex = presets.indexOfFirst {
+                    it.id == FocusSoundController.selectedPresetId(this@SettingsActivity, cue)
+                }.coerceAtLeast(0)
+                setSelection(savedIndex, false)
+            }
+            cuePanel.addView(TextView(this).apply {
+                text = "النغمة المدمجة"
+                textSize = 10f
+                setTextColor(secondaryText)
+                setPadding(0, dp(2), 0, dp(3))
+            })
+            cuePanel.addView(presetSpinner, LinearLayout.LayoutParams(-1, dp(44)))
+            presetSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    val chosen = presets.getOrNull(position) ?: return
+                    prefs.edit().putString(FocusSoundController.presetPreferenceKey(cue), chosen.id).apply()
+                    soundStatus.text = "تم اختيار نغمة «${chosen.label}» لصوت ${cue.label}."
+                    soundStatus.setTextColor(secondaryText)
+                }
+            }
+
             val cueActions = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -272,7 +344,9 @@ class SettingsActivity : Activity() {
                     prefs.edit()
                         .remove(FocusSoundController.cueUriPreferenceKey(cue))
                         .remove(FocusSoundController.cueNamePreferenceKey(cue))
+                        .putString(FocusSoundController.presetPreferenceKey(cue), FocusSoundController.Preset.CLASSIC.id)
                         .apply()
+                    presetSpinner.setSelection(0)
                     fileLabel.text = "ملف الصوت: الصوت الافتراضي المرفق"
                     chooseButton.text = "إضافة صوت"
                     soundStatus.text = "عاد صوت ${cue.label} إلى الصوت الافتراضي."
