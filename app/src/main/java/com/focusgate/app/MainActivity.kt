@@ -1233,6 +1233,17 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun toggleSession() {
+        if (!FocusRuntimeManager.isEnabled(this) && prefs.getLong(KEY_END_AT, 0L) <= 0L) {
+            AlertDialog.Builder(this)
+                .setTitle("خدمات FocusGate متوقفة")
+                .setMessage("أعد تشغيل خدمات التطبيق من الإعدادات قبل بدء جلسة جديدة.")
+                .setPositiveButton("الإعدادات") { _, _ ->
+                    startActivity(Intent(this, SettingsActivity::class.java))
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+            return
+        }
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
             if (isStrictSessionActive()) showStrictEndDialog() else stopSession()
             return
