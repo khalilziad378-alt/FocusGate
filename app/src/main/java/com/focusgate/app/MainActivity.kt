@@ -43,6 +43,8 @@ class MainActivity : Activity() {
     private lateinit var pomodoroPanel: LinearLayout
     private lateinit var timerSettingsPanel: LinearLayout
     private lateinit var quickActionsPanel: LinearLayout
+    private lateinit var commitmentSlotsPanel: LinearLayout
+    private lateinit var commitmentSlotButtons: List<Button>
     private lateinit var timerRing: FocusTimerRingView
     private var selectedDurationUnit = "minutes"
     private lateinit var durationInput: EditText
@@ -411,6 +413,25 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, dp(8))
         }
         setup.addView(modeInfo)
+
+        commitmentSlotsPanel = card()
+        commitmentSlotsPanel.addView(sectionLabel("التطبيقات الإضافية المسموحة"))
+        commitmentSlotsPanel.addView(TextView(this).apply {
+            text = "اختر حتى ثلاثة تطبيقات إضافية. اترك أي خانة فارغة، ويمكن تغيير الاختيارات قبل بدء الجلسة فقط."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(2), 0, dp(8))
+        })
+        commitmentSlotButtons = (0 until CommitmentAppSlots.SLOT_COUNT).map { slot ->
+            Button(this).apply {
+                styleButton(this, false)
+                textSize = 12f
+                minWidth = 0
+                setOnClickListener { showCommitmentAppPicker(slot) }
+                commitmentSlotsPanel.addView(this, matchHeight(44))
+            }
+        }
+        updateCommitmentSlotButtons()
 
         timerSettingsPanel = card()
         val timerSettings = timerSettingsPanel
@@ -784,6 +805,7 @@ class MainActivity : Activity() {
         updateBlockOptionsStatus()
 
         root.addView(setup, matchHeight(-2))
+        root.addView(commitmentSlotsPanel, matchHeight(-2))
         root.addView(blockOptionsPanel, matchHeight(-2))
         root.addView(pomodoroPanel, matchHeight(-2))
         root.addView(timerSettings, matchHeight(-2))
@@ -1052,8 +1074,12 @@ appsCardView.addView(appsCountLabel)
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
             MODE_DETERMINED -> "الحظر: اختر التطبيقات أو المواقع أو الإشعارات، وأضف بومودورو عند الحاجة."
-            MODE_STRICT -> "الالتزام: التطبيقات الأساسية فقط حتى ينتهي المؤقت."
+            MODE_STRICT -> "الالتزام: الهاتف والرسائل وواتساب، مع ما يصل إلى ثلاثة تطبيقات تختارها."
             else -> "بومودورو: فترات تركيز وراحة تلقائية، دون حظر التطبيقات."
+        }
+        if (::commitmentSlotsPanel.isInitialized) {
+            commitmentSlotsPanel.visibility = if (activeMode == MODE_STRICT) View.VISIBLE else View.GONE
+            updateCommitmentSlotButtons()
         }
         val pomodoroForMode = activeMode == MODE_STUDY ||
             (activeMode == MODE_DETERMINED && ::blockPomodoroSwitch.isInitialized && blockPomodoroSwitch.isChecked)
@@ -1091,11 +1117,14 @@ appsCardView.addView(appsCountLabel)
         // The app list is only needed for the ordinary blocking mode. Avoid
         // querying packages and loading dozens of labels/icons on cold startup
         // when the default study/commitment surfaces do not display that list.
-        if (activeMode != MODE_DETERMINED) return
-        if (::blockAppsSwitch.isInitialized && !blockAppsSwitch.isChecked) return
+        if (activeMode != MODE_DETERMINED && activeMode != MODE_STRICT) return
+        if (activeMode == MODE_DETERMINED && ::blockAppsSwitch.isInitialized && !blockAppsSwitch.isChecked) return
         if (!::listContainer.isInitialized) return
         if (appListLoaded) {
-            renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
+            if (activeMode == MODE_DETERMINED) {
+                renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
+            }
+            updateCommitmentSlotButtons()
             return
         }
         if (appListLoadInProgress) return
@@ -1136,6 +1165,7 @@ appsCardView.addView(appsCountLabel)
                 if (activeMode == MODE_DETERMINED) {
                     renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
                 }
+                updateCommitmentSlotButtons()
             }
         }, "FocusGate-AppList").start()
     }
@@ -1184,6 +1214,58 @@ appsCardView.addView(appsCountLabel)
         }
         if (apps.isEmpty()) listContainer.addView(TextView(this).apply { text = "لا توجد تطبيقات مطابقة"; setTextColor(secondaryText); gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)) })
         updateCount()
+    }
+
+
+    private fun updateCommitmentSlotButtons() {
+        if (!::commitmentSlotButtons.isInitialized) return
+        val sessionActive = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
+        commitmentSlotButtons.forEachIndexed { slot, button ->
+            val selectedPackage = prefs.getString(CommitmentAppSlots.key(slot), null).orEmpty()
+            val label = when {
+                !appListLoaded -> "جارٍ تجهيز قائمة التطبيقات"
+                selectedPackage.isBlank() -> "فارغة"
+                else -> allLaunchableApps.firstOrNull { it.packageName == selectedPackage }?.label
+                    ?: "التطبيق غير مثبت"
+            }
+            button.text = "الخانة ${slot + 1}: $label"
+            button.isEnabled = appListLoaded && !sessionActive
+        }
+    }
+
+    private fun showCommitmentAppPicker(slot: Int) {
+        if (slot !in 0 until CommitmentAppSlots.SLOT_COUNT) return
+        if (prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()) {
+            Toast.makeText(this, "لا يمكن تغيير التطبيقات أثناء جلسة الالتزام.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!appListLoaded) {
+            loadLaunchableApps()
+            Toast.makeText(this, "قائمة التطبيقات قيد التجهيز؛ حاول مرة أخرى بعد لحظات.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val currentPackage = prefs.getString(CommitmentAppSlots.key(slot), null)
+        val alreadyAllowed = CommitmentAllowedPackages.resolve(this) - setOfNotNull(currentPackage)
+        val choices = allLaunchableApps.filter { it.packageName !in alreadyAllowed }
+        if (choices.isEmpty()) {
+            Toast.makeText(this, "لا توجد تطبيقات إضافية متاحة للاختيار.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("اختيار التطبيق — الخانة ${slot + 1}")
+            .setItems(choices.map { it.label }.toTypedArray()) { _, which ->
+                val chosen = choices.getOrNull(which) ?: return@setItems
+                prefs.edit().putString(CommitmentAppSlots.key(slot), chosen.packageName).apply()
+                updateCommitmentSlotButtons()
+            }
+            .setNeutralButton("إفراغ الخانة") { _, _ ->
+                prefs.edit().remove(CommitmentAppSlots.key(slot)).apply()
+                updateCommitmentSlotButtons()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun isAccessibilityBlockingEnabled(): Boolean {
@@ -1261,9 +1343,10 @@ appsCardView.addView(appsCountLabel)
         updateModeChoiceButtons()
         updateBlockPermissionUi()
         renderSession()
-        if (mode == MODE_DETERMINED) {
-            if (appListLoaded) renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
-            else loadLaunchableApps()
+        if (mode == MODE_DETERMINED && appListLoaded) {
+            renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
+        } else if (mode == MODE_DETERMINED || mode == MODE_STRICT) {
+            loadLaunchableApps()
         }
     }
 
@@ -1316,7 +1399,7 @@ appsCardView.addView(appsCountLabel)
         if (activeMode == MODE_STRICT) {
             AlertDialog.Builder(this)
                 .setTitle("تفعيل وضع الالتزام")
-                .setMessage("بعد بدء وضع الالتزام ستنتقل إلى واجهة مستقلة للهاتف والرسائل وواتساب والخرائط. ستُمنع التطبيقات الأخرى، بما فيها إعدادات Android ومسارات تثبيت أو إزالة التطبيقات، حتى ينتهي المؤقت. لا يوجد إيقاف داخل التطبيق قبل انتهاء الوقت، وتظل وظائف الاتصال والطوارئ الأساسية متاحة. تنتهي الجلسة تلقائيًا عند الصفر.")
+                .setMessage("بعد بدء وضع الالتزام ستظهر واجهة الهاتف والرسائل وواتساب، بالإضافة إلى التطبيقات التي اخترتها في الخانات الثلاث قبل الجلسة. يمكنك ترك الخانات فارغة. لا يوجد زر إنهاء عادي داخل FocusGate قبل انتهاء المؤقت؛ وتظل وسائل الطوارئ واستعادة التحكم التابعة لنظام Android متاحة. يعتمد إرجاع التطبيقات غير المسموح بها على استمرار خدمة إمكانية الوصول.")
                 .setPositiveButton("بدء وضع الالتزام") { _, _ -> startConfiguredSession() }
                 .setNegativeButton("رجوع", null)
                 .show()
