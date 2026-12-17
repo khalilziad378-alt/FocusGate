@@ -162,16 +162,37 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun sessionSoundDemoPlaysAllFourBundledWavCuesThroughMediaPlayer() {
+    fun sessionSoundDemoPlaysAllEnabledBundledCuesThroughMediaPlayer() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
-        val key = "focus_sounds_enabled"
-        val hadPreviousValue = prefs.contains(key)
-        val previousValue = prefs.getBoolean(key, true)
+        val cues = listOf(
+            FocusSoundController.Cue.START,
+            FocusSoundController.Cue.BREAK,
+            FocusSoundController.Cue.FOCUS,
+            FocusSoundController.Cue.WARNING,
+            FocusSoundController.Cue.COMPLETE,
+            FocusSoundController.Cue.SCHEDULE_REMINDER
+        )
+        val keys = cues.flatMap { cue ->
+            listOf(
+                FocusSoundController.cueEnabledPreferenceKey(cue),
+                FocusSoundController.cueUriPreferenceKey(cue),
+                FocusSoundController.cueNamePreferenceKey(cue)
+            )
+        } + "focus_sounds_enabled"
+        val original = keys.associateWith { key ->
+            key to prefs.contains(key) to prefs.all[key]
+        }
         val completed = CountDownLatch(1)
         val result = AtomicReference<Pair<Boolean, String>?>(null)
 
-        prefs.edit().putBoolean(key, true).commit()
+        val editor = prefs.edit().putBoolean("focus_sounds_enabled", true)
+        cues.forEach { cue ->
+            editor.putBoolean(FocusSoundController.cueEnabledPreferenceKey(cue), true)
+            editor.remove(FocusSoundController.cueUriPreferenceKey(cue))
+            editor.remove(FocusSoundController.cueNamePreferenceKey(cue))
+        }
+        editor.commit()
         try {
             FocusSoundController.playSessionSoundDemo(context) { success, message ->
                 result.set(success to message)
@@ -179,19 +200,53 @@ class FocusBlockPolicyTest {
             }
 
             assertTrue(
-                "The four-cue audio test must finish instead of hanging",
-                completed.await(20, TimeUnit.SECONDS)
+                "The all-cues audio test must finish instead of hanging",
+                completed.await(25, TimeUnit.SECONDS)
             )
             val outcome = result.get()
             assertNotNull("The audio test must return a result", outcome)
             assertTrue(outcome!!.second, outcome.first)
             assertTrue(
-                "All four bundled WAV files should complete through MediaPlayer",
-                outcome.second.contains("اكتمل تشغيل ملفات WAV الأربعة عبر MediaPlayer")
+                "All six enabled audio events should complete through MediaPlayer",
+                outcome.second.contains("اكتمل تشغيل 6 أصوات مفعّلة عبر MediaPlayer")
             )
         } finally {
             FocusSoundController.stopAll()
             val restore = prefs.edit()
+            keys.forEach { key ->
+                val entry = original[key]!!
+                val existed = entry.second as Boolean
+                val oldValue = entry.third
+                if (!existed) {
+                    restore.remove(key)
+                } else when (oldValue) {
+                    is Boolean -> restore.putBoolean(key, oldValue)
+                    is String -> restore.putString(key, oldValue)
+                }
+            }
+            restore.commit()
+        }
+    }
+
+    @Test
+    fun anEventCanBeDisabledIndependentlyOfOtherSounds() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val cue = FocusSoundController.Cue.WARNING
+        val key = FocusSoundController.cueEnabledPreferenceKey(cue)
+        val hadPreviousValue = prefs.contains(key)
+        val previousValue = prefs.getBoolean(key, true)
+        val masterBefore = prefs.getBoolean("focus_sounds_enabled", true)
+        try {
+            prefs.edit().putBoolean("focus_sounds_enabled", true).putBoolean(key, false).commit()
+            assertFalse(FocusSoundController.isCueEnabled(context, cue))
+            assertTrue("The master sound setting must remain enabled", prefs.getBoolean("focus_sounds_enabled", false))
+            assertTrue(
+                "Another event must remain enabled",
+                FocusSoundController.isCueEnabled(context, FocusSoundController.Cue.START)
+            )
+        } finally {
+            val restore = prefs.edit().putBoolean("focus_sounds_enabled", masterBefore)
             if (hadPreviousValue) restore.putBoolean(key, previousValue) else restore.remove(key)
             restore.commit()
         }
