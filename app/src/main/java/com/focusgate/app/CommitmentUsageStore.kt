@@ -53,8 +53,12 @@ internal object CommitmentUsageStore {
         if (elapsedMillis <= 0L) return
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val usage = readUsage(prefs.getString(KEY_USAGE_JSON, null))
-        val updated = (usage.optLong(packageName, 0L).coerceAtLeast(0L) + elapsedMillis)
-            .coerceAtMost(Long.MAX_VALUE)
+        val current = usage.optLong(packageName, 0L).coerceAtLeast(0L)
+        val updated = if (Long.MAX_VALUE - current < elapsedMillis) {
+            Long.MAX_VALUE
+        } else {
+            current + elapsedMillis
+        }
         usage.put(packageName, updated)
         prefs.edit().putString(KEY_USAGE_JSON, usage.toString()).apply()
     }
