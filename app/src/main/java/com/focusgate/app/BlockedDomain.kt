@@ -1,6 +1,5 @@
 package com.focusgate.app
 
-import android.net.Uri
 import java.net.IDN
 import java.util.Locale
 
