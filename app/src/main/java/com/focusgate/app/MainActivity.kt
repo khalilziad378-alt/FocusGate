@@ -652,7 +652,7 @@ class MainActivity : Activity() {
         }
         addBlockSwitch(
             blockSitesSwitch,
-            "يستخدم النطاقات المحفوظة عند تشغيل VPN المحلي. إدارة المواقع من الاختصار أدناه."
+            "يشترط تفعيل VPN وقائمة نطاقات لهذه الجلسة. إذا شُغّل حظر المواقع مستقلاً فسيظل فعالاً حتى توقفه من شاشة المواقع."
         )
 
         blockNotificationsSwitch = Switch(this).apply {
@@ -956,6 +956,7 @@ appsCardView.addView(appsCountLabel)
         pieces.add(if (blockAppsSwitch.isChecked) "التطبيقات: مفعّل" else "التطبيقات: متوقف")
         pieces.add(
             when {
+                !blockSitesSwitch.isChecked && vpnActive -> "المواقع: خدمة مستقلة نشطة خارج إعداد هذه الجلسة"
                 !blockSitesSwitch.isChecked -> "المواقع: غير مطلوبة لهذه الجلسة"
                 domains == 0 -> "المواقع: أضف نطاقاً أولاً"
                 !vpnActive -> "المواقع: شغّل VPN"
