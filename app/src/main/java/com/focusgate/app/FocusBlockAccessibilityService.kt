@@ -117,7 +117,10 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             usageChecksPending.remove(target)
             if (reached) {
                 handler.post {
-                    if (lastForegroundPackage == target && !isSafetyExempt(target)) {
+                    if (FocusRuntimeManager.isEnabled(this@FocusBlockAccessibilityService) &&
+                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean("usage_limits_enabled", false) &&
+                        lastForegroundPackage == target && !isSafetyExempt(target)
+                    ) {
                         blockForegroundPackage(target, "بلوغ حد الوقت اليومي")
                     }
                 }
