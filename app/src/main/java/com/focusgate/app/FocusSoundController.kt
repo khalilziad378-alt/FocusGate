@@ -32,6 +32,7 @@ object FocusSoundController {
     private const val OUTPUT_GAIN = 0.96f
     private const val POLL_INTERVAL_MS = 25L
     private const val COMPLETION_TIMEOUT_EXTRA_MS = 2_000L
+    private const val PLAYER_TIMEOUT_EXTRA_MS = 2_500L
 
     private data class Note(
         val frequencyHz: Double,
@@ -45,6 +46,7 @@ object FocusSoundController {
 
     private var activePlayer: MediaPlayer? = null
     private var activePlayerCallback: ((Boolean, String) -> Unit)? = null
+    private var activePlayerTimeout: Runnable? = null
 
     private var activeTrack: AudioTrack? = null
     private var activeTrackPoll: Runnable? = null
@@ -213,13 +215,17 @@ object FocusSoundController {
                     try { completed.release() } catch (_: Exception) {}
                     return@setOnCompletionListener
                 }
+                activePlayerTimeout?.let { worker.removeCallbacks(it) }
+                activePlayerTimeout = null
                 activePlayer = null
                 activePlayerCallback = null
                 try { completed.release() } catch (_: Exception) {}
-                onFinished?.invoke(true, "تم تشغيل المؤثر الصوتي المرفق.")
+                onFinished?.invoke(true, "اكتمل تشغيل ملف WAV المرفق عبر MediaPlayer.")
             }
             player.setOnErrorListener { failed, _, _ ->
                 if (activePlayer === failed) {
+                    activePlayerTimeout?.let { worker.removeCallbacks(it) }
+                    activePlayerTimeout = null
                     activePlayer = null
                     activePlayerCallback = null
                     try { failed.release() } catch (_: Exception) {}
@@ -233,17 +239,38 @@ object FocusSoundController {
                 true
             }
             player.start()
+
+            // Do not leave a demo waiting forever if an OEM media stack fails
+            // to deliver the completion callback for a short local sound.
+            val timeout = Runnable {
+                if (activePlayer === player) {
+                    activePlayer = null
+                    activePlayerCallback = null
+                    activePlayerTimeout = null
+                    try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
+                    try { player.release() } catch (_: Exception) {}
+                    playGeneratedFallback(
+                        context,
+                        preferredStreams(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager),
+                        cue,
+                        onFinished
+                    )
+                }
+            }
+            activePlayerTimeout = timeout
+            worker.postDelayed(timeout, player.duration.toLong().coerceAtLeast(250L) + PLAYER_TIMEOUT_EXTRA_MS)
             true
         } catch (_: Exception) {
             if (activePlayer === player) {
                 activePlayer = null
                 activePlayerCallback = null
             }
+            activePlayerTimeout?.let { worker.removeCallbacks(it) }
+            activePlayerTimeout = null
             try { player.release() } catch (_: Exception) {}
             false
         }
     }
-
     private fun playGeneratedFallback(
         context: Context,
         streams: List<Int>,
@@ -277,19 +304,14 @@ object FocusSoundController {
      * the higher relative volume instead of assuming MEDIA is always audible.
      */
     private fun preferredStreams(audioManager: AudioManager): List<Int> {
+        // Session cues behave like short in-app media sounds. Prefer the
+        // media volume users normally adjust, then use notification/alarm
+        // only when the media stream is muted. Never change a user's volume.
         return listOf(
-            AudioManager.STREAM_ALARM,
+            AudioManager.STREAM_MUSIC,
             AudioManager.STREAM_NOTIFICATION,
-            AudioManager.STREAM_MUSIC
-        ).distinct()
-            .map { stream ->
-                val max = audioManager.getStreamMaxVolume(stream).coerceAtLeast(1)
-                val current = audioManager.getStreamVolume(stream)
-                Triple(stream, current, current.toFloat() / max.toFloat())
-            }
-            .filter { it.second > 0 }
-            .sortedByDescending { it.third }
-            .map { it.first }
+            AudioManager.STREAM_ALARM
+        ).distinct().filter { stream -> audioManager.getStreamVolume(stream) > 0 }
     }
 
     private fun startAudioTrack(
@@ -513,6 +535,8 @@ object FocusSoundController {
     private fun stopCurrentPlayback(message: String) {
         val player = activePlayer
         val playerCallback = activePlayerCallback
+        activePlayerTimeout?.let { worker.removeCallbacks(it) }
+        activePlayerTimeout = null
         if (player != null) {
             activePlayer = null
             activePlayerCallback = null
