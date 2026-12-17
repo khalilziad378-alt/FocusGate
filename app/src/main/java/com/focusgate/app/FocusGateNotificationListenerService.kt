@@ -45,6 +45,7 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
     }
 
     private fun suppressIfBlocked(sbn: StatusBarNotification) {
+        if (!FocusRuntimeManager.isEnabled(this)) return
         val filterEnabled = prefs.getBoolean(
             KEY_SESSION_FILTER_ENABLED,
             prefs.getBoolean(KEY_FILTER_ENABLED, false)
