@@ -163,7 +163,7 @@ class SettingsActivity : Activity() {
         }
         soundCard.addView(soundSwitch)
         soundCard.addView(TextView(this).apply {
-            text = "يمكنك التحكم في كل حدث بصورة مستقلة. الملفات التي تختارها تبقى على الهاتف ولا تُرفع إلى الإنترنت."
+            text = "يمكنك التحكم في كل حدث بصورة مستقلة. اختر ملفًا محليًا، وسيُستخدم أول 8 ثوانٍ كحد أقصى. الملفات تبقى على الهاتف ولا تُرفع إلى الإنترنت."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(9))
