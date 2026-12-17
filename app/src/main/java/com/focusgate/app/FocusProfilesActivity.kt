@@ -187,8 +187,13 @@ class FocusProfilesActivity : Activity() {
             pendingProfileVpnStart = true
             startActivityForResult(consent, REQUEST_PROFILE_VPN)
         } else {
-            FocusProfileVpnController.startIfAlreadyAuthorized(this)
-            Toast.makeText(this, "تم تفعيل الملف وقائمة المواقع.", Toast.LENGTH_LONG).show()
+            val started = FocusProfileVpnController.startIfAlreadyAuthorized(this)
+            Toast.makeText(
+                this,
+                if (started) "تم تفعيل الملف وتشغيل حظر المواقع."
+                else "تم تفعيل الملف، لكن تعذر تشغيل VPN. راجع شاشة حظر المواقع.",
+                Toast.LENGTH_LONG
+            ).show()
             finish()
         }
     }
