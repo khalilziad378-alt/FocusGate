@@ -255,7 +255,7 @@ object FocusSoundController {
         var player: MediaPlayer? = null
         if (customUri != null) {
             player = try {
-                MediaPlayer.create(context, customUri, attributes, sessionId)
+                MediaPlayer.create(context, customUri, null, attributes, sessionId)
             } catch (_: Exception) {
                 null
             }
