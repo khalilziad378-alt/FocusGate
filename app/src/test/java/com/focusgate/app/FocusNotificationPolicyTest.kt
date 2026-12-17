@@ -1,11 +1,20 @@
 package com.focusgate.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FocusNotificationPolicyTest {
     private val essential = setOf("com.android.phone", "com.android.settings")
+
+    @Test
+    fun snoozedNotificationsAreRecheckedWithinOneMinute() {
+        assertEquals(60_000L, FocusNotificationPolicy.snoozeDurationMillis(120_000L))
+        assertEquals(45_000L, FocusNotificationPolicy.snoozeDurationMillis(45_000L))
+        assertEquals(1L, FocusNotificationPolicy.snoozeDurationMillis(0L))
+        assertEquals(1L, FocusNotificationPolicy.snoozeDurationMillis(-10L))
+    }
 
     @Test
     fun disabledOrInactiveFilterKeepsNotifications() {

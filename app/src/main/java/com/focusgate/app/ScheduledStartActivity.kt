@@ -364,7 +364,22 @@ class ScheduledStartActivity : Activity() {
             .show()
     }
 
+    private fun ensureRuntimeEnabled(): Boolean {
+        if (FocusRuntimeManager.isEnabled(this)) return true
+        AlertDialog.Builder(this)
+            .setTitle("خدمات FocusGate متوقفة")
+            .setMessage("تم إيقاف خدمات FocusGate. أعد تشغيلها من الإعدادات قبل بدء ملف مجدول.")
+            .setPositiveButton("فتح الإعدادات") { _, _ ->
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+            .setNegativeButton("إغلاق") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+        return false
+    }
+
     private fun requestVpnIfNeeded() {
+        if (!ensureRuntimeEnabled()) return
         val item = profile ?: return finish()
         if (!requiresWebsiteBlocking(item)) {
             startScheduledSession()
@@ -400,6 +415,7 @@ class ScheduledStartActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_VPN_CONSENT || !waitingForVpnConsent) return
         waitingForVpnConsent = false
+        if (!ensureRuntimeEnabled()) return
         if (resultCode == RESULT_OK) {
             if (FocusProfileVpnController.startIfAlreadyAuthorized(this)) {
                 vpnStartAccepted = true
@@ -440,6 +456,7 @@ class ScheduledStartActivity : Activity() {
 
     private fun startScheduledSession() {
         if (startHandled) return
+        if (!ensureRuntimeEnabled()) return
         val item = profile ?: return finish()
 
         if (requiresAppBlocking(item) && !isAccessibilityBlockingEnabled()) {

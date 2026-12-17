@@ -10,6 +10,16 @@ import android.service.notification.StatusBarNotification
  * Notification text, titles, and content are never read or stored.
  */
 internal object FocusNotificationPolicy {
+    private const val MAX_SNOOZE_RECHECK_MS = 60_000L
+
+    /**
+     * Recheck a snoozed notification at least once per minute. If the user ends
+     * the session early, it will be shown again within one minute instead of
+     * remaining hidden until the original session deadline.
+     */
+    fun snoozeDurationMillis(remainingMillis: Long): Long =
+        remainingMillis.coerceIn(1L, MAX_SNOOZE_RECHECK_MS)
+
     fun shouldSuppress(
         packageName: String?,
         ownPackage: String,
@@ -87,10 +97,10 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
         if (!shouldSuppress) return
 
         try {
-            // Defer the notification only until the current session ends.
-            // Android posts it again when the snooze duration expires.
-            val remainingMillis = (sessionEndAt - System.currentTimeMillis()).coerceAtLeast(1L)
-            snoozeNotification(sbn.key, remainingMillis)
+            // Snooze in short windows and re-evaluate the policy on re-post.
+            // This lets notifications return promptly if the user ends the session early.
+            val remainingMillis = sessionEndAt - System.currentTimeMillis()
+            snoozeNotification(sbn.key, FocusNotificationPolicy.snoozeDurationMillis(remainingMillis))
         } catch (_: SecurityException) {
             // Android may revoke listener access while the service is connected.
         } catch (_: IllegalArgumentException) {

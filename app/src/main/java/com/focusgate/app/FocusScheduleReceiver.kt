@@ -296,6 +296,8 @@ class FocusScheduleReceiver : BroadcastReceiver() {
     }
 
     private fun startProfile(context: Context, profile: FocusProfile): Boolean {
+        // Defend against a pause racing the receiver's initial runtime check.
+        if (!FocusRuntimeManager.isEnabled(context)) return false
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val existingEnd = prefs.getLong("session_end_at", 0L)
         // A scheduled profile never silently replaces a session the user started.

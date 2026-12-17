@@ -380,6 +380,12 @@ class WebsiteBlockerActivity : Activity() {
     }
 
     private fun startDnsVpn() {
+        // Re-check after the Android consent screen returns: global pause may have
+        // been activated while VPN consent was open.
+        if (!FocusRuntimeManager.isEnabled(this)) {
+            Toast.makeText(this, "خدمات FocusGate متوقفة؛ لم يبدأ VPN.", Toast.LENGTH_LONG).show()
+            return
+        }
         val intent = Intent(this, VpnDnsBlockService::class.java).setAction(VpnDnsBlockService.ACTION_START)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)

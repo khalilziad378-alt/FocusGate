@@ -9,6 +9,13 @@ object FocusProfileVpnController {
     fun consentIntent(context: Context): Intent? = VpnService.prepare(context)
 
     fun startIfAlreadyAuthorized(context: Context): Boolean {
+        // A stale scheduled reminder or activity must not restart VPN after the
+        // user has explicitly paused all FocusGate services.
+        if (!FocusRuntimeManager.isEnabled(context)) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_CONSENT_NEEDED, false).apply()
+            return false
+        }
         if (VpnService.prepare(context) != null) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_CONSENT_NEEDED, true).apply()
