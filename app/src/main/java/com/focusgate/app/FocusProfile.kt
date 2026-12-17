@@ -19,7 +19,11 @@ data class FocusProfile(
     val scheduleEnabled: Boolean = false,
     val scheduleTimeMinutes: Int = 9 * 60,
     val scheduleDaysMask: Int = 0x7F,
-    val durationSeconds: Int = durationMinutes.coerceIn(1, 720) * 60
+    val durationSeconds: Int = durationMinutes.coerceIn(1, 720) * 60,
+    val blockAppsEnabled: Boolean = true,
+    val blockWebsitesEnabled: Boolean = false,
+    val blockNotificationsEnabled: Boolean = false,
+    val blockPomodoroEnabled: Boolean = false
 )
 
 object FocusProfileStore {
@@ -75,6 +79,11 @@ object FocusProfileStore {
             appListMode = prefs.getString(KEY_APP_LIST_MODE, "allow") ?: "allow",
             blockedDomains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet(),
             pomodoroEnabled = prefs.getBoolean("pomodoro_enabled", false),
+            blockAppsEnabled = prefs.getBoolean("block_apps_enabled", true),
+            blockWebsitesEnabled = prefs.getBoolean("block_websites_in_session",
+                (prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.isNotEmpty() == true)),
+            blockNotificationsEnabled = prefs.getBoolean("mute_blocked_app_notifications", false),
+            blockPomodoroEnabled = prefs.getBoolean("block_pomodoro_enabled", false),
             focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25).coerceIn(1, 180),
             breakMinutes = prefs.getInt("pomodoro_break_minutes", 5).coerceIn(1, 60),
             rounds = prefs.getInt("pomodoro_rounds", 4).coerceIn(1, 12)
@@ -101,6 +110,10 @@ object FocusProfileStore {
             .putString(KEY_APP_LIST_MODE, if (profile.appListMode == "block") "block" else "allow")
             .putStringSet(KEY_BLOCKED_DOMAINS, profile.blockedDomains)
             .putBoolean("pomodoro_enabled", profile.pomodoroEnabled)
+            .putBoolean("block_apps_enabled", profile.blockAppsEnabled)
+            .putBoolean("block_websites_in_session", profile.blockWebsitesEnabled)
+            .putBoolean("mute_blocked_app_notifications", profile.blockNotificationsEnabled)
+            .putBoolean("block_pomodoro_enabled", profile.blockPomodoroEnabled)
             .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
             .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
             .putInt("pomodoro_rounds", profile.rounds.coerceIn(1, 12))
@@ -134,6 +147,10 @@ object FocusProfileStore {
         put("scheduleEnabled", scheduleEnabled)
         put("scheduleTimeMinutes", scheduleTimeMinutes)
         put("scheduleDaysMask", scheduleDaysMask)
+        put("blockAppsEnabled", blockAppsEnabled)
+        put("blockWebsitesEnabled", blockWebsitesEnabled)
+        put("blockNotificationsEnabled", blockNotificationsEnabled)
+        put("blockPomodoroEnabled", blockPomodoroEnabled)
     }
 
     private fun JSONObject.toProfile(): FocusProfile {
@@ -145,6 +162,7 @@ object FocusProfileStore {
                 }
             }
         }
+        val blockedDomains = stringSet("blockedDomains")
         return FocusProfile(
             id = optString("id"),
             name = optString("name", "ملف تركيز"),
@@ -158,14 +176,18 @@ object FocusProfileStore {
             ).coerceIn(1, SessionDuration.MAX_SECONDS),
             allowedPackages = stringSet("allowedPackages"),
             appListMode = optString("appListMode", "allow").let { if (it == "block") "block" else "allow" },
-            blockedDomains = stringSet("blockedDomains"),
+            blockedDomains = blockedDomains,
             pomodoroEnabled = optBoolean("pomodoroEnabled", false),
             focusMinutes = optInt("focusMinutes", 25).coerceIn(1, 180),
             breakMinutes = optInt("breakMinutes", 5).coerceIn(1, 60),
             rounds = optInt("rounds", 4).coerceIn(1, 12),
             scheduleEnabled = optBoolean("scheduleEnabled", false),
             scheduleTimeMinutes = optInt("scheduleTimeMinutes", 540).coerceIn(0, 1439),
-            scheduleDaysMask = optInt("scheduleDaysMask", 0x7F).and(0x7F)
+            scheduleDaysMask = optInt("scheduleDaysMask", 0x7F).and(0x7F),
+            blockAppsEnabled = optBoolean("blockAppsEnabled", true),
+            blockWebsitesEnabled = optBoolean("blockWebsitesEnabled", blockedDomains.isNotEmpty()),
+            blockNotificationsEnabled = optBoolean("blockNotificationsEnabled", false),
+            blockPomodoroEnabled = optBoolean("blockPomodoroEnabled", false)
         )
     }
 }
