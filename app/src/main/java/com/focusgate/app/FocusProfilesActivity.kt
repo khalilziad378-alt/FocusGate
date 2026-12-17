@@ -173,6 +173,15 @@ class FocusProfilesActivity : Activity() {
             finish()
             return
         }
+        if (!profile.blockWebsitesEnabled) {
+            Toast.makeText(
+                this,
+                "تم تفعيل الملف. قائمة المواقع محفوظة لكنها غير مطلوبة في هذا الملف.",
+                Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
 
         val consent = FocusProfileVpnController.consentIntent(this)
         if (consent != null) {
@@ -330,8 +339,8 @@ class FocusProfilesActivity : Activity() {
 
             val modeName = when (profile.mode) {
                 "determined" -> "وضع الحظر"
-                "strict" -> "وضع الالتزام مع خروج طارئ"
-                else -> "وضع المذاكرة"
+                "strict" -> "وضع الالتزام"
+                else -> "وضع بومودورو"
             }
             card.addView(TextView(this).apply {
                 text = modeName
@@ -344,7 +353,12 @@ class FocusProfilesActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val durationText = if (profile.pomodoroEnabled) {
+            val usesPomodoro = if (profile.mode == "determined") {
+                profile.blockPomodoroEnabled
+            } else {
+                profile.pomodoroEnabled
+            }
+            val durationText = if (usesPomodoro) {
                 profile.focusMinutes.toString() + " تركيز / " + profile.breakMinutes + " راحة"
             } else {
                 SessionDuration.formatLabel(profile.durationSeconds)
@@ -358,7 +372,26 @@ class FocusProfilesActivity : Activity() {
             details.addView(detailTile("التطبيقات", if (profile.mode == "study") "مؤقت فقط" else listText), LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(details)
 
-            if (profile.pomodoroEnabled) {
+            if (profile.mode == "determined") {
+                val enabledFeatures = buildList {
+                    if (profile.blockAppsEnabled) add("التطبيقات")
+                    if (profile.blockWebsitesEnabled) add("المواقع")
+                    if (profile.blockNotificationsEnabled) add("الإشعارات")
+                    if (profile.blockPomodoroEnabled) add("بومودورو")
+                }
+                card.addView(TextView(this).apply {
+                    text = if (enabledFeatures.isEmpty()) {
+                        "لا توجد قيود مفعّلة في هذا الملف."
+                    } else {
+                        "مكوّنات الحظر: " + enabledFeatures.joinToString(" · ")
+                    }
+                    textSize = 11f
+                    setTextColor(secondaryText)
+                    setPadding(0, dp(8), 0, dp(2))
+                })
+            }
+
+            if (profile.pomodoroEnabled || profile.blockPomodoroEnabled) {
                 card.addView(TextView(this).apply {
                     text = profile.rounds.toString() + " جولات · الإجمالي " +
                         (profile.focusMinutes * profile.rounds + profile.breakMinutes * (profile.rounds - 1)) + " دقيقة"
