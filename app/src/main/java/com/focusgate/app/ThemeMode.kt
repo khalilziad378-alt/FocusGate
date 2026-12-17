@@ -42,70 +42,70 @@ internal object ThemeMode {
 }
 
 /**
- * Shared palette for every FocusGate screen. Semantic colors remain consistent
- * in light and dark appearances.
+ * Shared semantic palette for every FocusGate screen.
+ * Values follow the warm light / deep teal-navy dark visual reference.
  */
 internal object FocusPalette {
     fun background(dark: Boolean) =
-        if (dark) 0xFF0D1226.toInt() else 0xFFF4F5FC.toInt()
+        if (dark) 0xFF0B151C.toInt() else 0xFFF4F3EE.toInt()
 
     fun surface(dark: Boolean) =
-        if (dark) 0xFF171F38.toInt() else 0xFFFFFFFF.toInt()
+        if (dark) 0xFF14232D.toInt() else 0xFFFFFFFF.toInt()
 
     fun primaryText(dark: Boolean) =
-        if (dark) 0xFFF3F2FF.toInt() else 0xFF1D2342.toInt()
+        if (dark) 0xFFF1F6F5.toInt() else 0xFF20272B.toInt()
 
     fun secondaryText(dark: Boolean) =
-        if (dark) 0xFFB0B9D4.toInt() else 0xFF656D8A.toInt()
+        if (dark) 0xFFA8BBB7.toInt() else 0xFF626D68.toInt()
 
     fun accent(dark: Boolean) =
-        if (dark) 0xFFC6BCFF.toInt() else 0xFF594AC8.toInt()
+        if (dark) 0xFF55CFC1.toInt() else 0xFF176F68.toInt()
 
     fun primaryButton(dark: Boolean) =
-        if (dark) 0xFF6757D8.toInt() else 0xFF5546C6.toInt()
+        if (dark) 0xFF287F78.toInt() else 0xFF18766F.toInt()
 
     fun border(dark: Boolean) =
-        if (dark) 0xFF303B5B.toInt() else 0xFFE1E4F1.toInt()
+        if (dark) 0xFF29404A.toInt() else 0xFFE4E8E3.toInt()
 
     fun accentSurface(dark: Boolean) =
-        if (dark) 0xFF292747.toInt() else 0xFFF0EEFF.toInt()
+        if (dark) 0xFF183B3A.toInt() else 0xFFE3F2EF.toInt()
 
     fun backgroundGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF0B1021.toInt(), 0xFF111A31.toInt(), 0xFF10182B.toInt())
+        intArrayOf(0xFF09131A.toInt(), 0xFF0B151C.toInt(), 0xFF102028.toInt())
     } else {
-        intArrayOf(0xFFF3F4FC.toInt(), 0xFFF8F8FE.toInt(), 0xFFEDF5F5.toInt())
+        intArrayOf(0xFFF4F3EE.toInt(), 0xFFF8F8F4.toInt(), 0xFFEEF4F0.toInt())
     }
 
     fun cardGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF202A48.toInt(), 0xFF171F38.toInt())
+        intArrayOf(0xFF1A2D39.toInt(), 0xFF14232D.toInt())
     } else {
-        intArrayOf(0xFFFFFFFF.toInt(), 0xFFF7F7FD.toInt())
+        intArrayOf(0xFFFFFFFF.toInt(), 0xFFF8F8F4.toInt())
     }
 
     fun secondaryButtonGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF293452.toInt(), 0xFF1A2440.toInt())
+        intArrayOf(0xFF1A2D39.toInt(), 0xFF14232D.toInt())
     } else {
-        intArrayOf(0xFFFFFFFF.toInt(), 0xFFF0F0FC.toInt())
+        intArrayOf(0xFFFFFFFF.toInt(), 0xFFEEF3EF.toInt())
     }
 
     fun primaryButtonGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF796CEB.toInt(), 0xFF5143C4.toInt())
+        intArrayOf(0xFF287F78.toInt(), 0xFF216E69.toInt())
     } else {
-        intArrayOf(0xFF6D60E4.toInt(), 0xFF5143C4.toInt())
+        intArrayOf(0xFF1B8078.toInt(), 0xFF176F68.toInt())
     }
 
     fun chartGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF29264F.toInt(), 0xFF1B2942.toInt())
+        intArrayOf(0xFF253D46.toInt(), 0xFF252B47.toInt())
     } else {
-        intArrayOf(0xFFE9E6FF.toInt(), 0xFFE8F5F1.toInt())
+        intArrayOf(0xFFF2EBE5.toInt(), 0xFFE5F1EE.toInt())
     }
 
     fun success(dark: Boolean) =
-        if (dark) 0xFF7DE2B6.toInt() else 0xFF216B4B.toInt()
+        if (dark) 0xFF72D7A8.toInt() else 0xFF246B4E.toInt()
 
     fun warning(dark: Boolean) =
-        if (dark) 0xFFFFD28E.toInt() else 0xFF87500D.toInt()
+        if (dark) 0xFFF1BE79.toInt() else 0xFF855016.toInt()
 
     fun danger(dark: Boolean) =
-        if (dark) 0xFFFFAEB9.toInt() else 0xFFA12E4A.toInt()
+        if (dark) 0xFFF18491.toInt() else 0xFFA12E49.toInt()
 }
