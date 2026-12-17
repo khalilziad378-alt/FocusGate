@@ -153,7 +153,7 @@ class CommitmentHomeActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(42)))
 
         val grid = GridLayout(this).apply {
-            columnCount = 1
+            columnCount = 2
             useDefaultMargins = false
         }
         addAppTile(grid, R.drawable.ic_app_phone, "الهاتف", Intent(Intent.ACTION_DIAL), surface, primary, secondary, border)
@@ -173,6 +173,16 @@ class CommitmentHomeActivity : Activity() {
             addUnavailableTile(grid, R.drawable.ic_app_whatsapp, "واتساب غير مثبت", surface, primary, secondary, border)
         }
 
+        CommitmentAppSlots.packagesInSlots(this).forEachIndexed { slot, packageName ->
+            if (packageName == null) {
+                addUnavailableTile(
+                    grid, android.R.drawable.ic_menu_add, "الخانة ${slot + 1} فارغة",
+                    surface, primary, secondary, border
+                )
+            } else {
+                addCustomAppTile(grid, packageName, surface, primary, secondary, border)
+            }
+        }
 
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -202,6 +212,35 @@ class CommitmentHomeActivity : Activity() {
         }
     }
 
+    private fun addCustomAppTile(
+        grid: GridLayout,
+        packageName: String,
+        surface: Int,
+        primary: Int,
+        secondary: Int,
+        border: Int
+    ) {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        val label = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+        } catch (_: Exception) {
+            packageName
+        }
+        val icon = try {
+            packageManager.getApplicationIcon(packageName)
+        } catch (_: Exception) {
+            getDrawable(android.R.drawable.sym_def_app_icon)
+        } ?: return
+        val tile = makeTile(grid, icon, label, surface, primary, secondary, border)
+        tile.setOnClickListener {
+            try {
+                startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                Toast.makeText(this, "تعذر فتح التطبيق المحدد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun addUnavailableTile(
         grid: GridLayout,
         iconRes: Int,
@@ -223,11 +262,29 @@ class CommitmentHomeActivity : Activity() {
         primary: Int,
         secondary: Int,
         border: Int
+    ): LinearLayout = makeTile(
+        grid,
+        getDrawable(iconRes) ?: getDrawable(android.R.drawable.sym_def_app_icon)!!,
+        label,
+        surface,
+        primary,
+        secondary,
+        border
+    )
+
+    private fun makeTile(
+        grid: GridLayout,
+        icon: android.graphics.drawable.Drawable,
+        label: String,
+        surface: Int,
+        primary: Int,
+        secondary: Int,
+        border: Int
     ): LinearLayout {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 FocusPalette.cardGradient(dark)
@@ -239,13 +296,13 @@ class CommitmentHomeActivity : Activity() {
             contentDescription = label
         }
         tile.addView(ImageView(this).apply {
-            setImageResource(iconRes)
+            setImageDrawable(icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(16) })
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
         tile.addView(TextView(this).apply {
             text = label
-            textSize = 20f
+            textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primary)
         }, LinearLayout.LayoutParams(0, -2, 1f))
