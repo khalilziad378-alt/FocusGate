@@ -2,6 +2,7 @@ package com.focusgate.app
 
 import android.content.Context
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -14,6 +15,13 @@ data class FocusStats(
     val todayElapsedSeconds: Long
 )
 
+data class FocusDailyStat(
+    val dayKey: String,
+    val dayLabel: String,
+    val sessions: Int,
+    val elapsedSeconds: Long
+)
+
 object FocusStatsManager {
     private const val PREFS = "focusgate_settings"
     private const val KEY_START_AT = "session_start_at"
@@ -24,6 +32,8 @@ object FocusStatsManager {
     private const val KEY_TODAY = "stats_today_key"
     private const val KEY_TODAY_SESSIONS = "stats_today_sessions"
     private const val KEY_TODAY_SECONDS = "stats_today_elapsed_seconds"
+    private const val DAILY_SECONDS_PREFIX = "stats_daily_seconds_"
+    private const val DAILY_SESSIONS_PREFIX = "stats_daily_sessions_"
 
     @Synchronized
     fun start(context: Context, startedAt: Long = System.currentTimeMillis()) {
@@ -60,6 +70,8 @@ object FocusStatsManager {
         val today = dayKey(Date(startedAt))
         val todayKey = prefs.getString(KEY_TODAY, null)
         val sameDay = todayKey == today
+        val dailySecondsKey = DAILY_SECONDS_PREFIX + today
+        val dailySessionsKey = DAILY_SESSIONS_PREFIX + today
         val editor = prefs.edit()
             .remove(KEY_START_AT)
             .putLong(KEY_TOTAL_SECONDS, prefs.getLong(KEY_TOTAL_SECONDS, 0L) + elapsedSeconds)
@@ -80,6 +92,8 @@ object FocusStatsManager {
                 KEY_TODAY_SECONDS,
                 (if (sameDay) prefs.getLong(KEY_TODAY_SECONDS, 0L) else 0L) + elapsedSeconds
             )
+            .putLong(dailySecondsKey, prefs.getLong(dailySecondsKey, 0L) + elapsedSeconds)
+            .putInt(dailySessionsKey, prefs.getInt(dailySessionsKey, 0) + 1)
         editor.apply()
     }
 
@@ -95,6 +109,29 @@ object FocusStatsManager {
             todaySessions = if (sameDay) prefs.getInt(KEY_TODAY_SESSIONS, 0) else 0,
             todayElapsedSeconds = if (sameDay) prefs.getLong(KEY_TODAY_SECONDS, 0L) else 0L
         )
+    }
+
+    /** Returns real locally recorded session totals for the last seven calendar days. */
+    fun readLastSevenDays(
+        context: Context,
+        now: Long = System.currentTimeMillis()
+    ): List<FocusDailyStat> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val calendar = Calendar.getInstance().apply { timeInMillis = now }
+        val dayFormatter = SimpleDateFormat("EEE", Locale.getDefault())
+        return (6 downTo 0).map { daysAgo ->
+            val day = (calendar.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, -daysAgo)
+            }
+            val date = Date(day.timeInMillis)
+            val key = dayKey(date)
+            FocusDailyStat(
+                dayKey = key,
+                dayLabel = dayFormatter.format(date),
+                sessions = prefs.getInt(DAILY_SESSIONS_PREFIX + key, 0),
+                elapsedSeconds = prefs.getLong(DAILY_SECONDS_PREFIX + key, 0L)
+            )
+        }
     }
 
     private fun dayKey(date: Date): String =
