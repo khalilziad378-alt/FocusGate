@@ -517,6 +517,7 @@ object FocusSoundController {
                     playToneGeneratorFallback(
                         preferredStreams(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager),
                         cue,
+                        selectedPresetId(context, cue),
                         callback
                     )
                     return
