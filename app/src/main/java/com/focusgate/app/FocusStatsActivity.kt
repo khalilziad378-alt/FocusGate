@@ -40,9 +40,11 @@ class FocusStatsActivity : Activity() {
 
     private fun render() {
         val stats = FocusStatsManager.read(this)
-        val completionRate = if (stats.sessionsStarted > 0) {
-            ((stats.sessionsCompleted * 100f) / stats.sessionsStarted).toInt().coerceIn(0, 100)
+        val finalizedSessions = stats.sessionsCompleted + stats.sessionsStoppedEarly
+        val completionRate = if (finalizedSessions > 0) {
+            ((stats.sessionsCompleted * 100f) / finalizedSessions).toInt().coerceIn(0, 100)
         } else 0
+        val dailyStats = FocusStatsManager.readLastSevenDays(this)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -116,6 +118,39 @@ class FocusStatsActivity : Activity() {
         rowTwo.addView(metricTile(formatDuration(stats.totalElapsedSeconds), "إجمالي الوقت", primaryText), LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(rowTwo)
 
+        // Real seven-day history: each bar comes from sessions recorded on that date.
+        val weeklyCard = card()
+        weeklyCard.addView(TextView(this).apply {
+            text = "نشاط آخر 7 أيام"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        weeklyCard.addView(TextView(this).apply {
+            text = "مدة الجلسات المسجلة حسب يوم بدايتها"
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(3), 0, dp(3))
+        })
+        weeklyCard.addView(
+            FocusWeeklyChartView(this, dailyStats, dark),
+            LinearLayout.LayoutParams(-1, dp(132))
+        )
+        val weekLabels = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        dailyStats.forEachIndexed { index, day ->
+            weekLabels.addView(TextView(this).apply {
+                text = day.dayLabel
+                textSize = 9f
+                gravity = Gravity.CENTER
+                setTextColor(if (index == dailyStats.lastIndex) accent else secondaryText)
+            }, LinearLayout.LayoutParams(0, dp(22), 1f))
+        }
+        weeklyCard.addView(weekLabels)
+        content.addView(weeklyCard)
+
         val progressCard = card()
         progressCard.addView(TextView(this).apply {
             text = "معدل إكمال الجلسات"
@@ -123,32 +158,54 @@ class FocusStatsActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         })
-        val progressRow = LinearLayout(this).apply {
+        val completionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(8), 0, dp(7))
         }
-        progressRow.addView(TextView(this).apply {
-            text = completionRate.toString() + "%"
-            textSize = 24f
+        completionRow.addView(
+            FocusCompletionRingView(this, stats.sessionsCompleted, stats.sessionsStoppedEarly, dark),
+            LinearLayout.LayoutParams(dp(112), dp(112))
+        )
+        val completionLegend = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
+        completionLegend.addView(TextView(this).apply {
+            text = if (finalizedSessions > 0) "$completionRate%" else "لا توجد جلسات منتهية"
+            textSize = if (finalizedSessions > 0) 23f else 13f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
-        }, LinearLayout.LayoutParams(dp(72), -2))
-        progressRow.addView(TextView(this).apply {
-            text = if (stats.sessionsStarted == 0) "ستظهر النسبة بعد تسجيل أول جلسة."
-            else "من إجمالي الجلسات التي بدأت."
+            setTextColor(primaryText)
+        })
+        completionLegend.addView(TextView(this).apply {
+            text = "معدل الإكمال من $finalizedSessions جلسة انتهت"
             textSize = 11f
             setTextColor(secondaryText)
+            setPadding(0, dp(2), 0, dp(8))
         })
-        progressCard.addView(progressRow)
-        val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            this.progress = completionRate
-            progressTintList = android.content.res.ColorStateList.valueOf(accent)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(border)
-            minimumHeight = dp(8)
+        fun addLegend(color: Int, label: String, count: Int) {
+            val legendRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(3), 0, dp(3))
+            }
+            legendRow.addView(View(this).apply {
+                setBackground(GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(color)
+                })
+            }, LinearLayout.LayoutParams(dp(8), dp(8)))
+            legendRow.addView(TextView(this).apply {
+                text = "$label: $count"
+                textSize = 11f
+                setTextColor(secondaryText)
+                setPadding(dp(7), 0, 0, 0)
+            })
+            completionLegend.addView(legendRow)
         }
-        progressCard.addView(progress, LinearLayout.LayoutParams(-1, dp(8)))
+        addLegend(FocusPalette.success(dark), "اكتملت", stats.sessionsCompleted)
+        addLegend(FocusPalette.heroCoral(dark), "توقفت مبكرًا", stats.sessionsStoppedEarly)
+        completionRow.addView(completionLegend, LinearLayout.LayoutParams(0, -2, 1f))
+        progressCard.addView(completionRow)
         content.addView(progressCard)
 
         val note = card()
