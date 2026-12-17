@@ -32,6 +32,7 @@ object FocusSoundController {
         FOCUS("focus", "العودة للتركيز"),
         WARNING("warning", "تنبيه قبل نهاية الوقت"),
         COMPLETE("complete", "انتهاء الجلسة"),
+        SCHEDULE_REMINDER("schedule_reminder", "تنبيه الموعد المجدول"),
         PREVIEW("start", "بداية الجلسة")
     }
 
@@ -126,7 +127,7 @@ object FocusSoundController {
 
             val token = ++demoGeneration
             activeDemoCallback = onResult
-            val allCues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.WARNING, Cue.COMPLETE)
+            val allCues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.WARNING, Cue.COMPLETE, Cue.SCHEDULE_REMINDER)
             val cues = allCues.filter { isCueEnabled(appContext, it) }
             val playbackResults = mutableListOf<String>()
             if (cues.isEmpty()) {
@@ -226,7 +227,7 @@ object FocusSoundController {
     }
 
     private fun soundResource(cue: Cue): Int = when (cue) {
-        Cue.START, Cue.PREVIEW -> R.raw.focus_start
+        Cue.START, Cue.PREVIEW, Cue.SCHEDULE_REMINDER -> R.raw.focus_start
         Cue.BREAK, Cue.WARNING -> R.raw.focus_break
         Cue.FOCUS -> R.raw.focus_resume
         Cue.COMPLETE -> R.raw.focus_complete
