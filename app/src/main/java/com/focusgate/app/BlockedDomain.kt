@@ -9,12 +9,29 @@ internal object BlockedDomain {
         val raw = input.trim()
         if (raw.isEmpty() || raw.any { it.isWhitespace() }) return null
 
-        val candidate = if (raw.contains("://")) raw else "https://$raw"
-        val host = try {
-            Uri.parse(candidate).host
-        } catch (_: Exception) {
-            null
-        } ?: return null
+        // Parse the authority independently of URL scheme casing. Android Uri
+        // may preserve an uppercase scheme in a way that makes host extraction
+        // inconsistent across platform versions.
+        val authorityAndPath = raw.substringAfter("://", raw)
+        val authority = authorityAndPath
+            .substringBefore('/')
+            .substringBefore('?')
+            .substringBefore('#')
+        if (authority.isBlank() || authority.contains('@')) return null
+
+        val host = if (authority.startsWith("[")) {
+            val closeBracket = authority.indexOf(']')
+            if (closeBracket <= 1) return null
+            authority.substring(1, closeBracket)
+        } else {
+            val firstColon = authority.indexOf(':')
+            val lastColon = authority.lastIndexOf(':')
+            if (firstColon >= 0 && firstColon == lastColon) {
+                authority.substring(0, lastColon)
+            } else {
+                authority
+            }
+        }
 
         var ascii = try {
             IDN.toASCII(host.trimEnd('.').lowercase(Locale.ROOT), IDN.USE_STD3_ASCII_RULES)
