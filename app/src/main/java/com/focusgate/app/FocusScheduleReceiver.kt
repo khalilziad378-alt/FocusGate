@@ -310,7 +310,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             .putBoolean("block_apps_enabled", requiresAppBlocking(profile))
             .putBoolean("block_websites_in_session", websitesRequired)
             .putBoolean("block_pomodoro_enabled", profile.mode == "determined" && profile.blockPomodoroEnabled)
-            .putBoolean("mute_blocked_app_notifications",
+            .putBoolean("session_mute_blocked_notifications",
                 requiresNotificationBlocking(profile) && hasNotificationListenerAccess(context))
             .putBoolean("pomodoro_enabled", pomodoro)
             .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
