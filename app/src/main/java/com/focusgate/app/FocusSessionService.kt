@@ -40,8 +40,10 @@ class FocusSessionService : Service() {
                 }
                 FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
                 FocusStatsManager.finish(this@FocusSessionService, completed = true)
+                if (isStrictSession()) CommitmentUsageStore.reset(this@FocusSessionService)
                 prefs.edit()
                     .remove("session_end_at")
+                    .remove("session_start_at")
                     .remove(KEY_ACTIVE_SESSION_MODE)
                     .remove("strict_exit_unlock_at")
                     .apply()
@@ -120,7 +122,12 @@ class FocusSessionService : Service() {
         if (!FocusRuntimeManager.isEnabled(this)) {
             handler.removeCallbacks(tick)
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().putLong("session_end_at", 0L).remove(KEY_ACTIVE_SESSION_MODE).apply()
+            if (isStrictSession()) CommitmentUsageStore.reset(this)
+            prefs.edit()
+                .putLong("session_end_at", 0L)
+                .remove("session_start_at")
+                .remove(KEY_ACTIVE_SESSION_MODE)
+                .apply()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -145,6 +152,8 @@ class FocusSessionService : Service() {
         if (endAt <= 0L) {
             // A sticky service restart can arrive without an active session.
             startForeground(NOTIFICATION_ID, buildNotification("00:00"))
+            if (isStrictSession()) CommitmentUsageStore.reset(this)
+            prefs.edit().remove("session_start_at").apply()
             FocusStatsManager.finish(this, completed = false)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
