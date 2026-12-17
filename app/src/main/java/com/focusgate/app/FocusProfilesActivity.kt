@@ -270,7 +270,10 @@ class FocusProfilesActivity : Activity() {
         }
         summaryRow.addView(summaryMetric(profiles.size.toString(), "ملف محفوظ"), LinearLayout.LayoutParams(0, -2, 1f))
         summaryRow.addView(summaryMetric(scheduledCount.toString(), "جدول نشط"), LinearLayout.LayoutParams(0, -2, 1f))
-        summaryRow.addView(summaryMetric(profiles.count { it.pomodoroEnabled }.toString(), "Pomodoro"), LinearLayout.LayoutParams(0, -2, 1f))
+        summaryRow.addView(summaryMetric(profiles.count {
+            if (it.mode == "determined") it.blockPomodoroEnabled
+            else it.mode == "study" && it.pomodoroEnabled
+        }.toString(), "بومودورو"), LinearLayout.LayoutParams(0, -2, 1f))
         overview.addView(summaryRow)
         val overviewParams = LinearLayout.LayoutParams(-1, -2)
         overviewParams.bottomMargin = dp(14)
@@ -352,10 +355,10 @@ class FocusProfilesActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val usesPomodoro = if (profile.mode == "determined") {
-                profile.blockPomodoroEnabled
-            } else {
-                profile.pomodoroEnabled
+            val usesPomodoro = when (profile.mode) {
+                "determined" -> profile.blockPomodoroEnabled
+                "study" -> profile.pomodoroEnabled
+                else -> false
             }
             val durationText = if (usesPomodoro) {
                 profile.focusMinutes.toString() + " تركيز / " + profile.breakMinutes + " راحة"
@@ -368,7 +371,13 @@ class FocusProfilesActivity : Activity() {
             } else {
                 profile.allowedPackages.size.toString() + " مسموح"
             }
-            details.addView(detailTile("التطبيقات", if (profile.mode == "study") "مؤقت فقط" else listText), LinearLayout.LayoutParams(0, -2, 1f))
+            val appsSummary = when {
+                profile.mode == "study" -> "غير محظورة"
+                profile.mode == "strict" -> "التطبيقات الأساسية"
+                !profile.blockAppsEnabled -> "غير مفعّل"
+                else -> listText
+            }
+            details.addView(detailTile("التطبيقات", appsSummary), LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(details)
 
             if (profile.mode == "determined") {
@@ -390,7 +399,7 @@ class FocusProfilesActivity : Activity() {
                 })
             }
 
-            if (profile.pomodoroEnabled || profile.blockPomodoroEnabled) {
+            if (usesPomodoro) {
                 card.addView(TextView(this).apply {
                     text = profile.rounds.toString() + " جولات · الإجمالي " +
                         (profile.focusMinutes * profile.rounds + profile.breakMinutes * (profile.rounds - 1)) + " دقيقة"
