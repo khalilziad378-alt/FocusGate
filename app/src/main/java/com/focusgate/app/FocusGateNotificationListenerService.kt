@@ -45,7 +45,11 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
     }
 
     private fun suppressIfBlocked(sbn: StatusBarNotification) {
-        if (!prefs.getBoolean(KEY_FILTER_ENABLED, false)) return
+        val filterEnabled = prefs.getBoolean(
+            KEY_SESSION_FILTER_ENABLED,
+            prefs.getBoolean(KEY_FILTER_ENABLED, false)
+        )
+        if (!filterEnabled) return
         val sessionEndAt = prefs.getLong(KEY_END_AT, 0L)
         val sessionActive = sessionEndAt > System.currentTimeMillis()
         if (!sessionActive) return
@@ -96,6 +100,7 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
     companion object {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_FILTER_ENABLED = "mute_blocked_app_notifications"
+        private const val KEY_SESSION_FILTER_ENABLED = "session_mute_blocked_notifications"
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
