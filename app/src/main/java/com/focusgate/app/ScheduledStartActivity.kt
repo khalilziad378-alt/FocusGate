@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
@@ -27,6 +29,8 @@ class ScheduledStartActivity : Activity() {
     private var continuingWithoutVpn = false
     private var vpnStartAccepted = false
     private var startHandled = false
+    private val vpnStartupHandler = Handler(Looper.getMainLooper())
+    private var vpnStartupCheck: Runnable? = null
     private var dark = true
     private val bg get() = FocusPalette.background(dark)
     private val surface get() = FocusPalette.surface(dark)
@@ -52,6 +56,12 @@ class ScheduledStartActivity : Activity() {
         prefs.edit().putBoolean("dark_theme", dark).apply()
         buildScheduleScreen(profile!!)
 
+    }
+
+    override fun onDestroy() {
+        vpnStartupCheck?.let(vpnStartupHandler::removeCallbacks)
+        vpnStartupCheck = null
+        super.onDestroy()
     }
 
     private fun buildScheduleScreen(item: FocusProfile) {
@@ -402,8 +412,7 @@ class ScheduledStartActivity : Activity() {
         } else {
             val started = FocusProfileVpnController.startIfAlreadyAuthorized(this)
             if (started) {
-                vpnStartAccepted = true
-                startScheduledSession()
+                waitForVpnStartup()
             } else {
                 showVpnFallbackDialog()
             }
@@ -418,14 +427,47 @@ class ScheduledStartActivity : Activity() {
         if (!ensureRuntimeEnabled()) return
         if (resultCode == RESULT_OK) {
             if (FocusProfileVpnController.startIfAlreadyAuthorized(this)) {
-                vpnStartAccepted = true
-                startScheduledSession()
+                waitForVpnStartup()
             } else {
                 showVpnFallbackDialog()
             }
         } else {
             showVpnFallbackDialog()
         }
+    }
+
+    private fun waitForVpnStartup() {
+        if (!ensureRuntimeEnabled()) return
+        vpnStartupCheck?.let(vpnStartupHandler::removeCallbacks)
+        vpnStartAccepted = false
+        var attempts = 0
+        val check = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed) {
+                    vpnStartupCheck = null
+                    return
+                }
+                if (!ensureRuntimeEnabled()) {
+                    vpnStartupCheck = null
+                    return
+                }
+                if (prefs.getBoolean("site_vpn_active", false)) {
+                    vpnStartupCheck = null
+                    vpnStartAccepted = true
+                    startScheduledSession()
+                    return
+                }
+                attempts += 1
+                if (attempts >= 10) {
+                    vpnStartupCheck = null
+                    showVpnFallbackDialog()
+                } else {
+                    vpnStartupHandler.postDelayed(this, 500L)
+                }
+            }
+        }
+        vpnStartupCheck = check
+        vpnStartupHandler.postDelayed(check, 250L)
     }
 
     private fun showNoWebsiteDomainsDialog() {
@@ -480,7 +522,8 @@ class ScheduledStartActivity : Activity() {
         FocusProfileStore.apply(this, item)
 
         if (requiresWebsiteBlocking(item) &&
-            !continuingWithoutVpn && !vpnStartAccepted
+            !continuingWithoutVpn &&
+            (!vpnStartAccepted || !prefs.getBoolean("site_vpn_active", false))
         ) {
             // Consent was granted, but VPN startup can still fail on a device.
             startHandled = false
