@@ -87,6 +87,28 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun commitmentPolicyKeepsAndroidRecoveryAndPackageManagementAvailable() {
+        val systemRecoveryPackages = setOf(
+            "com.android.settings",
+            "com.google.android.settings",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller"
+        )
+        systemRecoveryPackages.forEach { packageName ->
+            assertFalse(
+                "Android recovery package must remain available: $packageName",
+                FocusBlockPolicy.shouldBlockFromSelection(
+                    packageName = packageName,
+                    ownPackage = "com.focusgate.app",
+                    selectedPackages = emptySet(),
+                    blockSelectedPackages = false,
+                    essentialPackages = FocusBlockPolicy.essentialPackages
+                )
+            )
+        }
+    }
+
+    @Test
     fun essentialAndOwnPackagesRemainAvailableInBothListModes() {
         for (blockSelected in listOf(false, true)) {
             assertFalse(
