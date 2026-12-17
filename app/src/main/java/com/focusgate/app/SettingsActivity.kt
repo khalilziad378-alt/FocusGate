@@ -175,7 +175,8 @@ class SettingsActivity : Activity() {
             FocusSoundController.Cue.BREAK,
             FocusSoundController.Cue.FOCUS,
             FocusSoundController.Cue.WARNING,
-            FocusSoundController.Cue.COMPLETE
+            FocusSoundController.Cue.COMPLETE,
+            FocusSoundController.Cue.SCHEDULE_REMINDER
         )
         cueOptions.forEachIndexed { index, cue ->
             val cuePanel = LinearLayout(this).apply {
@@ -510,7 +511,8 @@ class SettingsActivity : Activity() {
             FocusSoundController.Cue.BREAK,
             FocusSoundController.Cue.FOCUS,
             FocusSoundController.Cue.WARNING,
-            FocusSoundController.Cue.COMPLETE
+            FocusSoundController.Cue.COMPLETE,
+            FocusSoundController.Cue.SCHEDULE_REMINDER
         )
         if (cueIndex !in cues.indices || resultCode != Activity.RESULT_OK) return
         val uri = data?.data ?: return
