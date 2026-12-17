@@ -22,17 +22,22 @@ internal object CommitmentAppSlots {
             .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
             .toSet()
 
-    fun resolve(context: Context): Set<String> {
+    fun packagesInSlots(context: Context): List<String?> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val saved = selectedPackages(
-            (0 until SLOT_COUNT).map { slot -> prefs.getString(key(slot), null) }
-        )
-        return saved.filterTo(linkedSetOf()) { packageName ->
-            try {
-                context.packageManager.getLaunchIntentForPackage(packageName) != null
-            } catch (_: Exception) {
-                false
+        return (0 until SLOT_COUNT).map { slot ->
+            val packageName = prefs.getString(key(slot), null)?.trim()?.takeIf(String::isNotEmpty)
+            if (packageName == null) {
+                null
+            } else {
+                try {
+                    packageName.takeIf { context.packageManager.getLaunchIntentForPackage(it) != null }
+                } catch (_: Exception) {
+                    null
+                }
             }
         }
     }
+
+    fun resolve(context: Context): Set<String> =
+        packagesInSlots(context).filterNotNull().toSet()
 }
