@@ -118,7 +118,7 @@ class CommitmentHomeActivity : Activity() {
                 text = "--:--"
                 textSize = 34f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(0xFFF4F7FF.toInt())
+                setTextColor(primary)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
             }
