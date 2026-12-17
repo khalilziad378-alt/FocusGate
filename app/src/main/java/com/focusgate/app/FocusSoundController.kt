@@ -36,10 +36,20 @@ object FocusSoundController {
         PREVIEW("start", "بداية الجلسة")
     }
 
+    enum class Preset(val id: String, val label: String) {
+        CLASSIC("classic", "كلاسيكي"),
+        SOFT("soft", "هادئ"),
+        DOUBLE("double", "مزدوج"),
+        CHIME("chime", "جرس"),
+        DIGITAL("digital", "رقمي"),
+        ASCENDING("ascending", "تصاعدي")
+    }
+
     private const val MASTER_ENABLED_KEY = "focus_sounds_enabled"
     private const val CUE_ENABLED_PREFIX = "focus_sound_enabled_"
     private const val CUE_URI_PREFIX = "focus_sound_uri_"
     private const val CUE_NAME_PREFIX = "focus_sound_name_"
+    private const val CUE_PRESET_PREFIX = "focus_sound_preset_"
 
     fun isCueEnabled(context: Context, cue: Cue): Boolean =
         context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
@@ -56,6 +66,13 @@ object FocusSoundController {
     fun cueEnabledPreferenceKey(cue: Cue): String = CUE_ENABLED_PREFIX + cue.id
     fun cueUriPreferenceKey(cue: Cue): String = CUE_URI_PREFIX + cue.id
     fun cueNamePreferenceKey(cue: Cue): String = CUE_NAME_PREFIX + cue.id
+    fun presetPreferenceKey(cue: Cue): String = CUE_PRESET_PREFIX + cue.id
+    fun presetOptions(): List<Preset> = Preset.values().toList()
+    fun selectedPresetId(context: Context, cue: Cue): String =
+        context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+            .getString(presetPreferenceKey(cue), Preset.CLASSIC.id)
+            ?.takeIf { id -> Preset.values().any { it.id == id } }
+            ?: Preset.CLASSIC.id
 
     private const val SAMPLE_RATE = 22_050
     private const val GAP_MS = 55
@@ -251,6 +268,7 @@ object FocusSoundController {
             .build()
         val sessionId = AudioManager.AUDIO_SESSION_ID_GENERATE
         val customUri = if (allowCustom) customSoundUri(context, cue)?.let(Uri::parse) else null
+        if (customUri == null && selectedPresetId(context, cue) != Preset.CLASSIC.id) return false
         var usedCustomSound = false
 
         var player: MediaPlayer? = null
@@ -371,8 +389,9 @@ object FocusSoundController {
             onFinished?.invoke(false, "تعذر تشغيل المؤثر الصوتي ولا يوجد مستوى صوت متاح.")
             return
         }
-        val samples = createSamples(cue)
-        playToneGeneratorFallback(streams, cue, onFinished) {
+        val presetId = selectedPresetId(context, cue)
+        val samples = createSamples(cue, presetId)
+        playToneGeneratorFallback(streams, cue, presetId, onFinished) {
             var trackStarted = false
             for (stream in streams) {
                 if (startAudioTrack(context, stream, samples, cue, onFinished)) {
@@ -528,6 +547,7 @@ object FocusSoundController {
     private fun playToneGeneratorFallback(
         streams: List<Int>,
         cue: Cue,
+        presetId: String,
         onFinished: ((Boolean, String) -> Unit)?,
         onFailure: (() -> Unit)? = null
     ) {
@@ -537,21 +557,28 @@ object FocusSoundController {
             return
         }
 
-        val pattern = when (cue) {
-            Cue.START, Cue.PREVIEW, Cue.SCHEDULE_REMINDER -> listOf(
-                ToneGenerator.TONE_PROP_ACK to 180,
-                ToneGenerator.TONE_PROP_ACK to 260
-            )
-            Cue.BREAK, Cue.WARNING -> listOf(ToneGenerator.TONE_PROP_BEEP to 420)
-            Cue.FOCUS -> listOf(
-                ToneGenerator.TONE_PROP_PROMPT to 210,
-                ToneGenerator.TONE_PROP_PROMPT to 280
-            )
-            Cue.COMPLETE -> listOf(
-                ToneGenerator.TONE_PROP_ACK to 160,
-                ToneGenerator.TONE_PROP_ACK to 160,
-                ToneGenerator.TONE_PROP_ACK to 340
-            )
+        val pattern = when (presetId) {
+            Preset.SOFT.id -> listOf(ToneGenerator.TONE_PROP_PROMPT to 520)
+            Preset.DOUBLE.id -> listOf(ToneGenerator.TONE_PROP_BEEP to 150, ToneGenerator.TONE_PROP_BEEP to 150)
+            Preset.CHIME.id -> listOf(ToneGenerator.TONE_PROP_ACK to 120, ToneGenerator.TONE_PROP_ACK to 180, ToneGenerator.TONE_PROP_ACK to 300)
+            Preset.DIGITAL.id -> listOf(ToneGenerator.TONE_PROP_BEEP to 75, ToneGenerator.TONE_PROP_BEEP to 75, ToneGenerator.TONE_PROP_BEEP to 190)
+            Preset.ASCENDING.id -> listOf(ToneGenerator.TONE_PROP_PROMPT to 130, ToneGenerator.TONE_PROP_ACK to 170, ToneGenerator.TONE_PROP_ACK to 260)
+            else -> when (cue) {
+                Cue.START, Cue.PREVIEW, Cue.SCHEDULE_REMINDER -> listOf(
+                    ToneGenerator.TONE_PROP_ACK to 180,
+                    ToneGenerator.TONE_PROP_ACK to 260
+                )
+                Cue.BREAK, Cue.WARNING -> listOf(ToneGenerator.TONE_PROP_BEEP to 420)
+                Cue.FOCUS -> listOf(
+                    ToneGenerator.TONE_PROP_PROMPT to 210,
+                    ToneGenerator.TONE_PROP_PROMPT to 280
+                )
+                Cue.COMPLETE -> listOf(
+                    ToneGenerator.TONE_PROP_ACK to 160,
+                    ToneGenerator.TONE_PROP_ACK to 160,
+                    ToneGenerator.TONE_PROP_ACK to 340
+                )
+            }
         }
 
         fun tryStream(streamIndex: Int) {
@@ -665,25 +692,33 @@ object FocusSoundController {
         else -> "صوت الوسائط"
     }
 
-    private fun createSamples(cue: Cue): ShortArray {
-        val notes = when (cue) {
+    private fun createSamples(cue: Cue, presetId: String): ShortArray {
+        val baseNotes = when (cue) {
             Cue.START, Cue.PREVIEW, Cue.SCHEDULE_REMINDER -> listOf(
                 Note(587.33, 145, 0.52),
                 Note(783.99, 195, 0.58)
             )
-            Cue.BREAK -> listOf(
-                Note(493.88, 310, 0.48)
-            )
-            Cue.FOCUS -> listOf(
-                Note(659.25, 145, 0.50),
-                Note(587.33, 190, 0.50)
-            )
+            Cue.BREAK -> listOf(Note(493.88, 310, 0.48))
+            Cue.FOCUS -> listOf(Note(659.25, 145, 0.50), Note(587.33, 190, 0.50))
             Cue.COMPLETE -> listOf(
                 Note(523.25, 155, 0.48),
                 Note(659.25, 155, 0.54),
                 Note(783.99, 290, 0.60)
             )
             Cue.WARNING -> listOf(Note(440.00, 240, 0.46))
+        }
+        val notes = when (presetId) {
+            Preset.SOFT.id -> baseNotes.map {
+                Note(it.frequencyHz * 0.82, (it.durationMs * 1.28).toInt(), it.amplitude * 0.66)
+            }
+            Preset.DOUBLE.id -> baseNotes.flatMap {
+                val note = it.copy(durationMs = (it.durationMs * 0.62).toInt())
+                listOf(note, note.copy(durationMs = (note.durationMs * 0.82).toInt()))
+            }
+            Preset.CHIME.id -> listOf(Note(659.25, 115, 0.42), Note(830.61, 145, 0.48), Note(987.77, 260, 0.52))
+            Preset.DIGITAL.id -> listOf(Note(880.00, 75, 0.42), Note(660.00, 75, 0.42), Note(880.00, 165, 0.46))
+            Preset.ASCENDING.id -> listOf(Note(523.25, 100, 0.44), Note(659.25, 135, 0.48), Note(783.99, 185, 0.52))
+            else -> baseNotes
         }
 
         val noteSamples = notes.map { it.durationMs * SAMPLE_RATE / 1_000 }
