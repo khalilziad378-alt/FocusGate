@@ -94,6 +94,7 @@ object FocusSoundController {
             val token = ++demoGeneration
             activeDemoCallback = onResult
             val cues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.COMPLETE)
+            val playbackResults = mutableListOf<String>()
 
             fun finishDemo(success: Boolean, message: String) {
                 if (token != demoGeneration) return
@@ -109,10 +110,18 @@ object FocusSoundController {
                     return
                 }
                 if (index >= cues.size) {
-                    finishDemo(
-                        true,
-                        "اكتمل تشغيل المؤثرات الصوتية الأربعة المرفقة. تأكد من سماع كل مؤثر على الهاتف."
-                    )
+                    val allBundledWav = playbackResults.size == cues.size &&
+                        playbackResults.all { it.contains("MediaPlayer") }
+                    val routeSummary = playbackResults.mapIndexed { cueIndex, result ->
+                        val cueLabel = listOf("البداية", "الراحة", "العودة للتركيز", "النهاية")[cueIndex]
+                        "$cueLabel: " + result.substringBefore(".")
+                    }.joinToString("؛ ")
+                    val message = if (allBundledWav) {
+                        "اكتمل تشغيل ملفات WAV الأربعة عبر MediaPlayer. تأكد من سماع كل مؤثر على الهاتف."
+                    } else {
+                        "اكتمل اختبار الأصوات الأربعة. مسارات التشغيل: $routeSummary. تأكد من سماع كل مؤثر على الهاتف."
+                    }
+                    finishDemo(true, message)
                     return
                 }
 
@@ -121,6 +130,7 @@ object FocusSoundController {
                     if (!success) {
                         finishDemo(false, message)
                     } else {
+                        playbackResults.add(message)
                         worker.postDelayed({ playNext(index + 1) }, 350L)
                     }
                 }
