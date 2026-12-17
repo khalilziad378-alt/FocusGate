@@ -212,12 +212,18 @@ class FocusSessionService : Service() {
     private fun notificationStatusText(time: String): String {
         val warnings = mutableListOf<String>()
         val mode = prefs.getString(KEY_ACTIVE_SESSION_MODE, prefs.getString("focus_mode", "study")) ?: "study"
-        if (mode != "study" && !isAccessibilityBlockingEnabled()) {
+        val appBlockingRequired = mode == MODE_STRICT ||
+            (mode == MODE_BLOCKING && prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true))
+        if (appBlockingRequired && !isAccessibilityBlockingEnabled()) {
             warnings.add("حظر التطبيقات غير مفعّل")
         }
         val blockedDomains = prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()
-        if (mode != "study" && blockedDomains.isNotEmpty() && !prefs.getBoolean("site_vpn_active", false)) {
-            warnings.add("حظر المواقع يحتاج موافقة VPN")
+        val websitesRequired = mode == MODE_BLOCKING &&
+            prefs.getBoolean(KEY_BLOCK_WEBSITES_ENABLED, false)
+        if (websitesRequired && blockedDomains.isNotEmpty() &&
+            !prefs.getBoolean("site_vpn_active", false)
+        ) {
+            warnings.add("حظر المواقع يحتاج تشغيل VPN")
         }
         return if (warnings.isEmpty()) {
             "الوقت المتبقي: $time"
@@ -251,6 +257,10 @@ class FocusSessionService : Service() {
         private const val COMPLETION_CHANNEL = "focus_session_complete_audio_v2"
         private const val COMPLETION_NOTIFICATION_ID = 4109
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
+        private const val MODE_BLOCKING = "determined"
+        private const val MODE_STRICT = "strict"
+        private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
+        private const val KEY_BLOCK_WEBSITES_ENABLED = "block_websites_in_session"
         private const val NOTIFICATION_REFRESH_MS = 60_000L
         private const val KEY_LAST_WARNING_END_AT = "last_warning_end_at"
     }
