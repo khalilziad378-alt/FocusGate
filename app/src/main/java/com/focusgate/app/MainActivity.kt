@@ -352,7 +352,7 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
-        val modeLabels = listOf("🍅 بومودورو", "🛡 الحظر", "🔒 الالتزام")
+        val modeLabels = listOf("🍅 مذاكرة", "🛡 الحظر", "🔒 الالتزام")
         modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
@@ -409,7 +409,7 @@ class MainActivity : Activity() {
         val savedAmount = SessionDuration.convertInput(savedSeconds, selectedDurationUnit)
         durationInput = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-            hint = "مثال: 45"
+            hint = "اكتب العدد هنا"
             setText(savedAmount.toString())
             textSize = 16f
             setTextColor(primaryText)
