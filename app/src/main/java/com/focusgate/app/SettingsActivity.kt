@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.graphics.Typeface
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.Button
@@ -149,54 +150,184 @@ class SettingsActivity : Activity() {
         content.addView(section("الصوت والتنبيهات"))
         val soundCard = card()
         val soundStatus = TextView(this).apply {
-            text = "لم يتم اختبار صوت FocusGate بعد."
+            text = "يمكنك تشغيل كل صوت أو إيقافه واختيار ملف صوتي من الهاتف."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
         }
         val soundSwitch = Switch(this).apply {
-            text = "أصوات الجلسة"
+            text = "تفعيل جميع أصوات FocusGate"
             textSize = 14f
             setTextColor(primaryText)
             isChecked = prefs.getBoolean("focus_sounds_enabled", true)
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("focus_sounds_enabled", checked).apply()
-                if (checked) {
-                    soundStatus.text = "جارٍ اختبار الصوت..."
-                    FocusSoundController.play(this@SettingsActivity, FocusSoundController.Cue.PREVIEW) { success, message ->
-                        soundStatus.text = message
-                        soundStatus.setTextColor(if (success) FocusPalette.success(dark) else FocusPalette.danger(dark))
-                    }
-                } else {
-                    FocusSoundController.stopAll()
-                    soundStatus.text = "أصوات الجلسة متوقفة."
-                    soundStatus.setTextColor(secondaryText)
-                }
-            }
         }
         soundCard.addView(soundSwitch)
         soundCard.addView(TextView(this).apply {
-            text = "تنبيه مختلف عند البداية والراحة والعودة للتركيز واكتمال الجلسة. زر التجربة يشغّل النغمات الأربع بالتتابع، ولا يعلن اكتمالها إلا بعد انتهاء مسار التشغيل برمجيًا. الصوت محلي ولا يحتاج إلى إنترنت."
+            text = "يمكنك التحكم في كل حدث بصورة مستقلة. الملفات التي تختارها تبقى على الهاتف ولا تُرفع إلى الإنترنت."
             textSize = 11f
             setTextColor(secondaryText)
-            setPadding(0, dp(4), 0, dp(8))
+            setPadding(0, dp(4), 0, dp(9))
         })
-        val soundTestButton = Button(this)
-        soundTestButton.apply {
+
+        val soundControls = mutableListOf<android.view.View>()
+        val cueOptions = listOf(
+            FocusSoundController.Cue.START,
+            FocusSoundController.Cue.BREAK,
+            FocusSoundController.Cue.FOCUS,
+            FocusSoundController.Cue.WARNING,
+            FocusSoundController.Cue.COMPLETE
+        )
+        cueOptions.forEachIndexed { index, cue ->
+            val cuePanel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+            }
+            val cueHeader = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val cueSwitch = Switch(this).apply {
+                text = cue.label
+                textSize = 13f
+                setTextColor(primaryText)
+                isChecked = FocusSoundController.isCueEnabled(this@SettingsActivity, cue)
+                setOnCheckedChangeListener { _, checked ->
+                    prefs.edit()
+                        .putBoolean(FocusSoundController.cueEnabledPreferenceKey(cue), checked)
+                        .apply()
+                    if (!checked) FocusSoundController.stopAll()
+                    soundStatus.text = if (checked) {
+                        "تم تشغيل صوت ${cue.label}."
+                    } else {
+                        "تم إيقاف صوت ${cue.label}."
+                    }
+                    soundStatus.setTextColor(if (checked) FocusPalette.success(dark) else secondaryText)
+                }
+            }
+            cueHeader.addView(cueSwitch, LinearLayout.LayoutParams(0, -2, 1f))
+            cuePanel.addView(cueHeader)
+
+            val selectedName = FocusSoundController.customSoundName(this, cue)
+                ?: "الصوت الافتراضي المرفق"
+            val fileLabel = TextView(this).apply {
+                text = "ملف الصوت: $selectedName"
+                textSize = 10f
+                setTextColor(secondaryText)
+                setPadding(0, dp(2), 0, dp(6))
+            }
+            cuePanel.addView(fileLabel)
+
+            val cueActions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val chooseButton = Button(this).apply {
+                styleButton(this, false)
+                text = if (FocusSoundController.customSoundUri(this@SettingsActivity, cue) == null) {
+                    "إضافة صوت"
+                } else {
+                    "تغيير الصوت"
+                }
+                textSize = 10f
+                minWidth = 0
+                setOnClickListener { openSoundPicker(cue) }
+            }
+            val previewButton = Button(this).apply {
+                styleButton(this, false)
+                text = "تجربة"
+                textSize = 10f
+                minWidth = 0
+                setOnClickListener {
+                    if (!soundSwitch.isChecked || !cueSwitch.isChecked) {
+                        soundStatus.text = "فعّل الصوت العام وصوت هذا الحدث أولًا."
+                        soundStatus.setTextColor(FocusPalette.warning(dark))
+                    } else {
+                        isEnabled = false
+                        soundStatus.text = "جارٍ تشغيل ${cue.label}..."
+                        FocusSoundController.play(this@SettingsActivity, cue) { success, message ->
+                            previewButton.isEnabled = true
+                            soundStatus.text = message
+                            soundStatus.setTextColor(
+                                if (success) FocusPalette.success(dark) else FocusPalette.danger(dark)
+                            )
+                        }
+                    }
+                }
+            }
+            val resetButton = Button(this).apply {
+                styleButton(this, false)
+                text = "الافتراضي"
+                textSize = 10f
+                minWidth = 0
+                setOnClickListener {
+                    val uriText = FocusSoundController.customSoundUri(this@SettingsActivity, cue)
+                    if (uriText != null) {
+                        try {
+                            contentResolver.releasePersistableUriPermission(
+                                Uri.parse(uriText),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        } catch (_: Exception) {}
+                    }
+                    prefs.edit()
+                        .remove(FocusSoundController.cueUriPreferenceKey(cue))
+                        .remove(FocusSoundController.cueNamePreferenceKey(cue))
+                        .apply()
+                    fileLabel.text = "ملف الصوت: الصوت الافتراضي المرفق"
+                    chooseButton.text = "إضافة صوت"
+                    soundStatus.text = "عاد صوت ${cue.label} إلى الصوت الافتراضي."
+                    soundStatus.setTextColor(FocusPalette.success(dark))
+                }
+            }
+            cueActions.addView(chooseButton, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                marginEnd = dp(5)
+            })
+            cueActions.addView(previewButton, LinearLayout.LayoutParams(0, dp(40), 0.72f).apply {
+                marginEnd = dp(5)
+            })
+            cueActions.addView(resetButton, LinearLayout.LayoutParams(0, dp(40), 0.9f))
+            cuePanel.addView(cueActions)
+
+            soundControls.addAll(listOf(cueSwitch, chooseButton, previewButton, resetButton))
+            soundCard.addView(cuePanel)
+            if (index < cueOptions.lastIndex) soundCard.addView(separator())
+        }
+
+        val updateSoundControls = {
+            val enabled = soundSwitch.isChecked
+            soundControls.forEach { it.isEnabled = enabled }
+        }
+        soundSwitch.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("focus_sounds_enabled", checked).apply()
+            if (!checked) {
+                FocusSoundController.stopAll()
+                soundStatus.text = "تم إيقاف جميع أصوات FocusGate."
+                soundStatus.setTextColor(secondaryText)
+            } else {
+                soundStatus.text = "تم تفعيل الأصوات العامة. تحكم الآن في كل حدث على حدة."
+                soundStatus.setTextColor(FocusPalette.success(dark))
+            }
+            updateSoundControls()
+        }
+        updateSoundControls()
+
+        val soundTestButton = Button(this).apply {
             styleButton(this, false)
-            text = "تجربة الصوت"
+            text = "تجربة الأصوات المفعّلة"
             setOnClickListener {
                 if (soundSwitch.isChecked) {
                     isEnabled = false
-                    soundStatus.text = "جارٍ اختبار نغمات الجلسة الأربع..."
+                    soundStatus.text = "جارٍ اختبار الأصوات المفعّلة بالتتابع..."
                     FocusSoundController.playSessionSoundDemo(this@SettingsActivity) { success, message ->
-                        soundTestButton.isEnabled = true
+                        isEnabled = true
                         soundStatus.text = message
-                        soundStatus.setTextColor(if (success) FocusPalette.success(dark) else FocusPalette.danger(dark))
+                        soundStatus.setTextColor(
+                            if (success) FocusPalette.success(dark) else FocusPalette.danger(dark)
+                        )
                     }
                 } else {
-                    soundStatus.text = "فعّل أصوات الجلسة أولًا."
-                    soundStatus.setTextColor(FocusPalette.danger(dark))
+                    soundStatus.text = "فعّل جميع أصوات FocusGate أولًا."
+                    soundStatus.setTextColor(FocusPalette.warning(dark))
                 }
             }
         }
@@ -354,6 +485,82 @@ class SettingsActivity : Activity() {
         } catch (_: Exception) {
             Toast.makeText(this, "تعذر فتح شاشة حماية مسؤول الجهاز.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun openSoundPicker(cue: FocusSoundController.Cue) {
+        val requestCode = REQUEST_SOUND_PICKER_BASE + cue.ordinal
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        try {
+            startActivityForResult(picker, requestCode)
+        } catch (_: Exception) {
+            Toast.makeText(this, "تعذر فتح منتقي الملفات الصوتية على هذا الجهاز.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Handled for Android document picker compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val cueIndex = requestCode - REQUEST_SOUND_PICKER_BASE
+        val cues = listOf(
+            FocusSoundController.Cue.START,
+            FocusSoundController.Cue.BREAK,
+            FocusSoundController.Cue.FOCUS,
+            FocusSoundController.Cue.WARNING,
+            FocusSoundController.Cue.COMPLETE
+        )
+        if (cueIndex !in cues.indices || resultCode != Activity.RESULT_OK) return
+        val uri = data?.data ?: return
+        val cue = cues[cueIndex]
+
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: Exception) {
+            Toast.makeText(
+                this,
+                "لم يسمح مدير الملفات بحفظ صلاحية الوصول للملف. اختر ملفًا من منتقي ملفات Android.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val displayName = try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                } else null
+            }
+        } catch (_: Exception) {
+            null
+        } ?: uri.lastPathSegment ?: "ملف صوتي مخصص"
+
+        val previousUri = FocusSoundController.customSoundUri(this, cue)
+        if (previousUri != null && previousUri != uri.toString()) {
+            try {
+                contentResolver.releasePersistableUriPermission(
+                    Uri.parse(previousUri),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {}
+        }
+
+        prefs.edit()
+            .putString(FocusSoundController.cueUriPreferenceKey(cue), uri.toString())
+            .putString(FocusSoundController.cueNamePreferenceKey(cue), displayName)
+            .apply()
+        Toast.makeText(this, "تم تعيين «$displayName» لصوت ${cue.label}.", Toast.LENGTH_LONG).show()
+        buildScreen()
+    }
+
+    private companion object {
+        const val REQUEST_SOUND_PICKER_BASE = 7200
     }
 
     private fun settingRow(title: String, description: String, actionLabel: String, action: () -> Unit) =
