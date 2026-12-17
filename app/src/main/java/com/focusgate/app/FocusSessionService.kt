@@ -51,6 +51,18 @@ class FocusSessionService : Service() {
                 stopSelf()
                 return
             }
+            val sessionStartedAt = prefs.getLong("session_start_at", 0L)
+            val lastWarningEndAt = prefs.getLong(KEY_LAST_WARNING_END_AT, 0L)
+            if (remaining in 1L..60_000L &&
+                sessionStartedAt > 0L &&
+                System.currentTimeMillis() - sessionStartedAt > 5_000L &&
+                lastWarningEndAt != endAt
+            ) {
+                // Play at most once per phase when it enters its final minute.
+                prefs.edit().putLong(KEY_LAST_WARNING_END_AT, endAt).apply()
+                FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.WARNING)
+            }
+
             val total = remaining / 1000L
             val time = String.format(Locale.getDefault(), "%02d:%02d", total / 60L, total % 60L)
             val minute = (total + 59L) / 60L
@@ -93,7 +105,13 @@ class FocusSessionService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "جلسة التركيز", NotificationManager.IMPORTANCE_LOW))
             manager.createNotificationChannel(
-                NotificationChannel(COMPLETION_CHANNEL, "انتهاء جلسة التركيز", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(
+                    COMPLETION_CHANNEL,
+                    "انتهاء جلسة التركيز",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    setSound(null, null)
+                }
             )
         }
     }
@@ -230,9 +248,10 @@ class FocusSessionService : Service() {
         const val ACTION_STOP = "com.focusgate.app.STOP_SESSION"
         private const val CHANNEL_ID = "focus_session"
         private const val NOTIFICATION_ID = 4107
-        private const val COMPLETION_CHANNEL = "focus_session_complete"
+        private const val COMPLETION_CHANNEL = "focus_session_complete_audio_v2"
         private const val COMPLETION_NOTIFICATION_ID = 4109
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
         private const val NOTIFICATION_REFRESH_MS = 60_000L
+        private const val KEY_LAST_WARNING_END_AT = "last_warning_end_at"
     }
 }
