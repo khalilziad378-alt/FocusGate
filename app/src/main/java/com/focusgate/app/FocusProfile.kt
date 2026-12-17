@@ -120,7 +120,9 @@ object FocusProfileStore {
 
         // The VPN website list is also a standalone app-wide feature. Only
         // replace that list when this profile explicitly includes website rules.
-        if (profile.mode == "determined" && profile.blockWebsitesEnabled) {
+        if (profile.mode == "determined" && profile.blockWebsitesEnabled &&
+            profile.blockedDomains.isNotEmpty()
+        ) {
             editor.putStringSet(KEY_BLOCKED_DOMAINS, profile.blockedDomains)
         }
         editor.apply()
