@@ -371,7 +371,7 @@ class ScheduledStartActivity : Activity() {
             return
         }
         if (item.blockedDomains.isEmpty()) {
-            showVpnFallbackDialog()
+            showNoWebsiteDomainsDialog()
             return
         }
 
@@ -410,6 +410,19 @@ class ScheduledStartActivity : Activity() {
         } else {
             showVpnFallbackDialog()
         }
+    }
+
+    private fun showNoWebsiteDomainsDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("قائمة المواقع فارغة")
+            .setMessage("هذا الملف يطلب حظر المواقع، لكنه لا يحتوي نطاقات محفوظة. يمكنك تعديل الملف وإضافة المواقع، أو بدء الجلسة دون حظر المواقع.")
+            .setPositiveButton("البدء دون حظر المواقع") { _, _ ->
+                continuingWithoutVpn = true
+                startScheduledSession()
+            }
+            .setNegativeButton("إلغاء", null)
+            .setOnCancelListener { finish() }
+            .show()
     }
 
     private fun showVpnFallbackDialog() {
@@ -457,10 +470,6 @@ class ScheduledStartActivity : Activity() {
             showVpnFallbackDialog()
             return
         }
-        if (item.blockedDomains.isEmpty()) {
-            FocusProfileVpnController.stop(this)
-        }
-
         val durationSeconds = scheduledDurationSeconds(item)
         val usePomodoro = usesPomodoro(item)
         prefs.edit()
@@ -509,7 +518,7 @@ class ScheduledStartActivity : Activity() {
             (item.mode == MODE_DETERMINED && item.blockAppsEnabled)
 
     private fun requiresWebsiteBlocking(item: FocusProfile): Boolean =
-        item.mode == MODE_DETERMINED && item.blockWebsitesEnabled && item.blockedDomains.isNotEmpty()
+        item.mode == MODE_DETERMINED && item.blockWebsitesEnabled
 
     private fun usesPomodoro(item: FocusProfile): Boolean = when (item.mode) {
         MODE_STUDY -> item.pomodoroEnabled
