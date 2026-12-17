@@ -30,6 +30,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     private val usageChecksPending = ConcurrentHashMap.newKeySet<String>()
     private val commitmentUsageTracker = CommitmentUsageTracker()
     private var commitmentLimitPackages: Set<String>? = null
+    private var trackedCommitmentSessionStartedAt = 0L
 
     private val commitmentUsageTicker = object : Runnable {
         override fun run() {
