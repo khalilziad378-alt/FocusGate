@@ -3,7 +3,28 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val focusGateReleaseStorePath = System.getenv("FOCUSGATE_KEYSTORE_PATH")
+val focusGateReleaseStorePassword = System.getenv("FOCUSGATE_STORE_PASSWORD")
+val focusGateReleaseKeyAlias = System.getenv("FOCUSGATE_KEY_ALIAS")
+val focusGateReleaseKeyPassword = System.getenv("FOCUSGATE_KEY_PASSWORD")
+val hasFocusGateReleaseSigning = listOf(
+    focusGateReleaseStorePath,
+    focusGateReleaseStorePassword,
+    focusGateReleaseKeyAlias,
+    focusGateReleaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
+    signingConfigs {
+        create("focusGateRelease") {
+            if (hasFocusGateReleaseSigning) {
+                storeFile = file(focusGateReleaseStorePath!!)
+                storePassword = focusGateReleaseStorePassword
+                keyAlias = focusGateReleaseKeyAlias
+                keyPassword = focusGateReleaseKeyPassword
+            }
+        }
+    }
     namespace = "com.focusgate.app"
     compileSdk = 35
 
@@ -18,8 +39,13 @@ android {
 
     buildTypes {
         release {
-            // Temporary test signing only; replace with a private release key before public distribution.
-            signingConfig = signingConfigs.getByName("debug")
+            // Use a private keystore supplied through environment variables when configured.
+            // The debug key remains a temporary fallback for CI validation only.
+            signingConfig = if (hasFocusGateReleaseSigning) {
+                signingConfigs.getByName("focusGateRelease")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
