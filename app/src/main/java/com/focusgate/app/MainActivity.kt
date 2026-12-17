@@ -286,7 +286,7 @@ class MainActivity : Activity() {
             sessionLabel = TextView(this@MainActivity).apply {
                 textSize = 29f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(0xFFF4F7FF.toInt())
+                setTextColor(primaryText)
                 gravity = Gravity.CENTER
                 setPadding(dp(18), dp(8), dp(18), dp(8))
                 includeFontPadding = false
