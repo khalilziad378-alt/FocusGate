@@ -220,10 +220,11 @@ class FocusSessionService : Service() {
         val blockedDomains = prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()
         val websitesRequired = mode == MODE_BLOCKING &&
             prefs.getBoolean(KEY_BLOCK_WEBSITES_ENABLED, false)
-        if (websitesRequired && blockedDomains.isNotEmpty() &&
-            !prefs.getBoolean("site_vpn_active", false)
-        ) {
-            warnings.add("حظر المواقع يحتاج تشغيل VPN")
+        if (websitesRequired) {
+            when {
+                blockedDomains.isEmpty() -> warnings.add("قائمة المواقع فارغة")
+                !prefs.getBoolean("site_vpn_active", false) -> warnings.add("حظر المواقع يحتاج تشغيل VPN")
+            }
         }
         return if (warnings.isEmpty()) {
             "الوقت المتبقي: $time"
