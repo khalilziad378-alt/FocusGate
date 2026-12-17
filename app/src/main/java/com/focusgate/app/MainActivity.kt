@@ -267,9 +267,9 @@ class MainActivity : Activity() {
         })
         root.addView(TextView(this).apply {
             text = when (activeMode) {
-                MODE_STUDY -> "ركّز في جولات واضحة، وخذ راحتك في وقتها."
-                MODE_DETERMINED -> "اجمع قيودك في جلسة واحدة، واختر ما تريد تفعيله."
-                else -> "أبقِ الأساسيات متاحة، واترك المؤقت يدير الجلسة."
+                MODE_STUDY -> "تركيز وراحة بجولات تلقائية."
+                MODE_DETERMINED -> "اختر القيود التي تريد تشغيلها."
+                else -> "التطبيقات الأساسية متاحة حتى ينتهي المؤقت."
             }
             textSize = 13f
             setTextColor(secondaryText)
@@ -384,7 +384,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(5))
         })
         pomodoroPanel.addView(TextView(this).apply {
-            text = "حدد مدة التركيز والراحة وعدد الجولات. ستظهر المرحلة الحالية داخل المؤقت ويتغير لونه عند الانتقال."
+            text = "حدد التركيز والراحة وعدد الجولات."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, 0, 0, dp(8))
@@ -400,7 +400,7 @@ class MainActivity : Activity() {
         pomodoroCheck.visibility = View.GONE
         pomodoroPanel.addView(pomodoroCheck)
 
-        val durationLabel = sectionLabel("أدخل مقدار الوقت")
+        val durationLabel = sectionLabel("مدة الجلسة")
         timerSettings.addView(durationLabel)
         val savedSeconds = prefs.getInt(
             KEY_DURATION_SECONDS,
@@ -409,7 +409,7 @@ class MainActivity : Activity() {
         val savedAmount = SessionDuration.convertInput(savedSeconds, selectedDurationUnit)
         durationInput = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-            hint = "اكتب العدد هنا"
+            hint = "مثال: 45"
             setText(savedAmount.toString())
             textSize = 16f
             setTextColor(primaryText)
@@ -597,7 +597,7 @@ class MainActivity : Activity() {
         blockOptionsPanel = card()
         blockOptionsPanel.addView(sectionLabel("مكوّنات جلسة الحظر"))
         blockOptionsPanel.addView(TextView(this).apply {
-            text = "اجمع أكثر من وسيلة في جلسة واحدة، وشغّل بومودورو اختيارياً دون إيقاف القيود أثناء الراحة."
+            text = "اختر قيود الجلسة، وأضف بومودورو عند الحاجة."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(3), 0, dp(9))
@@ -636,7 +636,7 @@ class MainActivity : Activity() {
         }
         addBlockSwitch(
             blockAppsSwitch,
-            "طبّق قائمة السماح أو الحظر أدناه. يتطلب هذا الخيار خدمة إمكانية الوصول."
+            "قائمة التطبيقات تحتاج إذن إمكانية الوصول."
         )
 
         blockSitesSwitch = Switch(this).apply {
@@ -652,7 +652,7 @@ class MainActivity : Activity() {
         }
         addBlockSwitch(
             blockSitesSwitch,
-            "يشترط تفعيل VPN وقائمة نطاقات لهذه الجلسة. إذا شُغّل حظر المواقع مستقلاً فسيظل فعالاً حتى توقفه من شاشة المواقع."
+            "يستخدم قائمة النطاقات عبر VPN. الحظر لا يشمل مسارات صفحات الويب."
         )
 
         blockNotificationsSwitch = Switch(this).apply {
@@ -690,7 +690,7 @@ class MainActivity : Activity() {
         }
         addBlockSwitch(
             blockNotificationsSwitch,
-            "يؤجل إشعارات التطبيقات التي تطبق عليها سياسة الحظر حتى نهاية الجلسة. يحتاج إذن الوصول إلى الإشعارات."
+            "يؤجل إشعارات التطبيقات المحظورة حتى نهاية الجلسة."
         )
 
         blockPomodoroSwitch = Switch(this).apply {
@@ -708,7 +708,7 @@ class MainActivity : Activity() {
         }
         addBlockSwitch(
             blockPomodoroSwitch,
-            "تتبدل مراحل التركيز والراحة تلقائياً، وتظل قيود الحظر فعالة طوال الدورة."
+            "تتبدل فترات التركيز والراحة مع استمرار الحظر."
         )
 
         blockOptionsStatus = TextView(this).apply {
@@ -831,7 +831,7 @@ appsCardView.addView(appsCountLabel)
 
         root.addView(appsCardView, matchHeight(-2))
         root.addView(TextView(this).apply {
-            text = "عند تفعيل حظر التطبيقات، يحتاج FocusGate إلى خدمة إمكانية الوصول. حظر المواقع والإشعارات يعتمدان على أذوناتهما المستقلة."
+            text = "تُطلب أذونات Android عند تفعيل كل ميزة."
             textSize = 10f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
@@ -951,8 +951,6 @@ appsCardView.addView(appsCountLabel)
         if (!::blockOptionsStatus.isInitialized) return
         val domains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.size ?: 0
         val vpnActive = prefs.getBoolean(KEY_VPN_ACTIVE, false)
-        val limitCount = UsageLimitManager.all(this).size
-        val limitsEnabled = prefs.getBoolean(KEY_USAGE_LIMITS_ENABLED, false)
         val pieces = mutableListOf<String>()
         pieces.add(if (blockAppsSwitch.isChecked) "التطبيقات: مفعّل" else "التطبيقات: متوقف")
         pieces.add(
@@ -966,10 +964,6 @@ appsCardView.addView(appsCountLabel)
         )
         pieces.add(if (blockNotificationsSwitch.isChecked) "الإشعارات: مفعّلة" else "الإشعارات: متوقفة")
         pieces.add(if (blockPomodoroSwitch.isChecked) "بومودورو: مفعّل" else "بومودورو: متوقف")
-        pieces.add(
-            "حدود الاستخدام اليومية: " +
-                if (limitsEnabled) "$limitCount إعدادات مفعّلة" else "$limitCount إعدادات محفوظة، غير مفعّلة"
-        )
         blockOptionsStatus.text = pieces.joinToString("\n")
         val sitesNeedSetup = blockSitesSwitch.isChecked && (domains == 0 || !vpnActive)
         blockOptionsStatus.setTextColor(if (sitesNeedSetup) FocusPalette.warning(dark) else secondaryText)
@@ -988,9 +982,9 @@ appsCardView.addView(appsCountLabel)
 
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
-            MODE_DETERMINED -> "الحظر: كوّن جلسة تناسبك. يمكنك تشغيل عدة قيود معاً، أو إضافة بومودورو إلى الجلسة دون إيقاف القيود أثناء الراحة."
-            MODE_STRICT -> "الالتزام: واجهة مستقلة للتطبيقات الأساسية فقط، مع مؤقت ينهي الجلسة تلقائياً ومسار طوارئ واضح."
-            else -> "بومودورو: مساحة للمذاكرة فقط، مع تركيز وراحة وجولات تلقائية دون فرض حظر تطبيقات."
+            MODE_DETERMINED -> "الحظر: اختر التطبيقات أو المواقع أو الإشعارات، وأضف بومودورو عند الحاجة."
+            MODE_STRICT -> "الالتزام: التطبيقات الأساسية فقط حتى ينتهي المؤقت."
+            else -> "بومودورو: فترات تركيز وراحة تلقائية، دون حظر التطبيقات."
         }
         val pomodoroForMode = activeMode == MODE_STUDY ||
             (activeMode == MODE_DETERMINED && ::blockPomodoroSwitch.isInitialized && blockPomodoroSwitch.isChecked)
