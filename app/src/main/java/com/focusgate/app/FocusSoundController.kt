@@ -111,7 +111,7 @@ object FocusSoundController {
         }
     }
 
-    /** Play the four session cues sequentially and report only after completion. */
+    /** Play every independently enabled cue sequentially and report after completion. */
     fun playSessionSoundDemo(
         context: Context,
         onResult: ((success: Boolean, message: String) -> Unit)? = null
@@ -242,13 +242,14 @@ object FocusSoundController {
         context: Context,
         stream: Int,
         cue: Cue,
-        onFinished: ((Boolean, String) -> Unit)?
+        onFinished: ((Boolean, String) -> Unit)?,
+        allowCustom: Boolean = true
     ): Boolean {
         val attributes = AudioAttributes.Builder()
             .setLegacyStreamType(stream)
             .build()
         val sessionId = AudioManager.AUDIO_SESSION_ID_GENERATE
-        val customUri = customSoundUri(context, cue)?.let(Uri::parse)
+        val customUri = if (allowCustom) customSoundUri(context, cue)?.let(Uri::parse) else null
         var usedCustomSound = false
 
         var player: MediaPlayer? = null
@@ -298,12 +299,15 @@ object FocusSoundController {
                     activePlayer = null
                     activePlayerCallback = null
                     try { failed.release() } catch (_: Exception) {}
-                    playGeneratedFallback(
-                        context,
-                        preferredStreams(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager),
-                        cue,
-                        onFinished
+                    val streams = preferredStreams(
+                        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                     )
+                    val bundledStarted = usedCustomSound && streams.firstOrNull()?.let { fallbackStream ->
+                        playSelectedSound(context, fallbackStream, cue, onFinished, allowCustom = false)
+                    } == true
+                    if (!bundledStarted) {
+                        playGeneratedFallback(context, streams, cue, onFinished)
+                    }
                 }
                 true
             }
@@ -316,12 +320,15 @@ object FocusSoundController {
                     activePlayerTimeout = null
                     try { if (selectedPlayer.isPlaying) selectedPlayer.stop() } catch (_: Exception) {}
                     try { selectedPlayer.release() } catch (_: Exception) {}
-                    playGeneratedFallback(
-                        context,
-                        preferredStreams(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager),
-                        cue,
-                        onFinished
+                    val streams = preferredStreams(
+                        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                     )
+                    val bundledStarted = usedCustomSound && streams.firstOrNull()?.let { fallbackStream ->
+                        playSelectedSound(context, fallbackStream, cue, onFinished, allowCustom = false)
+                    } == true
+                    if (!bundledStarted) {
+                        playGeneratedFallback(context, streams, cue, onFinished)
+                    }
                 }
             }
             activePlayerTimeout = timeout
@@ -338,9 +345,13 @@ object FocusSoundController {
             activePlayerTimeout?.let { worker.removeCallbacks(it) }
             activePlayerTimeout = null
             try { selectedPlayer.release() } catch (_: Exception) {}
+            if (usedCustomSound) {
+                return playSelectedSound(context, stream, cue, onFinished, allowCustom = false)
+            }
             false
         }
     }
+
     private fun playGeneratedFallback(
         context: Context,
         streams: List<Int>,
