@@ -333,6 +333,60 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun exportedAndroidBoundServicesAreProtectedAndAppScreensStayPrivate() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = context.packageManager
+
+        val protectedServices = listOf(
+            FocusBlockAccessibilityService::class.java to "android.permission.BIND_ACCESSIBILITY_SERVICE",
+            FocusGateNotificationListenerService::class.java to "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+            VpnDnsBlockService::class.java to "android.permission.BIND_VPN_SERVICE"
+        )
+        protectedServices.forEach { (serviceClass, requiredPermission) ->
+            val info = manager.getServiceInfo(
+                ComponentName(context, serviceClass),
+                PackageManager.GET_META_DATA
+            )
+            assertTrue("${serviceClass.simpleName} must be available to Android system binding", info.exported)
+            assertEquals("${serviceClass.simpleName} must require its Android bind permission", requiredPermission, info.permission)
+        }
+
+        val admin = manager.getReceiverInfo(
+            ComponentName(context, FocusGateAdminReceiver::class.java),
+            PackageManager.GET_META_DATA
+        )
+        assertTrue("Device-admin receiver must be available to Android", admin.exported)
+        assertEquals("android.permission.BIND_DEVICE_ADMIN", admin.permission)
+
+        val privateActivities = listOf(
+            CommitmentHomeActivity::class.java,
+            ScheduledStartActivity::class.java,
+            FocusProfilesActivity::class.java,
+            UsageLimitsActivity::class.java,
+            FocusStatsActivity::class.java,
+            WebsiteBlockerActivity::class.java,
+            SettingsActivity::class.java
+        )
+        privateActivities.forEach { activityClass ->
+            val info = manager.getActivityInfo(
+                ComponentName(context, activityClass),
+                PackageManager.MATCH_ALL
+            )
+            assertFalse("${activityClass.simpleName} must not be externally launchable", info.exported)
+        }
+
+        val appInfo = manager.getApplicationInfo(context.packageName, 0)
+        assertFalse(
+            "App must not opt in to cleartext network traffic",
+            appInfo.flags and android.content.pm.ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC != 0
+        )
+        assertFalse(
+            "App data must not be enabled for backup",
+            appInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP != 0
+        )
+    }
+
+    @Test
     fun scheduleBootReceiverIsNotExportedToOtherApplications() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val component = ComponentName(context, FocusScheduleBootReceiver::class.java)

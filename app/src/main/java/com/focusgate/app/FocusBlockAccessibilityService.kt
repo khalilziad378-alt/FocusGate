@@ -26,12 +26,19 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     private val usageLimitPoller = object : Runnable {
         override fun run() {
-            if (!FocusRuntimeManager.isEnabled(this@FocusBlockAccessibilityService) ||
-                !getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean("usage_limits_enabled", false)
-            ) return
-            val target = lastForegroundPackage
-            if (!target.isNullOrBlank() && !isSafetyExempt(target)) {
-                checkDailyTimeLimitInBackground(target)
+            // Keep the poll scheduled while the service is connected, even when
+            // FocusGate is paused or daily limits are temporarily disabled. Otherwise
+            // re-enabling either setting would leave the time-limit poller permanently
+            // stopped until Android reconnects the Accessibility service.
+            val shouldCheckLimits =
+                FocusRuntimeManager.isEnabled(this@FocusBlockAccessibilityService) &&
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                        .getBoolean("usage_limits_enabled", false)
+            if (shouldCheckLimits) {
+                val target = lastForegroundPackage
+                if (!target.isNullOrBlank() && !isSafetyExempt(target)) {
+                    checkDailyTimeLimitInBackground(target)
+                }
             }
             handler.postDelayed(this, USAGE_LIMIT_POLL_MS)
         }

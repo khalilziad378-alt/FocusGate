@@ -43,6 +43,7 @@
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="FocusGate"
         android:icon="@mipmap/ic_focusgate" android:roundIcon="@mipmap/ic_focusgate"
         android:supportsRtl="true"
