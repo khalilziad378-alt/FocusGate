@@ -6,7 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FocusNotificationPolicyTest {
-    private val essential = setOf("com.android.phone", "com.android.settings")
+    private val essential = setOf(
+        "com.android.phone",
+        "com.android.settings",
+        "com.android.cellbroadcastreceiver"
+    )
 
     @Test
     fun snoozedNotificationsAreRecheckedWithinOneMinute() {
@@ -58,6 +62,10 @@ class FocusNotificationPolicyTest {
     fun essentialAndFocusGateNotificationsAreNeverSuppressed() {
         assertFalse(policy(enabled = true, active = true, packageName = "com.android.phone"))
         assertFalse(policy(enabled = true, active = true, packageName = "com.android.settings"))
+        assertFalse(
+            "Wireless emergency alerts must not be snoozed",
+            policy(enabled = true, active = true, packageName = "com.android.cellbroadcastreceiver")
+        )
         assertFalse(policy(enabled = true, active = true, packageName = "com.focusgate.app"))
     }
 

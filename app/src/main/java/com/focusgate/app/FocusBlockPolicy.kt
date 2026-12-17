@@ -17,6 +17,12 @@ internal object FocusBlockPolicy {
         "com.android.dialer",
         "com.google.android.dialer",
         "com.android.emergency",
+        // Wireless emergency alerts may be surfaced by a separate receiver
+        // package rather than the default SMS or phone application.
+        "com.android.cellbroadcastreceiver",
+        "com.google.android.cellbroadcastreceiver",
+        "com.android.cellbroadcastservice",
+        "com.google.android.cellbroadcastservice",
         "com.android.permissioncontroller",
         "com.google.android.permissioncontroller",
         "com.android.packageinstaller",

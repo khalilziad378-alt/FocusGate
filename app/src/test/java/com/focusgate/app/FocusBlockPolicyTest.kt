@@ -71,6 +71,13 @@ class FocusBlockPolicyTest {
                 ownPackage = "com.focusgate.app"
             )
         )
+        assertTrue(
+            "Wireless emergency alerts must never be blocked by daily limits",
+            FocusBlockPolicy.isSafetyExemptPackage(
+                packageName = "com.android.cellbroadcastreceiver",
+                ownPackage = "com.focusgate.app"
+            )
+        )
         assertFalse(
             FocusBlockPolicy.isSafetyExemptPackage(
                 packageName = "com.example.social",
