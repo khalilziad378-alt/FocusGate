@@ -40,7 +40,36 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Prepare private release signing
+        env:
+          FOCUSGATE_KEYSTORE_BASE64: ${{ secrets.FOCUSGATE_KEYSTORE_BASE64 }}
+          FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
+          FOCUSGATE_KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
+          FOCUSGATE_KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
+        run: |
+          signing_values=("$FOCUSGATE_KEYSTORE_BASE64" "$FOCUSGATE_STORE_PASSWORD" "$FOCUSGATE_KEY_ALIAS" "$FOCUSGATE_KEY_PASSWORD")
+          configured=0
+          missing=0
+          for value in "${signing_values[@]}"; do
+            if [ -n "$value" ]; then configured=$((configured + 1)); else missing=$((missing + 1)); fi
+          done
+
+          if [ "$configured" -eq 0 ]; then
+            echo "No private release key configured; Release APK will use temporary debug signing for testing only."
+          elif [ "$missing" -ne 0 ]; then
+            echo "Release signing secrets are incomplete. Configure all four secrets or remove them to use test signing."
+            exit 1
+          else
+            printf '%s' "$FOCUSGATE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/focusgate-release.jks"
+            echo "FOCUSGATE_KEYSTORE_PATH=$RUNNER_TEMP/focusgate-release.jks" >> "$GITHUB_ENV"
+            echo "Private release keystore prepared."
+          fi
+
       - name: Build debug and optimized release APKs
+        env:
+          FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
+          FOCUSGATE_KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
+          FOCUSGATE_KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
         run: gradle assembleDebug assembleRelease
 
       - name: Run Android Lint on debug and release variants
