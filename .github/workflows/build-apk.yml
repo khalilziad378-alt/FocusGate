@@ -76,8 +76,8 @@ jobs:
             echo "Private release keystore prepared."
           fi
 
-      - name: Build debug APK and run debug lint
-        run: gradle --no-daemon assembleDebug lintDebug
+      - name: Build debug APK and lint debug and release variants
+        run: gradle --no-daemon assembleDebug lintDebug lintRelease
 
       - name: Build privately signed release APK and run release lint
         if: steps.signing.outputs.configured == 'true'
@@ -85,7 +85,7 @@ jobs:
           FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
           FOCUSGATE_KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
           FOCUSGATE_KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease lintRelease
+        run: gradle --no-daemon assembleRelease
 
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
