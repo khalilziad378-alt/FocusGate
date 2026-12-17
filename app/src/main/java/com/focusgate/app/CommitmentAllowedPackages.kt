@@ -2,7 +2,6 @@ package com.focusgate.app
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 
 /**
  * Apps available during Commitment mode. System essentials remain available;
@@ -24,8 +23,7 @@ internal object CommitmentAllowedPackages {
 
         addResolved(Intent(Intent.ACTION_DIAL))
         addResolved(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING))
-        addResolved(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")))
-        addResolved(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")))
+        addResolved(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")))
 
         listOf("com.whatsapp", "com.whatsapp.w4b").forEach { packageName ->
             try {

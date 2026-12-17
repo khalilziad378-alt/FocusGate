@@ -73,6 +73,51 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun commitmentAllowlistContainsCommunicationRolesButNotMaps() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val allowed = CommitmentAllowedPackages.resolve(context)
+        val essential = EssentialAppPackages.resolve(context)
+
+        val dialer = context.packageManager.resolveActivity(Intent(Intent.ACTION_DIAL), 0)
+            ?.activityInfo?.packageName
+        if (!dialer.isNullOrBlank()) {
+            assertTrue("Default dialer must remain available", allowed.contains(dialer))
+        }
+
+        val messaging = context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING),
+            0
+        )?.activityInfo?.packageName
+        if (!messaging.isNullOrBlank()) {
+            assertTrue("Default messaging app must remain available", allowed.contains(messaging))
+        }
+
+        val sms = context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")),
+            0
+        )?.activityInfo?.packageName
+        if (!sms.isNullOrBlank()) {
+            assertTrue("SMS handler must remain available", allowed.contains(sms))
+        }
+
+        val maps = context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")),
+            0
+        )?.activityInfo?.packageName
+        if (!maps.isNullOrBlank() && maps !in essential && maps != dialer &&
+            maps != messaging && maps != sms
+        ) {
+            assertFalse("Maps is not one of the three Commitment shortcuts", allowed.contains(maps))
+        }
+
+        listOf("com.whatsapp", "com.whatsapp.w4b").forEach { packageName ->
+            if (context.packageManager.getLaunchIntentForPackage(packageName) != null) {
+                assertTrue("Installed WhatsApp must remain available", allowed.contains(packageName))
+            }
+        }
+    }
+
+    @Test
     fun commitmentModeBlocksSettingsButKeepsEmergencyPhoneAvailable() {
         assertTrue(
             FocusBlockPolicy.shouldBlockFromSelection(
