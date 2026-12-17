@@ -56,11 +56,13 @@ internal object CommitmentUsagePolicy {
         installedWhatsAppPackages: Set<String>,
         essentialPackages: Set<String>,
         phonePackage: String?,
-        messagingPackage: String?
+        messagingPackage: String?,
+        smsPackage: String?
     ): Set<String> = (selectedOptionalApps + installedWhatsAppPackages)
         .filterTo(linkedSetOf()) { packageName ->
             packageName !in essentialPackages &&
                 packageName != phonePackage &&
-                packageName != messagingPackage
+                packageName != messagingPackage &&
+                packageName != smsPackage
         }
 }
