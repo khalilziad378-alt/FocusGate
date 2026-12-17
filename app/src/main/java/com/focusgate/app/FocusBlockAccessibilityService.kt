@@ -299,6 +299,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     companion object {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_END_AT = "session_end_at"
+        private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_ALLOWED = "allowed_packages"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
