@@ -1577,6 +1577,8 @@ appsCardView.addView(appsCountLabel)
             Toast.makeText(this, emptyListMessage, Toast.LENGTH_LONG).show()
         }
 
+        if (activeMode == MODE_STRICT) CommitmentUsageStore.reset(this)
+        val sessionStartedAt = System.currentTimeMillis()
         prefs.edit()
             .putString(KEY_ACTIVE_SESSION_MODE, activeMode)
             .putInt(KEY_DURATION, sessionMinutes)
@@ -1601,7 +1603,8 @@ appsCardView.addView(appsCountLabel)
         remainingMs = durationSeconds * 1000L
         FocusStatsManager.start(this)
         prefs.edit()
-            .putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs)
+            .putLong(KEY_END_AT, sessionStartedAt + remainingMs)
+            .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
             .apply()
         updateBlockOptionsStatus()
         lastRenderedSessionActive = true
@@ -1609,8 +1612,10 @@ appsCardView.addView(appsCountLabel)
             FocusStatsManager.finish(this, completed = false)
             prefs.edit()
                 .remove(KEY_END_AT)
+                .remove(KEY_SESSION_STARTED_AT)
                 .remove(KEY_ACTIVE_SESSION_MODE)
                 .apply()
+            if (activeMode == MODE_STRICT) CommitmentUsageStore.reset(this)
             renderSession()
             return
         }
@@ -1800,6 +1805,7 @@ appsCardView.addView(appsCountLabel)
         FocusStatsManager.finish(this, completed = strictSession && timerReachedEnd)
         prefs.edit()
             .remove(KEY_END_AT)
+            .remove(KEY_SESSION_STARTED_AT)
             .remove(KEY_ACTIVE_SESSION_MODE)
             .apply()
         stopService(Intent(this, FocusSessionService::class.java))
@@ -1974,6 +1980,7 @@ appsCardView.addView(appsCountLabel)
         private const val MODE_ALLOW_LIST = "allow"
         private const val MODE_BLOCK_LIST = "block"
         private const val KEY_END_AT = "session_end_at"
+        private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
         const val EXTRA_REQUEST_STRICT_EXIT = "com.focusgate.app.REQUEST_STRICT_EXIT"
