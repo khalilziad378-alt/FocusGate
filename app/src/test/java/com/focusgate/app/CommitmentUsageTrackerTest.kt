@@ -32,6 +32,21 @@ class CommitmentUsageTrackerTest {
     }
 
     @Test
+    fun resetStartsANewSessionWithoutCarryingOldForegroundInterval() {
+        val tracker = CommitmentUsageTracker()
+        tracker.switchTo("com.example.reader", 1_000L)
+        tracker.checkpoint(6_000L)
+
+        tracker.reset()
+        assertNull(tracker.activePackage())
+
+        assertNull(tracker.switchTo("com.example.notes", 20_000L))
+        val nextDelta = tracker.checkpoint(25_000L)
+        assertEquals("com.example.notes", nextDelta?.packageName)
+        assertEquals(5_000L, nextDelta?.elapsedMillis)
+    }
+
+    @Test
     fun negativeClockDeltaIsIgnored() {
         val tracker = CommitmentUsageTracker()
         tracker.switchTo("com.example.reader", 20_000L)
