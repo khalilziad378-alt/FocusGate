@@ -52,7 +52,12 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
         val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
         val sessionMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, mode) ?: mode
-        val sessionActive = sessionMode != MODE_STUDY && endAt > 0L
+        val sessionActive = FocusModePolicy.shouldBlockApps(
+            sessionMode = sessionMode,
+            sessionEndAt = endAt,
+            now = System.currentTimeMillis(),
+            blockAppsEnabled = sessionPrefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true)
+        )
 
         val foregroundPackage = event.packageName?.toString() ?: return
         if (foregroundPackage != lastForegroundPackage) {
@@ -160,6 +165,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val KEY_ALLOWED = "allowed_packages"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
+        private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
         private const val MODE_STRICT = "strict"
         private const val KEY_APP_LIST_MODE = "app_list_mode"
         private const val KEY_SERVICE_CONNECTED = "accessibility_service_connected"
