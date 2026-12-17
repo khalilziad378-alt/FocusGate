@@ -130,16 +130,17 @@ object FocusSoundController {
             val allCues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.WARNING, Cue.COMPLETE, Cue.SCHEDULE_REMINDER)
             val cues = allCues.filter { isCueEnabled(appContext, it) }
             val playbackResults = mutableListOf<String>()
-            if (cues.isEmpty()) {
-                finishDemo(false, "كل أصوات الأحداث متوقفة. فعّل صوتًا واحدًا على الأقل لاختباره.")
-                return@post
-            }
 
             fun finishDemo(success: Boolean, message: String) {
                 if (token != demoGeneration) return
                 val callback = activeDemoCallback
                 activeDemoCallback = null
                 deliver(callback, success, message)
+            }
+
+            if (cues.isEmpty()) {
+                finishDemo(false, "كل أصوات الأحداث متوقفة. فعّل صوتًا واحدًا على الأقل لاختباره.")
+                return@post
             }
 
             fun playNext(index: Int) {
@@ -517,7 +518,7 @@ object FocusSoundController {
         }
 
         val pattern = when (cue) {
-            Cue.START, Cue.PREVIEW -> listOf(
+            Cue.START, Cue.PREVIEW, Cue.SCHEDULE_REMINDER -> listOf(
                 ToneGenerator.TONE_PROP_ACK to 180,
                 ToneGenerator.TONE_PROP_ACK to 260
             )
@@ -646,7 +647,7 @@ object FocusSoundController {
 
     private fun createSamples(cue: Cue): ShortArray {
         val notes = when (cue) {
-            Cue.START, Cue.PREVIEW -> listOf(
+            Cue.START, Cue.PREVIEW, Cue.SCHEDULE_REMINDER -> listOf(
                 Note(587.33, 145, 0.52),
                 Note(783.99, 195, 0.58)
             )
