@@ -56,16 +56,19 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
         ) ?: MODE_STUDY
         val appListMode = prefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) ?: MODE_ALLOW_LIST
 
-        // Pomodoro alone does not block apps. In study mode, notification
-        // filtering is limited to an explicitly selected block-list.
-        if (sessionMode == MODE_STUDY && appListMode != MODE_BLOCK_LIST) return
+        // Notification snoozing follows the active app-block policy. A
+        // site-only or Pomodoro-only session has no app-blocked set to filter.
+        if (sessionMode == MODE_STUDY) return
+        if (sessionMode == MODE_BLOCKING &&
+            !prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true)
+        ) return
 
         val selectedPackages = if (sessionMode == MODE_STRICT) {
             CommitmentAllowedPackages.resolve(this)
         } else {
             prefs.getStringSet(KEY_ALLOWED, emptySet<String>())?.toSet() ?: emptySet()
         }
-        if (sessionMode == MODE_STUDY && selectedPackages.isEmpty()) return
+        if (sessionMode == MODE_BLOCKING && selectedPackages.isEmpty() && appListMode == MODE_BLOCK_LIST) return
 
         val shouldSuppress = FocusNotificationPolicy.shouldSuppress(
             packageName = sbn.packageName,
@@ -96,6 +99,8 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
         private const val KEY_END_AT = "session_end_at"
         private const val KEY_MODE = "focus_mode"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
+        private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
+        private const val MODE_BLOCKING = "determined"
         private const val KEY_ALLOWED = "allowed_packages"
         private const val KEY_APP_LIST_MODE = "app_list_mode"
         private const val MODE_STUDY = "study"
