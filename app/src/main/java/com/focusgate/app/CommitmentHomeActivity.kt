@@ -144,6 +144,14 @@ class CommitmentHomeActivity : Activity() {
         root.addView(phaseText, LinearLayout.LayoutParams(-1, dp(34)))
 
         root.addView(TextView(this).apply {
+            text = "واتساب والتطبيقات الإضافية: ساعة استخدام متراكمة لكل تطبيق طوال الجلسة. الهاتف والرسائل والمكالمات والطوارئ غير محدودة بهذا المؤقت."
+            textSize = 11f
+            setTextColor(secondary)
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+
+        root.addView(TextView(this).apply {
             text = "التطبيقات المتاحة"
             textSize = 17f
             setTypeface(null, Typeface.BOLD)
