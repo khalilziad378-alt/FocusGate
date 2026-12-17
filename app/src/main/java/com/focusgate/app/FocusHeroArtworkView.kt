@@ -11,8 +11,8 @@ import android.view.View
 import kotlin.math.min
 
 /**
- * Lightweight vector artwork for FocusGate. All shapes are drawn with Canvas:
- * no bitmap packs, 3D engine, network images, or extra runtime dependencies.
+ * Lightweight FocusGate portal artwork.
+ * Drawn locally with Canvas; deliberately restrained for eye comfort and low-memory devices.
  */
 internal class FocusHeroArtworkView(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -27,13 +27,18 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         if (w <= 0f || h <= 0f) return
 
         val dark = ThemeMode.isDark(context)
+        val teal = FocusPalette.heroTeal(dark)
+        val purple = FocusPalette.heroPurple(dark)
+        val coral = FocusPalette.heroCoral(dark)
         val save = canvas.save()
         val radius = dp(24f)
+
+        // Warm, low-contrast card background.
         rect.set(0f, 0f, w, h)
         paint.shader = android.graphics.LinearGradient(
             0f, 0f, w, h,
-            if (dark) intArrayOf(0xFF392C72.toInt(), 0xFF1E4960.toInt(), 0xFF152B43.toInt())
-            else intArrayOf(0xFFE7E2FF.toInt(), 0xFFE4F5F1.toInt(), 0xFFDDEAFB.toInt()),
+            if (dark) intArrayOf(0xFF18313A.toInt(), 0xFF1B2B3A.toInt(), 0xFF1A2637.toInt())
+            else intArrayOf(0xFFE3F0E9.toInt(), 0xFFF4EEE6.toInt(), 0xFFE7F0EF.toInt()),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(rect, radius, radius, paint)
@@ -48,26 +53,26 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         val glowRadius = min(w, h) * 0.72f
         paint.shader = RadialGradient(
             cx, cy, glowRadius,
-            if (dark) intArrayOf(0x886F65FF.toInt(), 0x332BC7C1, 0x00151B3A)
-            else intArrayOf(0x887B70EE.toInt(), 0x3341BBA8, 0x00FFFFFF),
+            if (dark) intArrayOf(0x6655CFC1, 0x223F8D88, 0x00151F28)
+            else intArrayOf(0x5574C9B8, 0x22D9826D, 0x00FFFFFF),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawCircle(cx, cy, glowRadius, paint)
         paint.shader = null
 
-        // Floating perspective platform.
-        paint.color = if (dark) 0x55202A52 else 0x556A72B2
+        // Perspective platform: a subtle grounded base, not a heavy 3D object.
+        paint.color = if (dark) 0x55304D52 else 0x557F9F91
         canvas.drawOval(cx - dp(100f), cy + dp(35f), cx + dp(104f), cy + dp(68f), paint)
         paint.shader = android.graphics.LinearGradient(
             cx - dp(90f), cy + dp(38f), cx + dp(90f), cy + dp(68f),
-            if (dark) intArrayOf(0xFF4A4E9D.toInt(), 0xFF263C66.toInt())
-            else intArrayOf(0xFF9A91E8.toInt(), 0xFF65B9B0.toInt()),
+            if (dark) intArrayOf(0xFF347D78.toInt(), 0xFF34465A.toInt())
+            else intArrayOf(0xFF8BC9B9.toInt(), 0xFF9D9BCB.toInt()),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawOval(cx - dp(91f), cy + dp(30f), cx + dp(91f), cy + dp(58f), paint)
         paint.shader = null
 
-        // The portal arch is a layered, dimensional outline.
+        // Focus portal, colored with the shared teal-to-violet identity.
         val arch = Path().apply {
             moveTo(cx - dp(48f), cy + dp(38f))
             lineTo(cx - dp(48f), cy - dp(5f))
@@ -75,47 +80,50 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
             lineTo(cx + dp(48f), cy + dp(38f))
         }
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(15f)
+        paint.strokeWidth = dp(14f)
         paint.strokeCap = Paint.Cap.ROUND
         paint.shader = android.graphics.LinearGradient(
             cx - dp(60f), cy - dp(62f), cx + dp(60f), cy + dp(50f),
-            if (dark) intArrayOf(0xFFD6CFFF.toInt(), 0xFF8B83FF.toInt(), 0xFF4ED8D0.toInt())
-            else intArrayOf(0xFF7567E8.toInt(), 0xFF897AF3.toInt(), 0xFF22A99E.toInt()),
+            intArrayOf(
+                FocusPalette.heroPurple(dark),
+                teal,
+                if (dark) 0xFFB7E8D9.toInt() else 0xFF64B4A5.toInt()
+            ),
             null, Shader.TileMode.CLAMP
         )
-        paint.setShadowLayer(dp(12f), 0f, dp(5f), if (dark) 0xAA8B83FF.toInt() else 0x66756BE8)
+        paint.setShadowLayer(dp(7f), 0f, dp(3f), if (dark) 0x6655CFC1 else 0x4474AFA3)
         canvas.drawPath(arch, paint)
         paint.clearShadowLayer()
         paint.shader = null
-        paint.strokeWidth = dp(4f)
-        paint.color = if (dark) 0x88FFFFFF.toInt() else 0x99FFFFFF.toInt()
+        paint.strokeWidth = dp(3f)
+        paint.color = if (dark) 0x66FFFFFF else 0x99FFFFFF.toInt()
         canvas.drawPath(arch, paint)
         paint.style = Paint.Style.FILL
 
-        // Orbit rings add a restrained 3D / motion cue.
+        // Orbital details are intentionally fine and static.
         canvas.save()
         canvas.rotate(-18f, cx, cy)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(2f)
-        paint.color = if (dark) 0x887FE5DF.toInt() else 0x886A76CF.toInt()
+        paint.strokeWidth = dp(1.6f)
+        paint.color = if (dark) 0x667AD9CD else 0x8871AFA6.toInt()
         canvas.drawOval(cx - dp(91f), cy - dp(40f), cx + dp(91f), cy + dp(40f), paint)
         paint.strokeWidth = dp(1f)
-        paint.color = if (dark) 0x55FFFFFF else 0x66706DB2
+        paint.color = if (dark) 0x44FFFFFF else 0x667B8F86
         canvas.drawOval(cx - dp(108f), cy - dp(29f), cx + dp(108f), cy + dp(29f), paint)
         canvas.restore()
         paint.style = Paint.Style.FILL
 
-        // Glowing energy sphere.
+        // Calm mint energy sphere.
         paint.shader = RadialGradient(
             cx - dp(9f), cy - dp(18f), dp(39f),
-            if (dark) intArrayOf(0xFFFFFFFF.toInt(), 0xFFBFB8FF.toInt(), 0xFF6259D9.toInt(), 0xFF322C77.toInt())
-            else intArrayOf(0xFFFFFFFF.toInt(), 0xFFD8D3FF.toInt(), 0xFF8B7FEA.toInt(), 0xFF5B55BD.toInt()),
+            if (dark) intArrayOf(0xFFE8FFF8.toInt(), 0xFF83D9C9.toInt(), teal, 0xFF245E60.toInt())
+            else intArrayOf(0xFFFFFFFF.toInt(), 0xFFCBEBDF.toInt(), 0xFF72BFAF.toInt(), 0xFF3B8D84.toInt()),
             floatArrayOf(0f, .28f, .7f, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawCircle(cx, cy - dp(2f), dp(34f), paint)
         paint.shader = null
 
-        // Small floating glass-like geometry.
+        // A small coral glass diamond balances the cool palette.
         val diamond = Path().apply {
             moveTo(cx - dp(78f), cy - dp(48f))
             lineTo(cx - dp(64f), cy - dp(66f))
@@ -125,7 +133,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         }
         paint.shader = android.graphics.LinearGradient(
             cx - dp(80f), cy - dp(65f), cx - dp(48f), cy - dp(30f),
-            intArrayOf(0xFFE9E4FF.toInt(), 0xFF8F83F2.toInt()),
+            intArrayOf(0xFFFFDCCF.toInt(), coral),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawPath(diamond, paint)
@@ -133,16 +141,16 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
 
         paint.shader = RadialGradient(
             cx + dp(82f), cy - dp(47f), dp(17f),
-            intArrayOf(0xFFFFFFFF.toInt(), 0xFF8DE5DD.toInt(), 0xFF379F9E.toInt()),
+            intArrayOf(0xFFFFFFFF.toInt(), 0xFFB6E7DB.toInt(), teal),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawCircle(cx + dp(82f), cy - dp(47f), dp(15f), paint)
         paint.shader = null
 
-        paint.color = if (dark) 0xFFFFE3A4.toInt() else 0xFF6A5BD5.toInt()
+        paint.color = purple
         canvas.drawCircle(cx + dp(111f), cy + dp(3f), dp(3f), paint)
         canvas.drawCircle(cx - dp(107f), cy - dp(17f), dp(2.5f), paint)
-        paint.color = 0xCCFFFFFF.toInt()
+        paint.color = if (dark) 0xCCFFFFFF.toInt() else 0xCCFFFFFF.toInt()
         canvas.drawCircle(cx - dp(91f), cy + dp(11f), dp(2f), paint)
         canvas.drawCircle(cx + dp(39f), cy - dp(76f), dp(2f), paint)
 
