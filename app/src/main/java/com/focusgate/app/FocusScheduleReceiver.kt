@@ -92,7 +92,7 @@ object FocusScheduleManager {
         afterMillis: Long,
         daysAhead: Int
     ): List<Pair<Long, Long>> {
-        val durationSeconds = if (profile.pomodoroEnabled) {
+        val durationSeconds = if (usesPomodoro(profile)) {
             (profile.focusMinutes.coerceIn(1, 180) * profile.rounds.coerceIn(1, 12) +
                 profile.breakMinutes.coerceIn(1, 60) * (profile.rounds.coerceIn(1, 12) - 1)) * 60
         } else {
@@ -285,7 +285,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val existingEnd = prefs.getLong("session_end_at", 0L)
         // A scheduled profile never silently replaces a session the user started.
-        if (existingEnd > 0L) return false
+        if (existingEnd > 0L) return true
 
         FocusProfileStore.apply(context, profile)
         val websitesRequired = requiresWebsiteBlocking(profile)
