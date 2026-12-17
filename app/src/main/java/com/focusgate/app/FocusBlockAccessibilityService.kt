@@ -92,6 +92,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putBoolean(KEY_SERVICE_CONNECTED, true).apply()
+        persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
+        commitmentUsageTracker.reset()
         handler.removeCallbacks(usageLimitPoller)
         handler.removeCallbacks(commitmentUsageTicker)
         commitmentLimitPackages = null
@@ -275,6 +277,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
+        handler.removeCallbacks(commitmentUsageTicker)
         // No spoken or audible feedback is produced by this service.
     }
 
