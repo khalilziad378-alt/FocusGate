@@ -636,9 +636,9 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(screen, "خدمة حظر التطبيقات"))
             assertNotNull(findText(screen, "إدارة المواقع"))
             assertNotNull(findText(screen, "إعدادات الإشعارات"))
-            assertNotNull(findText(screen, "أصوات الجلسة"))
-            assertNotNull(findText(screen, "زر التجربة يشغّل النغمات الأربع بالتتابع"))
-            assertNotNull(findText(screen, "تجربة الصوت"))
+            assertNotNull(findText(screen, "تفعيل جميع أصوات FocusGate"))
+            assertNotNull(findText(screen, "يمكنك التحكم في كل حدث بصورة مستقلة."))
+            assertNotNull(findText(screen, "تجربة الأصوات المفعّلة"))
 
             instrumentation.runOnMainSync {
                 findText(activity.window.decorView, "داكن")!!.performClick()
