@@ -49,6 +49,14 @@ class VpnDnsBlockService : VpnService() {
             return START_NOT_STICKY
         }
         if (VpnService.prepare(this) != null) {
+            // Consent may be revoked while a stale active flag remains in
+            // SharedPreferences. Clear it before the UI or scheduled sessions
+            // can claim that website filtering is running.
+            stopTunnel()
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putBoolean(FocusProfileVpnController.KEY_CONSENT_NEEDED, true)
+                .apply()
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
