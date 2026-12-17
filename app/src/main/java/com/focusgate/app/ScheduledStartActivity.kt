@@ -532,6 +532,8 @@ class ScheduledStartActivity : Activity() {
         }
         val durationSeconds = scheduledDurationSeconds(item)
         val usePomodoro = usesPomodoro(item)
+        if (item.mode == MODE_STRICT) CommitmentUsageStore.reset(this)
+        val sessionStartedAt = System.currentTimeMillis()
         prefs.edit()
             .putString(KEY_ACTIVE_SESSION_MODE, item.mode)
             .putBoolean(KEY_BLOCK_APPS_ENABLED, requiresAppBlocking(item))
@@ -548,7 +550,8 @@ class ScheduledStartActivity : Activity() {
             .putBoolean(KEY_POMODORO_IS_BREAK, false)
             .putInt(KEY_DURATION, (durationSeconds + 59) / 60)
             .putInt(KEY_DURATION_SECONDS, durationSeconds)
-            .putLong(KEY_END_AT, System.currentTimeMillis() + durationSeconds * 1_000L)
+            .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
+            .putLong(KEY_END_AT, sessionStartedAt + durationSeconds * 1_000L)
             .apply()
         FocusStatsManager.start(this)
 
@@ -564,7 +567,8 @@ class ScheduledStartActivity : Activity() {
             finish()
         } catch (_: Exception) {
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove(KEY_END_AT).apply()
+            prefs.edit().remove(KEY_END_AT).remove(KEY_SESSION_STARTED_AT).apply()
+            if (item.mode == MODE_STRICT) CommitmentUsageStore.reset(this)
             startHandled = false
             AlertDialog.Builder(this)
                 .setTitle("تعذر بدء الجلسة")
@@ -618,6 +622,7 @@ class ScheduledStartActivity : Activity() {
         private const val MODE_BLOCKING = "determined"
         private const val MODE_STRICT = "strict"
         private const val KEY_END_AT = "session_end_at"
+        private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
         private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
         private const val KEY_BLOCK_WEBSITES_ENABLED = "block_websites_in_session"
