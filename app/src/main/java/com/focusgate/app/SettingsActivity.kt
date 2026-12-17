@@ -237,15 +237,15 @@ class SettingsActivity : Activity() {
                 text = "تجربة"
                 textSize = 10f
                 minWidth = 0
-                setOnClickListener {
+                setOnClickListener { clickedView ->
                     if (!soundSwitch.isChecked || !cueSwitch.isChecked) {
                         soundStatus.text = "فعّل الصوت العام وصوت هذا الحدث أولًا."
                         soundStatus.setTextColor(FocusPalette.warning(dark))
                     } else {
-                        isEnabled = false
+                        clickedView.isEnabled = false
                         soundStatus.text = "جارٍ تشغيل ${cue.label}..."
                         FocusSoundController.play(this@SettingsActivity, cue) { success, message ->
-                            previewButton.isEnabled = true
+                            clickedView.isEnabled = true
                             soundStatus.text = message
                             soundStatus.setTextColor(
                                 if (success) FocusPalette.success(dark) else FocusPalette.danger(dark)
