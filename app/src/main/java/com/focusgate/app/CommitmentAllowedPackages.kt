@@ -34,6 +34,8 @@ internal object CommitmentAllowedPackages {
                 // WhatsApp is optional; do not fail Commitment mode if absent.
             }
         }
+        // Add only the three optional apps selected by the owner before the session.
+        allowed.addAll(CommitmentAppSlots.resolve(context))
         return allowed
     }
 }
