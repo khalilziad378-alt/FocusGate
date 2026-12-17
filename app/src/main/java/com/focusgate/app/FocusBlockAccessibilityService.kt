@@ -20,12 +20,13 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     @Volatile private var lastForegroundPackage: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private val essentialPackages by lazy { EssentialAppPackages.resolve(this) }
-    private val usageWorker = HandlerThread("FocusGate-UsageStats").apply { start() }
-    private val usageWorkerHandler = Handler(usageWorker.looper)
+    private val usageWorkerThreadLazy = lazy { HandlerThread("FocusGate-UsageStats").apply { start() } }
+    private val usageWorkerHandler by lazy { Handler(usageWorkerThreadLazy.value.looper) }
     private val usageChecksPending = ConcurrentHashMap.newKeySet<String>()
 
     private val usageLimitPoller = object : Runnable {
         override fun run() {
+            if (!FocusRuntimeManager.isEnabled(this@FocusBlockAccessibilityService)) return
             val target = lastForegroundPackage
             if (!target.isNullOrBlank() && !isSafetyExempt(target)) {
                 checkDailyTimeLimitInBackground(target)
@@ -39,10 +40,11 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putBoolean(KEY_SERVICE_CONNECTED, true).apply()
         handler.removeCallbacks(usageLimitPoller)
-        handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
+        if (FocusRuntimeManager.isEnabled(this)) handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!FocusRuntimeManager.isEnabled(this)) return
         val eventType = event?.eventType ?: return
         if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
@@ -98,7 +100,10 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     }
 
     private fun checkDailyTimeLimitInBackground(target: String) {
-        if (!usageChecksPending.add(target)) return
+        if (!FocusRuntimeManager.isEnabled(this) ||
+            !getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean("usage_limits_enabled", false) ||
+            !usageChecksPending.add(target)
+        ) return
         usageWorkerHandler.post {
             val reached = try {
                 UsageLimitManager.isDailyTimeLimitReached(applicationContext, target)
@@ -154,8 +159,10 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putBoolean(KEY_SERVICE_CONNECTED, false).apply()
         handler.removeCallbacks(usageLimitPoller)
-        usageWorkerHandler.removeCallbacksAndMessages(null)
-        usageWorker.quitSafely()
+        if (usageWorkerThreadLazy.isInitialized()) {
+            usageWorkerHandler.removeCallbacksAndMessages(null)
+            usageWorkerThreadLazy.value.quitSafely()
+        }
         super.onDestroy()
     }
 
