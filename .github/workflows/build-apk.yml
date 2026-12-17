@@ -11,23 +11,27 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+# Least privilege: this workflow only checks out source and uploads artifacts.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: 17
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
         with:
-          gradle-version: '8.13'
+          gradle-version: '8.14.9'
 
       - name: Locate and install Android SDK packages
         run: |
@@ -41,6 +45,7 @@ jobs:
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Prepare private release signing
+        id: signing
         env:
           FOCUSGATE_KEYSTORE_BASE64: ${{ secrets.FOCUSGATE_KEYSTORE_BASE64 }}
           FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
@@ -55,34 +60,42 @@ jobs:
           done
 
           if [ "$configured" -eq 0 ]; then
-            echo "No private release key configured; Release APK will use temporary debug signing for testing only."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Private release signing is not configured. Only a debug APK will be produced."
           elif [ "$missing" -ne 0 ]; then
-            echo "Release signing secrets are incomplete. Configure all four secrets or remove them to use test signing."
+            echo "Release signing secrets are incomplete. Configure all four secrets."
             exit 1
           else
-            printf '%s' "$FOCUSGATE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/focusgate-release.jks"
-            echo "FOCUSGATE_KEYSTORE_PATH=$RUNNER_TEMP/focusgate-release.jks" >> "$GITHUB_ENV"
+            printf '%s' "$FOCUSGATE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/focusgate-release.p12"
+            if [ ! -s "$RUNNER_TEMP/focusgate-release.p12" ]; then
+              echo "The provided release keystore is empty or invalid."
+              exit 1
+            fi
+            echo "FOCUSGATE_KEYSTORE_PATH=$RUNNER_TEMP/focusgate-release.p12" >> "$GITHUB_ENV"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
             echo "Private release keystore prepared."
           fi
 
-      - name: Build debug and optimized release APKs
+      - name: Build debug APK and run debug lint
+        run: gradle --no-daemon assembleDebug lintDebug
+
+      - name: Build privately signed release APK and run release lint
+        if: steps.signing.outputs.configured == 'true'
         env:
           FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
           FOCUSGATE_KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
           FOCUSGATE_KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
-        run: gradle assembleDebug assembleRelease
-
-      - name: Run Android Lint on debug and release variants
-        run: gradle lintDebug lintRelease
+        run: gradle --no-daemon assembleRelease lintRelease
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: FocusGate-debug
           path: app/build/outputs/apk/debug/*.apk
 
-      - name: Upload optimized release APK
-        uses: actions/upload-artifact@v4
+      - name: Upload privately signed release APK
+        if: steps.signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: FocusGate-release-test
+          name: FocusGate-release-signed
           path: app/build/outputs/apk/release/*.apk
