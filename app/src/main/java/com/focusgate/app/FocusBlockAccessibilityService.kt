@@ -86,8 +86,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         } else {
             sessionPrefs.getStringSet(KEY_ALLOWED, emptySet<String>())?.toSet() ?: emptySet()
         }
-        // Commitment mode has a fixed role-based allowlist. It must not inherit
-        // a user-selected blocklist, which would accidentally leave other apps open.
+        // Commitment mode uses its basic communication roles plus the three
+        // optional owner-selected slots. It never inherits the ordinary blocklist.
         val blockSelectedPackages = if (sessionMode == MODE_STRICT) false
             else sessionPrefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) == MODE_BLOCK_LIST
         val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlockFromSelection(
@@ -95,8 +95,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             packageName,
             selectedPackages,
             blockSelectedPackages,
-            essentialPackages,
-            restrictSystemManagementInCommitment = sessionMode == MODE_STRICT
+            essentialPackages
         )
 
         if (sessionBlocked || launchLimitBlocked) {
