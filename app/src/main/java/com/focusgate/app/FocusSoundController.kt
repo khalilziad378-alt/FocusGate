@@ -63,6 +63,7 @@ object FocusSoundController {
     private const val POLL_INTERVAL_MS = 25L
     private const val COMPLETION_TIMEOUT_EXTRA_MS = 2_000L
     private const val PLAYER_TIMEOUT_EXTRA_MS = 2_500L
+    private const val MAX_CUSTOM_SOUND_MS = 8_000L
 
     private data class Note(
         val frequencyHz: Double,
@@ -313,6 +314,10 @@ object FocusSoundController {
             }
             selectedPlayer.start()
 
+            val selectedDurationMs = selectedPlayer.duration.toLong().coerceAtLeast(250L)
+            val customSoundWasTrimmed = usedCustomSound && selectedDurationMs > MAX_CUSTOM_SOUND_MS
+            val playbackWindowMs = if (customSoundWasTrimmed) MAX_CUSTOM_SOUND_MS else selectedDurationMs
+            val timeoutExtraMs = if (customSoundWasTrimmed) 250L else PLAYER_TIMEOUT_EXTRA_MS
             val timeout = Runnable {
                 if (activePlayer === selectedPlayer) {
                     activePlayer = null
@@ -320,22 +325,26 @@ object FocusSoundController {
                     activePlayerTimeout = null
                     try { if (selectedPlayer.isPlaying) selectedPlayer.stop() } catch (_: Exception) {}
                     try { selectedPlayer.release() } catch (_: Exception) {}
-                    val streams = preferredStreams(
-                        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                    )
-                    val bundledStarted = usedCustomSound && streams.firstOrNull()?.let { fallbackStream ->
-                        playSelectedSound(context, fallbackStream, cue, onFinished, allowCustom = false)
-                    } == true
-                    if (!bundledStarted) {
-                        playGeneratedFallback(context, streams, cue, onFinished)
+                    if (customSoundWasTrimmed) {
+                        onFinished?.invoke(
+                            true,
+                            "تم تشغيل أول 8 ثوانٍ من ملف الصوت الذي اخترته عبر MediaPlayer."
+                        )
+                    } else {
+                        val streams = preferredStreams(
+                            context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        )
+                        val bundledStarted = usedCustomSound && streams.firstOrNull()?.let { fallbackStream ->
+                            playSelectedSound(context, fallbackStream, cue, onFinished, allowCustom = false)
+                        } == true
+                        if (!bundledStarted) {
+                            playGeneratedFallback(context, streams, cue, onFinished)
+                        }
                     }
                 }
             }
             activePlayerTimeout = timeout
-            worker.postDelayed(
-                timeout,
-                selectedPlayer.duration.toLong().coerceAtLeast(250L) + PLAYER_TIMEOUT_EXTRA_MS
-            )
+            worker.postDelayed(timeout, playbackWindowMs + timeoutExtraMs)
             true
         } catch (_: Exception) {
             if (activePlayer === selectedPlayer) {
