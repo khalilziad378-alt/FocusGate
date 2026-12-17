@@ -63,13 +63,15 @@ class CommitmentUsagePolicyTest {
             selectedOptionalApps = setOf(
                 "com.example.reader",
                 "com.android.dialer",
+                "com.example.messaging",
                 "com.example.sms",
                 "com.android.settings"
             ),
             installedWhatsAppPackages = setOf("com.whatsapp"),
             essentialPackages = setOf("com.android.settings"),
             phonePackage = "com.android.dialer",
-            messagingPackage = "com.example.sms"
+            messagingPackage = "com.example.messaging",
+            smsPackage = "com.example.sms"
         )
         assertEquals(setOf("com.example.reader", "com.whatsapp"), result)
     }
