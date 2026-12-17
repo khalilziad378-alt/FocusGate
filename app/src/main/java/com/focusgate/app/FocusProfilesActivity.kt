@@ -389,7 +389,7 @@ class FocusProfilesActivity : Activity() {
                 val enabledFeatures = buildList {
                     if (profile.blockAppsEnabled) add("التطبيقات")
                     if (profile.blockWebsitesEnabled) add("المواقع")
-                    if (profile.blockNotificationsEnabled) add("الإشعارات")
+                    if (profile.blockAppsEnabled && profile.blockNotificationsEnabled) add("الإشعارات")
                     if (profile.blockPomodoroEnabled) add("بومودورو")
                 }
                 card.addView(TextView(this).apply {
