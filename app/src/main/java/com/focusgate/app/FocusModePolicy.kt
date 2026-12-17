@@ -29,7 +29,7 @@ internal object FocusModePolicy {
         blockModePomodoroEnabled: Boolean
     ): Boolean = when (sessionMode) {
         MODE_POMODORO -> pomodoroEnabled
-        MODE_BLOCKING -> blockModePomodoroEnabled && pomodoroEnabled
+        MODE_BLOCKING -> blockModePomodoroEnabled
         else -> false
     }
 
