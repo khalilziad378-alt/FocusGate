@@ -108,4 +108,29 @@ internal object FocusPalette {
 
     fun danger(dark: Boolean) =
         if (dark) 0xFFF18491.toInt() else 0xFFA12E49.toInt()
+
+    // Semantic colors used by the timer and lightweight Canvas illustrations.
+    fun timerStart(dark: Boolean) =
+        if (dark) 0xFF55CFC1.toInt() else 0xFF278F84.toInt()
+
+    fun timerEnd(dark: Boolean) =
+        if (dark) 0xFFAA9CF4.toInt() else 0xFFD9826D.toInt()
+
+    fun timerTrack(dark: Boolean) =
+        if (dark) 0xFF29404A.toInt() else 0xFFE3E9E4.toInt()
+
+    fun timerFace(dark: Boolean) =
+        if (dark) 0xFF10202A.toInt() else 0xFFFFFEFA.toInt()
+
+    fun timerTick(dark: Boolean) =
+        if (dark) 0xFF68847F.toInt() else 0xFF9CAAA2.toInt()
+
+    fun heroTeal(dark: Boolean) =
+        if (dark) 0xFF55CFC1.toInt() else 0xFF278F84.toInt()
+
+    fun heroPurple(dark: Boolean) =
+        if (dark) 0xFFAA9CF4.toInt() else 0xFF7165C8.toInt()
+
+    fun heroCoral(dark: Boolean) =
+        if (dark) 0xFFF0A08A.toInt() else 0xFFD9826D.toInt()
 }
