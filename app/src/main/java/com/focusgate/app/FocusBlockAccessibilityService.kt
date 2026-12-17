@@ -26,7 +26,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     private val usageLimitPoller = object : Runnable {
         override fun run() {
-            if (!FocusRuntimeManager.isEnabled(this@FocusBlockAccessibilityService)) return
+            if (!FocusRuntimeManager.isEnabled(this@FocusBlockAccessibilityService) ||
+                !getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean("usage_limits_enabled", false)
+            ) return
             val target = lastForegroundPackage
             if (!target.isNullOrBlank() && !isSafetyExempt(target)) {
                 checkDailyTimeLimitInBackground(target)
@@ -52,6 +54,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
+        val dailyLimitsEnabled = sessionPrefs.getBoolean("usage_limits_enabled", false)
+        if (endAt <= System.currentTimeMillis() && !dailyLimitsEnabled) return
         val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
         val sessionMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, mode) ?: mode
         val sessionActive = FocusModePolicy.shouldBlockApps(
