@@ -44,7 +44,7 @@
     <application
         android:allowBackup="false"
         android:label="FocusGate"
-        android:icon="@drawable/ic_focusgate"
+        android:icon="@mipmap/ic_focusgate" android:roundIcon="@mipmap/ic_focusgate"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <service
