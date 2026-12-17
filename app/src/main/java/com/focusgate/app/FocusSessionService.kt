@@ -117,6 +117,14 @@ class FocusSessionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!FocusRuntimeManager.isEnabled(this)) {
+            handler.removeCallbacks(tick)
+            FocusStatsManager.finish(this, completed = false)
+            prefs.edit().putLong("session_end_at", 0L).remove(KEY_ACTIVE_SESSION_MODE).apply()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             if (isStrictSession()) {
                 // Ignore stale service-stop intents for commitment sessions.
