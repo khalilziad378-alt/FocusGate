@@ -132,23 +132,33 @@ class FocusStatsActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(3), 0, dp(3))
         })
-        weeklyCard.addView(
-            FocusWeeklyChartView(this, dailyStats, dark),
-            LinearLayout.LayoutParams(-1, dp(132))
-        )
-        val weekLabels = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        dailyStats.forEachIndexed { index, day ->
-            weekLabels.addView(TextView(this).apply {
-                text = day.dayLabel
-                textSize = 9f
+        if (dailyStats.any { it.sessions > 0 }) {
+            weeklyCard.addView(
+                FocusWeeklyChartView(this, dailyStats, dark),
+                LinearLayout.LayoutParams(-1, dp(132))
+            )
+            val weekLabels = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setTextColor(if (index == dailyStats.lastIndex) accent else secondaryText)
-            }, LinearLayout.LayoutParams(0, dp(22), 1f))
+            }
+            dailyStats.forEachIndexed { index, day ->
+                weekLabels.addView(TextView(this).apply {
+                    text = day.dayLabel
+                    textSize = 9f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (index == dailyStats.lastIndex) accent else secondaryText)
+                }, LinearLayout.LayoutParams(0, dp(22), 1f))
+            }
+            weeklyCard.addView(weekLabels)
+        } else {
+            weeklyCard.addView(TextView(this).apply {
+                text = "ستظهر بيانات النشاط هنا بعد انتهاء أول جلسة."
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(secondaryText)
+                setPadding(0, dp(24), 0, dp(24))
+            })
         }
-        weeklyCard.addView(weekLabels)
         content.addView(weeklyCard)
 
         val progressCard = card()
