@@ -11,16 +11,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
-# Least privilege: this workflow only checks out source and uploads artifacts.
+# This workflow never receives signing secrets.
 permissions:
   contents: read
 
 jobs:
-  build:
+  build-debug:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -44,58 +46,11 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Prepare private release signing
-        id: signing
-        env:
-          FOCUSGATE_KEYSTORE_BASE64: ${{ secrets.FOCUSGATE_KEYSTORE_BASE64 }}
-          FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
-          FOCUSGATE_KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
-          FOCUSGATE_KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
-        run: |
-          signing_values=("$FOCUSGATE_KEYSTORE_BASE64" "$FOCUSGATE_STORE_PASSWORD" "$FOCUSGATE_KEY_ALIAS" "$FOCUSGATE_KEY_PASSWORD")
-          configured=0
-          missing=0
-          for value in "${signing_values[@]}"; do
-            if [ -n "$value" ]; then configured=$((configured + 1)); else missing=$((missing + 1)); fi
-          done
-
-          if [ "$configured" -eq 0 ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Private release signing is not configured. Only a debug APK will be produced."
-          elif [ "$missing" -ne 0 ]; then
-            echo "Release signing secrets are incomplete. Configure all four secrets."
-            exit 1
-          else
-            printf '%s' "$FOCUSGATE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/focusgate-release.p12"
-            if [ ! -s "$RUNNER_TEMP/focusgate-release.p12" ]; then
-              echo "The provided release keystore is empty or invalid."
-              exit 1
-            fi
-            echo "FOCUSGATE_KEYSTORE_PATH=$RUNNER_TEMP/focusgate-release.p12" >> "$GITHUB_ENV"
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "Private release keystore prepared."
-          fi
-
       - name: Build debug APK and lint debug and release variants
         run: gradle --no-daemon assembleDebug lintDebug lintRelease
-
-      - name: Build privately signed release APK and run release lint
-        if: steps.signing.outputs.configured == 'true'
-        env:
-          FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
-          FOCUSGATE_KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
-          FOCUSGATE_KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease
 
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: FocusGate-debug
           path: app/build/outputs/apk/debug/*.apk
-
-      - name: Upload privately signed release APK
-        if: steps.signing.outputs.configured == 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: FocusGate-release-signed
-          path: app/build/outputs/apk/release/*.apk
