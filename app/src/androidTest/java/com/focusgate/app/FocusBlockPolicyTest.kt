@@ -20,6 +20,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
 import java.util.Calendar
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class FocusBlockPolicyTest {
@@ -155,6 +158,42 @@ class FocusBlockPolicyTest {
                 assertEquals("Audio files must be mono PCM", 1, header[22].toInt() and 0xFF)
                 assertEquals("Audio files must be 16-bit PCM", 16, header[34].toInt() and 0xFF)
             }
+        }
+    }
+
+    @Test
+    fun sessionSoundDemoPlaysAllFourBundledWavCuesThroughMediaPlayer() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val key = "focus_sounds_enabled"
+        val hadPreviousValue = prefs.contains(key)
+        val previousValue = prefs.getBoolean(key, true)
+        val completed = CountDownLatch(1)
+        val result = AtomicReference<Pair<Boolean, String>?>(null)
+
+        prefs.edit().putBoolean(key, true).commit()
+        try {
+            FocusSoundController.playSessionSoundDemo(context) { success, message ->
+                result.set(success to message)
+                completed.countDown()
+            }
+
+            assertTrue(
+                "The four-cue audio test must finish instead of hanging",
+                completed.await(20, TimeUnit.SECONDS)
+            )
+            val outcome = result.get()
+            assertNotNull("The audio test must return a result", outcome)
+            assertTrue(outcome!!.second, outcome.first)
+            assertTrue(
+                "The bundled WAV path should be used for all four cues",
+                outcome.second.contains("MediaPlayer")
+            )
+        } finally {
+            FocusSoundController.stopAll()
+            val restore = prefs.edit()
+            if (hadPreviousValue) restore.putBoolean(key, previousValue) else restore.remove(key)
+            restore.commit()
         }
     }
 
