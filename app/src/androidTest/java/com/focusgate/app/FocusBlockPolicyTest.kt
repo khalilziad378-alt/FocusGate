@@ -234,11 +234,18 @@ class FocusBlockPolicyTest {
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val cue = FocusSoundController.Cue.WARNING
         val key = FocusSoundController.cueEnabledPreferenceKey(cue)
+        val otherKey = FocusSoundController.cueEnabledPreferenceKey(FocusSoundController.Cue.START)
         val hadPreviousValue = prefs.contains(key)
         val previousValue = prefs.getBoolean(key, true)
+        val hadOtherValue = prefs.contains(otherKey)
+        val otherValue = prefs.getBoolean(otherKey, true)
         val masterBefore = prefs.getBoolean("focus_sounds_enabled", true)
         try {
-            prefs.edit().putBoolean("focus_sounds_enabled", true).putBoolean(key, false).commit()
+            prefs.edit()
+                .putBoolean("focus_sounds_enabled", true)
+                .putBoolean(key, false)
+                .putBoolean(otherKey, true)
+                .commit()
             assertFalse(FocusSoundController.isCueEnabled(context, cue))
             assertTrue("The master sound setting must remain enabled", prefs.getBoolean("focus_sounds_enabled", false))
             assertTrue(
@@ -248,6 +255,7 @@ class FocusBlockPolicyTest {
         } finally {
             val restore = prefs.edit().putBoolean("focus_sounds_enabled", masterBefore)
             if (hadPreviousValue) restore.putBoolean(key, previousValue) else restore.remove(key)
+            if (hadOtherValue) restore.putBoolean(otherKey, otherValue) else restore.remove(otherKey)
             restore.commit()
         }
     }
