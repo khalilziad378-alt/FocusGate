@@ -118,34 +118,26 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun commitmentModeBlocksSettingsButKeepsEmergencyPhoneAvailable() {
-        assertTrue(
-            FocusBlockPolicy.shouldBlockFromSelection(
-                "com.android.settings",
-                "com.focusgate.app",
-                setOf("com.whatsapp"),
-                blockSelectedPackages = false,
-                restrictSystemManagementInCommitment = true
+    fun commitmentModeKeepsSettingsPackageManagementAndEmergencyPhoneAvailable() {
+        listOf(
+            "com.android.settings",
+            "com.google.android.settings",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller",
+            "com.android.phone",
+            "com.android.emergency"
+        ).forEach { packageName ->
+            assertFalse(
+                "Android recovery and emergency package must remain available: $packageName",
+                FocusBlockPolicy.shouldBlockFromSelection(
+                    packageName = packageName,
+                    ownPackage = "com.focusgate.app",
+                    selectedPackages = setOf("com.whatsapp"),
+                    blockSelectedPackages = false,
+                    essentialPackages = FocusBlockPolicy.essentialPackages
+                )
             )
-        )
-        assertFalse(
-            FocusBlockPolicy.shouldBlockFromSelection(
-                "com.android.phone",
-                "com.focusgate.app",
-                setOf("com.whatsapp"),
-                blockSelectedPackages = false,
-                restrictSystemManagementInCommitment = true
-            )
-        )
-        assertTrue(
-            FocusBlockPolicy.shouldBlockFromSelection(
-                "com.android.packageinstaller",
-                "com.focusgate.app",
-                setOf("com.whatsapp"),
-                blockSelectedPackages = false,
-                restrictSystemManagementInCommitment = true
-            )
-        )
+        }
     }
 
     @Test
