@@ -357,6 +357,10 @@ class WebsiteBlockerActivity : Activity() {
     }
 
     private fun requestVpnStart() {
+        if (!FocusRuntimeManager.isEnabled(this)) {
+            Toast.makeText(this, "شغّل خدمات FocusGate من الإعدادات أولًا.", Toast.LENGTH_LONG).show()
+            return
+        }
         val approval = VpnService.prepare(this)
         if (approval != null) {
             startActivityForResult(approval, REQUEST_VPN_PERMISSION)
