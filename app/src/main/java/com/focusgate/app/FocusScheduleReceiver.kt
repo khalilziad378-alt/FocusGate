@@ -10,6 +10,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.VpnService
 import android.provider.Settings
 import android.os.Build
 import android.Manifest
@@ -171,10 +172,14 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                     alarmManager.canScheduleExactAlarms()
                 val appBlockingReady = !requiresAppBlocking(profile) ||
                     isAccessibilityBlockingEnabled(context)
-                // A scheduled website-blocking profile must go through the
-                // foreground reminder flow so the activity can confirm that the
-                // VPN TUN is established before declaring the website filter active.
-                val websiteBlockingReady = !requiresWebsiteBlocking(profile)
+                // A stored VPN consent is not proof that the TUN is live.
+                // Auto-start only when the tunnel was already established; otherwise
+                // send a reminder so the user-visible activity can start and verify it.
+                val websiteBlockingReady = !requiresWebsiteBlocking(profile) ||
+                    (profile.blockedDomains.isNotEmpty() &&
+                        VpnService.prepare(context) == null &&
+                        context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+                            .getBoolean("site_vpn_active", false))
                 val notificationBlockingReady = !requiresNotificationBlocking(profile) ||
                     hasNotificationListenerAccess(context)
                 if (exactAlarmAllowed && appBlockingReady && websiteBlockingReady && notificationBlockingReady) {
