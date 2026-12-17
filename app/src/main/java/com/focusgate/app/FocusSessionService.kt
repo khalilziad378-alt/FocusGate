@@ -127,8 +127,8 @@ class FocusSessionService : Service() {
         }
         if (intent?.action == ACTION_STOP) {
             if (isStrictSession()) {
-                // Ignore stale service-stop intents for commitment sessions.
-                // Their notification opens MainActivity's emergency-only confirmation.
+                // Ignore stale in-app stop intents; the commitment countdown
+                // remains responsible for normal session completion.
                 val remaining = (prefs.getLong("session_end_at", 0L) - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
                 val time = String.format(Locale.getDefault(), "%02d:%02d", remaining / 60L, remaining % 60L)
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(time))
