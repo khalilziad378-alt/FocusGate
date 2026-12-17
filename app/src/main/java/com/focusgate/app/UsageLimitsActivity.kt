@@ -67,13 +67,28 @@ class UsageLimitsActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(18))
-            setBackgroundColor(bg)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                FocusPalette.backgroundGradient(dark)
+            )
         }
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
 
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        content.addView(TextView(this).apply {
+            text = "FOCUSGATE  /  DAILY LIMITS"
+            textSize = 10f
+            letterSpacing = 0.12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
+            setPadding(dp(2), dp(2), 0, dp(5))
+        })
+
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(2))
+        }
         header.addView(TextView(this).apply {
             text = "حدود الاستخدام اليومية"
             textSize = 23f
@@ -91,7 +106,11 @@ class UsageLimitsActivity : Activity() {
         })
 
         val accessCard = card()
-        status = TextView(this).apply { textSize = 13f; setTextColor(primaryText) }
+        status = TextView(this).apply {
+            textSize = 12f
+            setPadding(dp(11), dp(10), dp(11), dp(10))
+            background = rounded(FocusPalette.accentSurface(dark), border)
+        }
         accessCard.addView(status)
         accessCard.addView(button("فتح صلاحية إحصائيات الاستخدام", false) {
             try {
@@ -195,8 +214,14 @@ class UsageLimitsActivity : Activity() {
             val existing = currentLimits[app.packageName] ?: AppUsageLimit(app.packageName)
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(11), dp(12), dp(11))
-                background = rounded(surface, border)
+                setPadding(dp(13), dp(12), dp(13), dp(12))
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    FocusPalette.secondaryButtonGradient(dark)
+                ).apply {
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), border)
+                }
             }
             val titleRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -283,10 +308,15 @@ class UsageLimitsActivity : Activity() {
         if (!::status.isInitialized) return
         val granted = UsageLimitManager.isUsageAccessGranted(this)
         status.text = if (granted) {
-            "إحصائيات الاستخدام: متاحة. يمكن تطبيق حدود الوقت وعدد مرات الفتح."
+            "إحصائيات الاستخدام متاحة — يمكن تطبيق حد الوقت وعدد مرات الفتح."
         } else {
-            "إحصائيات الاستخدام: غير ممنوحة. ستعمل حدود مرات الفتح فقط حتى تمنح الصلاحية."
+            "الصلاحية غير ممنوحة — سيعمل حد مرات الفتح فقط حتى تمنحها."
         }
+        status.setTextColor(if (granted) FocusPalette.success(dark) else FocusPalette.warning(dark))
+        status.background = rounded(
+            if (granted) FocusPalette.accentSurface(dark) else surface,
+            if (granted) FocusPalette.success(dark) else border
+        )
         enabledCheck.isChecked = prefs.getBoolean("usage_limits_enabled", false)
     }
 
@@ -304,7 +334,14 @@ class UsageLimitsActivity : Activity() {
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(14), dp(14), dp(14), dp(14))
-        background = rounded(surface, border)
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            FocusPalette.cardGradient(dark)
+        ).apply {
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), border)
+        }
+        elevation = dp(2).toFloat()
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.bottomMargin = dp(12)
         layoutParams = lp
@@ -315,8 +352,15 @@ class UsageLimitsActivity : Activity() {
             text = label
             isAllCaps = false
             textSize = 12f
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = rounded(if (primary) FocusPalette.primaryButton(dark) else surface, if (primary) FocusPalette.primaryButton(dark) else border)
+            setTextColor(if (primary) 0xFFFFFFFF.toInt() else primaryText)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (primary) FocusPalette.primaryButtonGradient(dark)
+                else FocusPalette.secondaryButtonGradient(dark)
+            ).apply {
+                cornerRadius = dp(13).toFloat()
+                setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
+            }
             stateListAnimator = null
             setPadding(dp(10), dp(5), dp(10), dp(5))
             setOnClickListener { action() }
