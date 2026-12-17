@@ -42,6 +42,12 @@ class VpnDnsBlockService : VpnService() {
             return START_NOT_STICKY
         }
 
+        if (!FocusRuntimeManager.isEnabled(this)) {
+            stopTunnel()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (VpnService.prepare(this) != null) {
             stopSelf()
             return START_NOT_STICKY
