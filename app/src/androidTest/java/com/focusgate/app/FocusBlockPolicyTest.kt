@@ -27,6 +27,27 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
 class FocusBlockPolicyTest {
     @Test
+    fun launcherIconIsRegisteredAndAdaptiveWithLegacyFallback() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val icon = context.packageManager.getApplicationIcon(context.packageName)
+        assertNotNull("The application must expose a launcher icon", icon)
+
+        val legacyIconId = context.resources.getIdentifier(
+            "ic_focusgate",
+            "mipmap",
+            context.packageName
+        )
+        assertTrue("A legacy-compatible launcher icon resource must exist", legacyIconId != 0)
+
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            assertTrue(
+                "Modern Android versions should receive an adaptive launcher icon",
+                icon is android.graphics.drawable.AdaptiveIconDrawable
+            )
+        }
+    }
+
+    @Test
     fun selectedAndEssentialAppsRemainAvailable() {
         assertFalse(
             FocusBlockPolicy.shouldBlock(
