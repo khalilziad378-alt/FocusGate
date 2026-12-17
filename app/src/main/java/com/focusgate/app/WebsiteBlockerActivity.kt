@@ -16,6 +16,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 
 class WebsiteBlockerActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
@@ -120,6 +125,11 @@ class WebsiteBlockerActivity : Activity() {
             setOnClickListener { toggleVpn() }
         }
         statusCard.addView(toggleButton, matchHeight(48))
+        statusCard.addView(Button(this).apply {
+            styleButton(this, false)
+            text = "اختبار الحظر الآن"
+            setOnClickListener { testBlockedDomain() }
+        }, matchHeight(44))
         content.addView(statusCard)
 
         val entryCard = card()
@@ -256,6 +266,82 @@ class WebsiteBlockerActivity : Activity() {
 
     private fun getDomains(): Set<String> =
         prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet()
+
+    private fun testBlockedDomain() {
+        if (!FocusRuntimeManager.isEnabled(this)) {
+            Toast.makeText(this, "شغّل خدمات FocusGate أولًا.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
+            Toast.makeText(this, "فعّل VPN قبل الاختبار.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val domain = getDomains().sorted().firstOrNull()
+        if (domain == null) {
+            Toast.makeText(this, "أضف موقعًا إلى القائمة أولًا.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "جارٍ اختبار $domain عبر نفق FocusGate…", Toast.LENGTH_SHORT).show()
+        Thread({
+            val message = try {
+                val transactionId = System.nanoTime().toInt() and 0xFFFF
+                val bytes = ByteArrayOutputStream()
+                val data = DataOutputStream(bytes)
+                data.writeShort(transactionId)
+                data.writeShort(0x0100)
+                data.writeShort(1)
+                data.writeShort(0)
+                data.writeShort(0)
+                data.writeShort(0)
+                domain.split('.').forEach { label ->
+                    val labelBytes = label.toByteArray(Charsets.US_ASCII)
+                    data.writeByte(labelBytes.size)
+                    data.write(labelBytes)
+                }
+                data.writeByte(0)
+                data.writeShort(1)
+                data.writeShort(1)
+                val query = bytes.toByteArray()
+                DatagramSocket().use { socket ->
+                    socket.soTimeout = 5_000
+                    socket.send(
+                        DatagramPacket(
+                            query,
+                            query.size,
+                            InetAddress.getByName("10.89.0.1"),
+                            53
+                        )
+                    )
+                    val responseBytes = ByteArray(2_048)
+                    val response = DatagramPacket(responseBytes, responseBytes.size)
+                    socket.receive(response)
+                    if (response.length < 12) {
+                        "وصل رد DNS غير مكتمل."
+                    } else {
+                        val responseId = ((response.data[0].toInt() and 0xFF) shl 8) or
+                            (response.data[1].toInt() and 0xFF)
+                        val responseCode = response.data[3].toInt() and 0x0F
+                        val isResponse = (response.data[2].toInt() and 0x80) != 0
+                        if (responseId != transactionId || !isResponse) {
+                            "وصل رد DNS، لكن تعذر التحقق من هويته."
+                        } else when (responseCode) {
+                            3 -> "نجح الاختبار: النفق منع $domain."
+                            0 -> "وصل الطلب، لكن $domain لم يُحظر. راجع النطاق المحفوظ."
+                            else -> "وصل رد DNS برمز $responseCode؛ لم نثبت نجاح الحظر."
+                        }
+                    }
+                }
+            } catch (_: java.net.SocketTimeoutException) {
+                "لم يصل رد من DNS المحلي خلال 5 ثوانٍ. المشكلة في مسار النفق أو خدمة DNS."
+            } catch (error: Exception) {
+                "تعذر الاختبار: ${error.javaClass.simpleName}."
+            }
+            runOnUiThread {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                refreshList()
+            }
+        }, "FocusGate-DNS-Test").start()
+    }
 
     private fun toggleVpn() {
         if (prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
