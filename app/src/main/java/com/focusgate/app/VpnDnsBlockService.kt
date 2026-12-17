@@ -209,16 +209,16 @@ class VpnDnsBlockService : VpnService() {
         val query = packet.copyOfRange(dnsOffset, dnsOffset + dnsLength)
         if (query.size < 12 || (query[2].toInt() and 0x80) != 0) return null
 
-        val question = readQuestion(query) ?: return null
+        val questions = DnsQuestionParser.parse(query) ?: return null
         val blocked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet()
-        val isBlocked = BlockedDomain.matches(question.first, blocked)
+        val isBlocked = questions.hostnames.any { BlockedDomain.matches(it, blocked) }
         val totalQueries = dnsQueries.incrementAndGet()
         if (isBlocked) dnsBlocked.incrementAndGet()
         if (isBlocked || totalQueries % 4L == 0L) persistDnsCounters(force = isBlocked)
 
         val dnsResponse = if (isBlocked) {
-            createNameError(query, question.second)
+            createNameError(query, questions.questionSectionEnd)
         } else {
             forwardDnsQuery(query)
         } ?: return null
@@ -246,16 +246,16 @@ class VpnDnsBlockService : VpnService() {
         val dnsOffset = udpOffset + 8
         val query = packet.copyOfRange(dnsOffset, dnsOffset + udpLength - 8)
         if (query.size < 12 || (query[2].toInt() and 0x80) != 0) return null
-        val question = readQuestion(query) ?: return null
+        val questions = DnsQuestionParser.parse(query) ?: return null
         val blocked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet()
-        val isBlocked = BlockedDomain.matches(question.first, blocked)
+        val isBlocked = questions.hostnames.any { BlockedDomain.matches(it, blocked) }
         val totalQueries = dnsQueries.incrementAndGet()
         if (isBlocked) dnsBlocked.incrementAndGet()
         if (isBlocked || totalQueries % 4L == 0L) persistDnsCounters(force = isBlocked)
 
         val dnsResponse = if (isBlocked) {
-            createNameError(query, question.second)
+            createNameError(query, questions.questionSectionEnd)
         } else {
             forwardDnsQuery(query)
         } ?: return null
@@ -294,24 +294,6 @@ class VpnDnsBlockService : VpnService() {
         return response
     }
 
-    private fun readQuestion(dns: ByteArray): Pair<String, Int>? {
-        if (dns.size < 17 || readU16(dns, 4) < 1) return null
-        val labels = mutableListOf<String>()
-        var offset = 12
-        while (offset < dns.size) {
-            val size = dns[offset].toInt() and 0xFF
-            offset++
-            if (size == 0) break
-            if (size and 0xC0 != 0 || size > 63 || offset + size > dns.size) return null
-            val label = dns.copyOfRange(offset, offset + size).toString(Charsets.US_ASCII)
-            labels.add(label)
-            offset += size
-        }
-        if (labels.isEmpty() || offset + 4 > dns.size) return null
-        val host = labels.joinToString(".")
-        return host to (offset + 4)
-    }
-
     private fun createNameError(query: ByteArray, questionEnd: Int): ByteArray {
         val question = query.copyOfRange(12, questionEnd)
         val response = ByteArray(12 + question.size)
@@ -320,7 +302,10 @@ class VpnDnsBlockService : VpnService() {
         // QR=1, RD=1, RA=1, RCODE=3 (NXDOMAIN).
         response[2] = 0x81.toByte()
         response[3] = 0x83.toByte()
-        response[5] = 1
+        // Preserve the complete QDCOUNT and question section when rejecting
+        // any blocked name in a multi-question request.
+        response[4] = query[4]
+        response[5] = query[5]
         question.copyInto(response, 12)
         return response
     }
