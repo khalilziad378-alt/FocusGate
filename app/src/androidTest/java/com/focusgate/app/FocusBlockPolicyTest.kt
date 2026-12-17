@@ -181,7 +181,7 @@ class FocusBlockPolicyTest {
             )
         } + "focus_sounds_enabled"
         val original = keys.associateWith { key ->
-            key to prefs.contains(key) to prefs.all[key]
+            prefs.contains(key) to prefs.all[key]
         }
         val completed = CountDownLatch(1)
         val result = AtomicReference<Pair<Boolean, String>?>(null)
@@ -215,8 +215,8 @@ class FocusBlockPolicyTest {
             val restore = prefs.edit()
             keys.forEach { key ->
                 val entry = original[key]!!
-                val existed = entry.second as Boolean
-                val oldValue = entry.third
+                val existed = entry.first
+                val oldValue = entry.second
                 if (!existed) {
                     restore.remove(key)
                 } else when (oldValue) {
