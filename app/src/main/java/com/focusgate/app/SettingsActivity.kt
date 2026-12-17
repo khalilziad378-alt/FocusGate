@@ -581,8 +581,54 @@ class SettingsActivity : Activity() {
             FocusSoundController.Cue.SCHEDULE_REMINDER
         )
         if (cueIndex !in cues.indices || resultCode != Activity.RESULT_OK) return
-        val uri = data?.data ?: return
+        val resultIntent = data ?: return
+        val uri = resultIntent.data ?: return
         val cue = cues[cueIndex]
+
+        // Only persist a read grant returned by Android's document picker.
+        // Reject unexpected schemes and results without both required grant flags.
+        if (!uri.scheme.equals("content", ignoreCase = true) || uri.authority.isNullOrBlank()) {
+            Toast.makeText(this, "مصدر الملف غير صالح. اختر ملفًا من منتقي ملفات Android.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val hasReadGrant = resultIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+        val hasPersistableGrant = resultIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
+        if (!hasReadGrant || !hasPersistableGrant) {
+            Toast.makeText(this, "لم يمنح منتقي الملفات صلاحية قراءة مستمرة لهذا الملف.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        var fileSizeBytes: Long? = null
+        val rawDisplayName = try {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                        fileSizeBytes = cursor.getLong(sizeIndex)
+                    }
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                } else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        if (fileSizeBytes != null && fileSizeBytes!! > MAX_CUSTOM_SOUND_FILE_BYTES) {
+            Toast.makeText(this, "حجم ملف الصوت كبير جدًا. الحد الأقصى 25 ميجابايت.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val mimeType = try { contentResolver.getType(uri) } catch (_: Exception) { null }
+        if (mimeType != null && !mimeType.startsWith("audio/", ignoreCase = true)) {
+            Toast.makeText(this, "الملف المختار ليس ملفًا صوتيًا.", Toast.LENGTH_LONG).show()
+            return
+        }
 
         try {
             contentResolver.takePersistableUriPermission(
@@ -598,16 +644,13 @@ class SettingsActivity : Activity() {
             return
         }
 
-        val displayName = try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (nameIndex >= 0) cursor.getString(nameIndex) else null
-                } else null
-            }
-        } catch (_: Exception) {
-            null
-        } ?: uri.lastPathSegment ?: "ملف صوتي مخصص"
+        // Provider-supplied names are untrusted display data. Remove control
+        // characters and cap the length before showing or persisting the label.
+        val displayName = (rawDisplayName ?: uri.lastPathSegment.orEmpty())
+            .take(256)
+            .filterNot { Character.isISOControl(it) }
+            .take(100)
+            .ifBlank { "ملف صوتي مخصص" }
 
         val previousUri = FocusSoundController.customSoundUri(this, cue)
         if (previousUri != null && previousUri != uri.toString()) {
@@ -629,6 +672,7 @@ class SettingsActivity : Activity() {
 
     private companion object {
         const val REQUEST_SOUND_PICKER_BASE = 7200
+        const val MAX_CUSTOM_SOUND_FILE_BYTES = 25L * 1024L * 1024L
     }
 
     private fun settingRow(title: String, description: String, actionLabel: String, action: () -> Unit) =
