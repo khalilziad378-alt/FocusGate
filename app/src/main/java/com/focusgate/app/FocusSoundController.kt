@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -25,7 +26,35 @@ import kotlin.math.sin
  * completion. It cannot prove that the speaker/headset was physically audible.
  */
 object FocusSoundController {
-    enum class Cue { START, BREAK, FOCUS, COMPLETE, PREVIEW }
+    enum class Cue(val id: String, val label: String) {
+        START("start", "بداية الجلسة"),
+        BREAK("break", "بداية الاستراحة"),
+        FOCUS("focus", "العودة للتركيز"),
+        WARNING("warning", "تنبيه قبل نهاية الوقت"),
+        COMPLETE("complete", "انتهاء الجلسة"),
+        PREVIEW("start", "بداية الجلسة")
+    }
+
+    private const val MASTER_ENABLED_KEY = "focus_sounds_enabled"
+    private const val CUE_ENABLED_PREFIX = "focus_sound_enabled_"
+    private const val CUE_URI_PREFIX = "focus_sound_uri_"
+    private const val CUE_NAME_PREFIX = "focus_sound_name_"
+
+    fun isCueEnabled(context: Context, cue: Cue): Boolean =
+        context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+            .getBoolean(CUE_ENABLED_PREFIX + cue.id, true)
+
+    fun customSoundUri(context: Context, cue: Cue): String? =
+        context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+            .getString(CUE_URI_PREFIX + cue.id, null)
+
+    fun customSoundName(context: Context, cue: Cue): String? =
+        context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+            .getString(CUE_NAME_PREFIX + cue.id, null)
+
+    fun cueEnabledPreferenceKey(cue: Cue): String = CUE_ENABLED_PREFIX + cue.id
+    fun cueUriPreferenceKey(cue: Cue): String = CUE_URI_PREFIX + cue.id
+    fun cueNamePreferenceKey(cue: Cue): String = CUE_NAME_PREFIX + cue.id
 
     private const val SAMPLE_RATE = 22_050
     private const val GAP_MS = 55
@@ -71,6 +100,10 @@ object FocusSoundController {
                 deliver(onResult, false, "أصوات الجلسة متوقفة من الإعدادات.")
                 return@post
             }
+            if (!isCueEnabled(appContext, cue)) {
+                deliver(onResult, false, "صوت «${cue.label}» متوقف من إعدادات الصوت.")
+                return@post
+            }
             playOnWorker(appContext, cue) { success, message ->
                 deliver(onResult, success, message)
             }
@@ -93,8 +126,13 @@ object FocusSoundController {
 
             val token = ++demoGeneration
             activeDemoCallback = onResult
-            val cues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.COMPLETE)
+            val allCues = listOf(Cue.START, Cue.BREAK, Cue.FOCUS, Cue.WARNING, Cue.COMPLETE)
+            val cues = allCues.filter { isCueEnabled(appContext, it) }
             val playbackResults = mutableListOf<String>()
+            if (cues.isEmpty()) {
+                finishDemo(false, "كل أصوات الأحداث متوقفة. فعّل صوتًا واحدًا على الأقل لاختباره.")
+                return@post
+            }
 
             fun finishDemo(success: Boolean, message: String) {
                 if (token != demoGeneration) return
@@ -110,16 +148,15 @@ object FocusSoundController {
                     return
                 }
                 if (index >= cues.size) {
-                    val allBundledWav = playbackResults.size == cues.size &&
+                    val allViaMediaPlayer = playbackResults.size == cues.size &&
                         playbackResults.all { it.contains("MediaPlayer") }
                     val routeSummary = playbackResults.mapIndexed { cueIndex, result ->
-                        val cueLabel = listOf("البداية", "الراحة", "العودة للتركيز", "النهاية")[cueIndex]
-                        "$cueLabel: " + result.substringBefore(".")
+                        "${cues[cueIndex].label}: " + result.substringBefore(".")
                     }.joinToString("؛ ")
-                    val message = if (allBundledWav) {
-                        "اكتمل تشغيل ملفات WAV الأربعة عبر MediaPlayer. تأكد من سماع كل مؤثر على الهاتف."
+                    val message = if (allViaMediaPlayer) {
+                        "اكتمل تشغيل ${cues.size} أصوات مفعّلة عبر MediaPlayer. تأكد من سماعها على الهاتف."
                     } else {
-                        "اكتمل اختبار الأصوات الأربعة. مسارات التشغيل: $routeSummary. تأكد من سماع كل مؤثر على الهاتف."
+                        "اكتمل اختبار ${cues.size} أصوات مفعّلة. مسارات التشغيل: $routeSummary. تأكد من سماعها على الهاتف."
                     }
                     finishDemo(true, message)
                     return
@@ -150,7 +187,7 @@ object FocusSoundController {
 
     private fun soundsEnabled(context: Context): Boolean =
         context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
-            .getBoolean("focus_sounds_enabled", true)
+            .getBoolean(MASTER_ENABLED_KEY, true)
 
     private fun cancelDemo(message: String) {
         demoGeneration++
@@ -168,6 +205,10 @@ object FocusSoundController {
             onFinished?.invoke(false, "أصوات الجلسة متوقفة من الإعدادات.")
             return
         }
+        if (!isCueEnabled(context, cue)) {
+            onFinished?.invoke(false, "صوت «${cue.label}» متوقف من إعدادات الصوت.")
+            return
+        }
 
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val streams = preferredStreams(audioManager)
@@ -179,15 +220,14 @@ object FocusSoundController {
             return
         }
 
-        // Bundled original WAV cues are the primary playback path. The
-        // generated Android tones remain only as a compatibility fallback.
-        if (playBundledSound(context, streams.first(), cue, onFinished)) return
+        // A user-selected audio file takes priority; the bundled cue is fallback.
+        if (playSelectedSound(context, streams.first(), cue, onFinished)) return
         playGeneratedFallback(context, streams, cue, onFinished)
     }
 
     private fun soundResource(cue: Cue): Int = when (cue) {
         Cue.START, Cue.PREVIEW -> R.raw.focus_start
-        Cue.BREAK -> R.raw.focus_break
+        Cue.BREAK, Cue.WARNING -> R.raw.focus_break
         Cue.FOCUS -> R.raw.focus_resume
         Cue.COMPLETE -> R.raw.focus_complete
     }
@@ -196,7 +236,7 @@ object FocusSoundController {
      * Plays one of the original WAV files packaged in res/raw. MediaPlayer is
      * prepared on the audio worker so decoding never blocks the UI thread.
      */
-    private fun playBundledSound(
+    private fun playSelectedSound(
         context: Context,
         stream: Int,
         cue: Cue,
@@ -205,22 +245,34 @@ object FocusSoundController {
         val attributes = AudioAttributes.Builder()
             .setLegacyStreamType(stream)
             .build()
-        val player = try {
-            MediaPlayer.create(
-                context,
-                soundResource(cue),
-                attributes,
-                AudioManager.AUDIO_SESSION_ID_GENERATE
-            )
-        } catch (_: Exception) {
-            null
-        } ?: return false
+        val sessionId = AudioManager.AUDIO_SESSION_ID_GENERATE
+        val customUri = customSoundUri(context, cue)?.let(Uri::parse)
+        var usedCustomSound = false
+
+        var player: MediaPlayer? = null
+        if (customUri != null) {
+            player = try {
+                MediaPlayer.create(context, customUri, attributes, sessionId)
+            } catch (_: Exception) {
+                null
+            }
+            usedCustomSound = player != null
+        }
+        if (player == null) {
+            player = try {
+                MediaPlayer.create(context, soundResource(cue), attributes, sessionId)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val selectedPlayer = player ?: return false
+        val customWasRequested = customUri != null
 
         return try {
-            activePlayer = player
+            activePlayer = selectedPlayer
             activePlayerCallback = onFinished
-            player.setVolume(0.88f, 0.88f)
-            player.setOnCompletionListener { completed ->
+            selectedPlayer.setVolume(0.88f, 0.88f)
+            selectedPlayer.setOnCompletionListener { completed ->
                 if (activePlayer !== completed) {
                     try { completed.release() } catch (_: Exception) {}
                     return@setOnCompletionListener
@@ -230,9 +282,14 @@ object FocusSoundController {
                 activePlayer = null
                 activePlayerCallback = null
                 try { completed.release() } catch (_: Exception) {}
-                onFinished?.invoke(true, "اكتمل تشغيل ملف WAV المرفق عبر MediaPlayer.")
+                val message = when {
+                    usedCustomSound -> "تم تشغيل الصوت الذي اخترته عبر MediaPlayer."
+                    customWasRequested -> "تعذر فتح الصوت المخصص؛ تم تشغيل صوت FocusGate الافتراضي عبر MediaPlayer."
+                    else -> "تم تشغيل صوت FocusGate الافتراضي عبر MediaPlayer."
+                }
+                onFinished?.invoke(true, message)
             }
-            player.setOnErrorListener { failed, _, _ ->
+            selectedPlayer.setOnErrorListener { failed, _, _ ->
                 if (activePlayer === failed) {
                     activePlayerTimeout?.let { worker.removeCallbacks(it) }
                     activePlayerTimeout = null
@@ -248,17 +305,15 @@ object FocusSoundController {
                 }
                 true
             }
-            player.start()
+            selectedPlayer.start()
 
-            // Do not leave a demo waiting forever if an OEM media stack fails
-            // to deliver the completion callback for a short local sound.
             val timeout = Runnable {
-                if (activePlayer === player) {
+                if (activePlayer === selectedPlayer) {
                     activePlayer = null
                     activePlayerCallback = null
                     activePlayerTimeout = null
-                    try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
-                    try { player.release() } catch (_: Exception) {}
+                    try { if (selectedPlayer.isPlaying) selectedPlayer.stop() } catch (_: Exception) {}
+                    try { selectedPlayer.release() } catch (_: Exception) {}
                     playGeneratedFallback(
                         context,
                         preferredStreams(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager),
@@ -268,16 +323,19 @@ object FocusSoundController {
                 }
             }
             activePlayerTimeout = timeout
-            worker.postDelayed(timeout, player.duration.toLong().coerceAtLeast(250L) + PLAYER_TIMEOUT_EXTRA_MS)
+            worker.postDelayed(
+                timeout,
+                selectedPlayer.duration.toLong().coerceAtLeast(250L) + PLAYER_TIMEOUT_EXTRA_MS
+            )
             true
         } catch (_: Exception) {
-            if (activePlayer === player) {
+            if (activePlayer === selectedPlayer) {
                 activePlayer = null
                 activePlayerCallback = null
             }
             activePlayerTimeout?.let { worker.removeCallbacks(it) }
             activePlayerTimeout = null
-            try { player.release() } catch (_: Exception) {}
+            try { selectedPlayer.release() } catch (_: Exception) {}
             false
         }
     }
@@ -462,7 +520,7 @@ object FocusSoundController {
                 ToneGenerator.TONE_PROP_ACK to 180,
                 ToneGenerator.TONE_PROP_ACK to 260
             )
-            Cue.BREAK -> listOf(ToneGenerator.TONE_PROP_BEEP to 420)
+            Cue.BREAK, Cue.WARNING -> listOf(ToneGenerator.TONE_PROP_BEEP to 420)
             Cue.FOCUS -> listOf(
                 ToneGenerator.TONE_PROP_PROMPT to 210,
                 ToneGenerator.TONE_PROP_PROMPT to 280
@@ -602,7 +660,8 @@ object FocusSoundController {
                 Note(523.25, 155, 0.48),
                 Note(659.25, 155, 0.54),
                 Note(783.99, 290, 0.60)
-            )
+            ),
+            Cue.WARNING -> listOf(Note(440.00, 240, 0.46))
         }
 
         val noteSamples = notes.map { it.durationMs * SAMPLE_RATE / 1_000 }
