@@ -315,6 +315,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val MODE_STUDY = "study"
         private const val DEBOUNCE_MS = 900L
         private const val USAGE_LIMIT_POLL_MS = 15_000L
-        private const val COMMITMENT_USAGE_TICK_MS = 1_000L
+        private const val COMMITMENT_USAGE_TICK_MS = 5_000L
     }
 }
