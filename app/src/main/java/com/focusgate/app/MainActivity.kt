@@ -628,6 +628,7 @@ class MainActivity : Activity() {
                 prefs.edit().putBoolean(KEY_BLOCK_APPS_ENABLED, checked).apply()
                 updateModeInfo()
                 updateBlockOptionsStatus()
+                if (checked && !appListLoaded) loadLaunchableApps()
             }
         }
         addBlockSwitch(
@@ -1016,6 +1017,7 @@ appsCardView.addView(appsCountLabel)
         // querying packages and loading dozens of labels/icons on cold startup
         // when the default study/commitment surfaces do not display that list.
         if (activeMode != MODE_DETERMINED) return
+        if (::blockAppsSwitch.isInitialized && !blockAppsSwitch.isChecked) return
         if (!::listContainer.isInitialized) return
         if (appListLoaded) {
             renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
@@ -1340,25 +1342,9 @@ appsCardView.addView(appsCountLabel)
         pomoBreakInput.error = null
         pomoRoundsInput.error = null
 
+        // Validate optional restrictions before writing active-session state.
         requestNotificationPermissionIfNeeded()
         val sessionMinutes = minutes
-        prefs.edit()
-            .putString(KEY_ACTIVE_SESSION_MODE, activeMode)
-            .putInt(KEY_DURATION, sessionMinutes)
-            .putInt(KEY_DURATION_SECONDS, durationSeconds)
-            .putString(KEY_DURATION_UNIT, selectedDurationUnit)
-            .putBoolean(KEY_POMODORO_ENABLED, pomodoro)
-            .putInt(KEY_POMODORO_FOCUS, if (pomodoro) minutes else prefs.getInt(KEY_POMODORO_FOCUS, 25))
-            .putInt(KEY_POMODORO_BREAK, if (pomodoro) breakMinutes else prefs.getInt(KEY_POMODORO_BREAK, 5))
-            .putInt(KEY_POMODORO_ROUNDS, if (pomodoro) rounds else prefs.getInt(KEY_POMODORO_ROUNDS, 4))
-            .putInt(KEY_POMODORO_CURRENT_ROUND, 1)
-            .putBoolean(KEY_POMODORO_IS_BREAK, false)
-            .putBoolean(KEY_BLOCK_APPS_ENABLED, activeMode == MODE_STRICT ||
-                (activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked))
-            .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, activeMode == MODE_DETERMINED && blockSitesSwitch.isChecked)
-            .putBoolean(KEY_BLOCK_POMODORO_ENABLED, activeMode == MODE_DETERMINED && blockPomodoroSwitch.isChecked)
-            .apply()
-
         if (activeMode == MODE_DETERMINED && blockSitesSwitch.isChecked) {
             val domainCount = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.size ?: 0
             val vpnReady = prefs.getBoolean(KEY_VPN_ACTIVE, false)
@@ -1420,6 +1406,23 @@ appsCardView.addView(appsCountLabel)
             }
             Toast.makeText(this, emptyListMessage, Toast.LENGTH_LONG).show()
         }
+
+        prefs.edit()
+            .putString(KEY_ACTIVE_SESSION_MODE, activeMode)
+            .putInt(KEY_DURATION, sessionMinutes)
+            .putInt(KEY_DURATION_SECONDS, durationSeconds)
+            .putString(KEY_DURATION_UNIT, selectedDurationUnit)
+            .putBoolean(KEY_POMODORO_ENABLED, pomodoro)
+            .putInt(KEY_POMODORO_FOCUS, if (pomodoro) minutes else prefs.getInt(KEY_POMODORO_FOCUS, 25))
+            .putInt(KEY_POMODORO_BREAK, if (pomodoro) breakMinutes else prefs.getInt(KEY_POMODORO_BREAK, 5))
+            .putInt(KEY_POMODORO_ROUNDS, if (pomodoro) rounds else prefs.getInt(KEY_POMODORO_ROUNDS, 4))
+            .putInt(KEY_POMODORO_CURRENT_ROUND, 1)
+            .putBoolean(KEY_POMODORO_IS_BREAK, false)
+            .putBoolean(KEY_BLOCK_APPS_ENABLED, activeMode == MODE_STRICT ||
+                (activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked))
+            .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, activeMode == MODE_DETERMINED && blockSitesSwitch.isChecked)
+            .putBoolean(KEY_BLOCK_POMODORO_ENABLED, activeMode == MODE_DETERMINED && blockPomodoroSwitch.isChecked)
+            .apply()
 
         remainingMs = durationSeconds * 1000L
         FocusStatsManager.start(this)
@@ -1637,7 +1640,7 @@ appsCardView.addView(appsCountLabel)
 
     private fun renderSession() {
         if (!screenReady) return
-        val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
+        val active = prefs.getLong(KEY_END_AT, 0L) > 0L
         if (lastRenderedSessionActive != active) {
             updateBlockOptionsStatus()
             lastRenderedSessionActive = active
@@ -1661,7 +1664,11 @@ appsCardView.addView(appsCountLabel)
             countLabel.text = (if (isBreak) "استراحة" else "تركيز") + " · الجولة " + round + "/" + rounds
         } else {
             countLabel.text = if (active) {
-                "جلسة تركيز نشطة"
+                when (activeMode) {
+                    MODE_DETERMINED -> "جلسة الحظر نشطة"
+                    MODE_STRICT -> "جلسة الالتزام نشطة"
+                    else -> "جلسة بومودورو نشطة"
+                }
             } else if (pomoEnabled) {
                 val focus = pomoFocusInput.text.toString().toIntOrNull() ?: 25
                 val rest = pomoBreakInput.text.toString().toIntOrNull() ?: 5
@@ -1700,10 +1707,14 @@ appsCardView.addView(appsCountLabel)
         sessionButton.text = if (active) {
             if (activeMode == MODE_STRICT) "الالتزام مستمر" else "إنهاء الجلسة"
         } else {
-            if (pomodoroCheck.isChecked) {
-                "ابدأ بومودورو · تركيز $duration دقيقة"
-            } else {
-                "ابدأ جلسة التركيز · " + SessionDuration.formatLabel(plannedSeconds)
+            when (activeMode) {
+                MODE_STUDY -> "ابدأ بومودورو · تركيز $duration دقيقة"
+                MODE_DETERMINED -> if (pomodoroCheck.isChecked) {
+                    "ابدأ الحظر مع بومودورو · $duration دقيقة"
+                } else {
+                    "ابدأ جلسة الحظر · " + SessionDuration.formatLabel(plannedSeconds)
+                }
+                else -> "ابدأ وضع الالتزام · " + SessionDuration.formatLabel(plannedSeconds)
             }
         }
         val editing = !active
