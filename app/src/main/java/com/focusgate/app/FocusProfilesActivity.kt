@@ -167,16 +167,15 @@ class FocusProfilesActivity : Activity() {
 
     private fun activateProfile(profile: FocusProfile) {
         FocusProfileStore.apply(this, profile)
-        if (profile.blockedDomains.isEmpty()) {
-            FocusProfileVpnController.stop(this)
-            Toast.makeText(this, "تم تفعيل الملف الشخصي.", Toast.LENGTH_LONG).show()
+        if (profile.mode != "determined" || !profile.blockWebsitesEnabled) {
+            Toast.makeText(this, "تم تفعيل الملف الشخصي. حظر المواقع غير مطلوب في هذا الملف.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
-        if (!profile.blockWebsitesEnabled) {
+        if (profile.blockedDomains.isEmpty()) {
             Toast.makeText(
                 this,
-                "تم تفعيل الملف. قائمة المواقع محفوظة لكنها غير مطلوبة في هذا الملف.",
+                "تم تفعيل الملف، لكن قائمة المواقع فارغة. أضف النطاقات ثم احفظ الملف مرة أخرى.",
                 Toast.LENGTH_LONG
             ).show()
             finish()
