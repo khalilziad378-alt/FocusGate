@@ -94,7 +94,7 @@ object FocusProfileStore {
 
     fun apply(context: Context, profile: FocusProfile) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.edit()
+        val editor = prefs.edit()
             .putString(KEY_MODE, profile.mode)
             .putInt(KEY_DURATION, (profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS) + 59) / 60)
             .putInt("session_duration_seconds", profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS))
@@ -108,7 +108,6 @@ object FocusProfileStore {
             )
             .putStringSet(KEY_ALLOWED, profile.allowedPackages)
             .putString(KEY_APP_LIST_MODE, if (profile.appListMode == "block") "block" else "allow")
-            .putStringSet(KEY_BLOCKED_DOMAINS, profile.blockedDomains)
             .putBoolean("pomodoro_enabled", profile.pomodoroEnabled)
             .putBoolean("block_apps_enabled", profile.blockAppsEnabled)
             .putBoolean("block_websites_in_session", profile.blockWebsitesEnabled)
@@ -118,7 +117,13 @@ object FocusProfileStore {
             .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
             .putInt("pomodoro_rounds", profile.rounds.coerceIn(1, 12))
             .putString(KEY_PROFILE_ID, profile.id)
-            .apply()
+
+        // The VPN website list is also a standalone app-wide feature. Only
+        // replace that list when this profile explicitly includes website rules.
+        if (profile.mode == "determined" && profile.blockWebsitesEnabled) {
+            editor.putStringSet(KEY_BLOCKED_DOMAINS, profile.blockedDomains)
+        }
+        editor.apply()
         FocusScheduleManager.scheduleNext(context)
     }
 
