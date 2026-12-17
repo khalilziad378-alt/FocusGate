@@ -660,7 +660,8 @@ class MainActivity : Activity() {
             textSize = 13f
             setTextColor(primaryText)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
-            isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) && hasNotificationListenerAccess()
+            isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) &&
+                hasNotificationListenerAccess() && blockAppsSwitch.isChecked
             setOnCheckedChangeListener { _, checked ->
                 if (checked && !blockAppsSwitch.isChecked) {
                     blockNotificationsSwitch.isChecked = false
@@ -1433,6 +1434,10 @@ appsCardView.addView(appsCountLabel)
                 (activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked))
             .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, activeMode == MODE_DETERMINED && blockSitesSwitch.isChecked)
             .putBoolean(KEY_BLOCK_POMODORO_ENABLED, activeMode == MODE_DETERMINED && blockPomodoroSwitch.isChecked)
+            .putBoolean(
+                KEY_FILTER_NOTIFICATIONS,
+                activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked && blockNotificationsSwitch.isChecked
+            )
             .apply()
 
         remainingMs = durationSeconds * 1000L
