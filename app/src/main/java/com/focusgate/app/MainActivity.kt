@@ -1435,7 +1435,7 @@ appsCardView.addView(appsCountLabel)
             .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, activeMode == MODE_DETERMINED && blockSitesSwitch.isChecked)
             .putBoolean(KEY_BLOCK_POMODORO_ENABLED, activeMode == MODE_DETERMINED && blockPomodoroSwitch.isChecked)
             .putBoolean(
-                KEY_FILTER_NOTIFICATIONS,
+                KEY_SESSION_FILTER_NOTIFICATIONS,
                 activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked && blockNotificationsSwitch.isChecked
             )
             .apply()
@@ -1829,6 +1829,7 @@ appsCardView.addView(appsCountLabel)
         private const val KEY_BLOCK_WEBSITES_ENABLED = "block_websites_in_session"
         private const val KEY_BLOCK_POMODORO_ENABLED = "block_pomodoro_enabled"
         private const val KEY_FILTER_NOTIFICATIONS = "mute_blocked_app_notifications"
+        private const val KEY_SESSION_FILTER_NOTIFICATIONS = "session_mute_blocked_notifications"
         private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
         private const val KEY_VPN_ACTIVE = "site_vpn_active"
         private const val KEY_USAGE_LIMITS_ENABLED = "usage_limits_enabled"
