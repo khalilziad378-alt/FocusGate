@@ -325,7 +325,9 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         } else {
             profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS)
         }
-        val endAt = System.currentTimeMillis() + durationSeconds * 1_000L
+        if (profile.mode == "strict") CommitmentUsageStore.reset(context)
+        val sessionStartedAt = System.currentTimeMillis()
+        val endAt = sessionStartedAt + durationSeconds * 1_000L
         FocusStatsManager.start(context)
         prefs.edit()
             .putString("active_session_mode", profile.mode)
@@ -338,6 +340,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
             .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
             .putInt("pomodoro_rounds", profile.rounds.coerceIn(1, 12))
+            .putLong("session_start_at", sessionStartedAt)
             .putLong("session_end_at", endAt)
             .putInt("session_duration_seconds", durationSeconds)
             .putInt("session_duration_minutes", (durationSeconds + 59) / 60)
@@ -358,8 +361,10 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             FocusStatsManager.finish(context, completed = false)
             prefs.edit()
                 .remove("session_end_at")
+                .remove("session_start_at")
                 .remove("active_session_mode")
                 .apply()
+            if (profile.mode == "strict") CommitmentUsageStore.reset(context)
             false
         }
     }
