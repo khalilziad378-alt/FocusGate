@@ -168,7 +168,7 @@ class ScheduledStartActivity : Activity() {
                 setPadding(0, dp(5), 0, 0)
             })
         }
-        if (item.mode == MODE_DETERMINED && item.blockNotificationsEnabled) {
+        if (item.mode == MODE_DETERMINED && item.blockAppsEnabled && item.blockNotificationsEnabled) {
             val ready = hasNotificationListenerAccess()
             permissions.addView(TextView(this).apply {
                 text = if (ready) "تأجيل الإشعارات: الإذن متاح."
@@ -297,7 +297,7 @@ class ScheduledStartActivity : Activity() {
     }
 
     private fun requestNotificationAccessIfNeeded(item: FocusProfile) {
-        if (item.mode != MODE_DETERMINED || !item.blockNotificationsEnabled ||
+        if (item.mode != MODE_DETERMINED || !item.blockAppsEnabled || !item.blockNotificationsEnabled ||
             continuingWithoutNotifications || hasNotificationListenerAccess()
         ) {
             requestVpnIfNeeded()
@@ -446,7 +446,7 @@ class ScheduledStartActivity : Activity() {
             showCannotBlockDialog()
             return
         }
-        if (item.mode == MODE_DETERMINED && item.blockNotificationsEnabled &&
+        if (item.mode == MODE_DETERMINED && item.blockAppsEnabled && item.blockNotificationsEnabled &&
             !continuingWithoutNotifications && !hasNotificationListenerAccess()
         ) {
             showNotificationFallbackDialog()
@@ -478,7 +478,8 @@ class ScheduledStartActivity : Activity() {
             .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, requiresWebsiteBlocking(item) && !continuingWithoutVpn)
             .putBoolean(KEY_BLOCK_POMODORO_ENABLED, item.mode == MODE_DETERMINED && item.blockPomodoroEnabled)
             .putBoolean(KEY_FILTER_NOTIFICATIONS,
-                item.mode == MODE_DETERMINED && item.blockNotificationsEnabled && !continuingWithoutNotifications)
+                item.mode == MODE_DETERMINED && item.blockAppsEnabled && item.blockNotificationsEnabled &&
+                    !continuingWithoutNotifications)
             .putBoolean(KEY_POMODORO_ENABLED, usePomodoro)
             .putInt(KEY_POMODORO_FOCUS, item.focusMinutes.coerceIn(1, 180))
             .putInt(KEY_POMODORO_BREAK, item.breakMinutes.coerceIn(1, 60))
