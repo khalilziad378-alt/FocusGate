@@ -8,6 +8,9 @@ on:
       - feature/focus-modes-product-spec
     paths:
       - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
       - ".github/workflows/emulator-test.yml"
 
 concurrency:
