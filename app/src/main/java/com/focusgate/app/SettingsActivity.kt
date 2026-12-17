@@ -587,13 +587,16 @@ class SettingsActivity : Activity() {
 
         // Only persist a read grant returned by Android's document picker.
         // Reject unexpected schemes and results without both required grant flags.
-        if (!uri.scheme.equals("content", ignoreCase = true) || uri.authority.isNullOrBlank()) {
+        if (!SoundFileSelectionPolicy.isAllowedUri(uri.scheme, uri.authority)) {
             Toast.makeText(this, "مصدر الملف غير صالح. اختر ملفًا من منتقي ملفات Android.", Toast.LENGTH_LONG).show()
             return
         }
-        val hasReadGrant = resultIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
-        val hasPersistableGrant = resultIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
-        if (!hasReadGrant || !hasPersistableGrant) {
+        if (!SoundFileSelectionPolicy.hasRequiredGrantFlags(
+                resultIntent.flags,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        ) {
             Toast.makeText(this, "لم يمنح منتقي الملفات صلاحية قراءة مستمرة لهذا الملف.", Toast.LENGTH_LONG).show()
             return
         }
@@ -620,12 +623,12 @@ class SettingsActivity : Activity() {
             null
         }
 
-        if (fileSizeBytes != null && fileSizeBytes!! > MAX_CUSTOM_SOUND_FILE_BYTES) {
+        if (!SoundFileSelectionPolicy.isAllowedFileSize(fileSizeBytes)) {
             Toast.makeText(this, "حجم ملف الصوت كبير جدًا. الحد الأقصى 25 ميجابايت.", Toast.LENGTH_LONG).show()
             return
         }
         val mimeType = try { contentResolver.getType(uri) } catch (_: Exception) { null }
-        if (mimeType != null && !mimeType.startsWith("audio/", ignoreCase = true)) {
+        if (!SoundFileSelectionPolicy.isAllowedMimeType(mimeType)) {
             Toast.makeText(this, "الملف المختار ليس ملفًا صوتيًا.", Toast.LENGTH_LONG).show()
             return
         }
@@ -646,11 +649,10 @@ class SettingsActivity : Activity() {
 
         // Provider-supplied names are untrusted display data. Remove control
         // characters and cap the length before showing or persisting the label.
-        val displayName = (rawDisplayName ?: uri.lastPathSegment.orEmpty())
-            .take(256)
-            .filterNot { Character.isISOControl(it) }
-            .take(100)
-            .ifBlank { "ملف صوتي مخصص" }
+        val displayName = SoundFileSelectionPolicy.sanitizeDisplayName(
+            rawDisplayName,
+            uri.lastPathSegment
+        )
 
         val previousUri = FocusSoundController.customSoundUri(this, cue)
         if (previousUri != null && previousUri != uri.toString()) {
@@ -672,7 +674,6 @@ class SettingsActivity : Activity() {
 
     private companion object {
         const val REQUEST_SOUND_PICKER_BASE = 7200
-        const val MAX_CUSTOM_SOUND_FILE_BYTES = 25L * 1024L * 1024L
     }
 
     private fun settingRow(title: String, description: String, actionLabel: String, action: () -> Unit) =
