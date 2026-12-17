@@ -70,6 +70,7 @@ class MainActivity : Activity() {
     // lateinit views that belong to a previous or not-yet-built view hierarchy.
     private var screenReady = false
     private var phaseBoundaryCheck: Runnable? = null
+    private var lastRenderedSessionActive: Boolean? = null
 
     private val bg get() = FocusPalette.background(dark)
     private val surface get() = FocusPalette.surface(dark)
@@ -956,7 +957,7 @@ appsCardView.addView(appsCountLabel)
             "حدود الاستخدام اليومية: " +
                 if (limitsEnabled) "$limitCount إعدادات مفعّلة" else "$limitCount إعدادات محفوظة، غير مفعّلة"
         )
-        blockOptionsStatus.text = pieces.joinToString("\\n")
+        blockOptionsStatus.text = pieces.joinToString("\n")
         val sitesNeedSetup = blockSitesSwitch.isChecked && (domains == 0 || !vpnActive)
         blockOptionsStatus.setTextColor(if (sitesNeedSetup) FocusPalette.warning(dark) else secondaryText)
         val editable = prefs.getLong(KEY_END_AT, 0L) <= 0L
@@ -1425,6 +1426,8 @@ appsCardView.addView(appsCountLabel)
         prefs.edit()
             .putLong(KEY_END_AT, System.currentTimeMillis() + remainingMs)
             .apply()
+        updateBlockOptionsStatus()
+        lastRenderedSessionActive = true
         if (!startSessionService()) {
             FocusStatsManager.finish(this, completed = false)
             prefs.edit()
@@ -1634,7 +1637,11 @@ appsCardView.addView(appsCountLabel)
 
     private fun renderSession() {
         if (!screenReady) return
-        val active = prefs.getLong(KEY_END_AT, 0L) > 0L
+        val active = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
+        if (lastRenderedSessionActive != active) {
+            updateBlockOptionsStatus()
+            lastRenderedSessionActive = active
+        }
         if (!active) {
             timer?.cancel()
             timer = null
