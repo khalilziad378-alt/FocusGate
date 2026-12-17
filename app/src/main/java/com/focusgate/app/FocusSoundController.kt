@@ -682,7 +682,7 @@ object FocusSoundController {
                 Note(523.25, 155, 0.48),
                 Note(659.25, 155, 0.54),
                 Note(783.99, 290, 0.60)
-            ),
+            )
             Cue.WARNING -> listOf(Note(440.00, 240, 0.46))
         }
 
