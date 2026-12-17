@@ -20,6 +20,7 @@ class FocusModePolicyTest {
     fun pomodoroCanRunInsideBlockingButNotCommitment() {
         assertTrue(FocusModePolicy.shouldUsePomodoro("study", true, false))
         assertTrue(FocusModePolicy.shouldUsePomodoro("determined", true, true))
+        assertTrue(FocusModePolicy.shouldUsePomodoro("determined", false, true))
         assertFalse(FocusModePolicy.shouldUsePomodoro("determined", true, false))
         assertFalse(FocusModePolicy.shouldUsePomodoro("strict", true, true))
     }
