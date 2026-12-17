@@ -194,7 +194,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         profile.mode == "determined" && profile.blockWebsitesEnabled
 
     private fun requiresNotificationBlocking(profile: FocusProfile): Boolean =
-        profile.mode == "determined" && profile.blockNotificationsEnabled
+        profile.mode == "determined" && profile.blockAppsEnabled && profile.blockNotificationsEnabled
 
     private fun usesPomodoro(profile: FocusProfile): Boolean =
         FocusModePolicy.shouldUsePomodoro(
