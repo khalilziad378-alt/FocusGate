@@ -1,0 +1,45 @@
+package com.focusgate.app
+
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+
+/**
+ * Global user-controlled pause for FocusGate's active work.
+ * Android permissions remain user-controlled; app callbacks become no-ops while paused.
+ */
+object FocusRuntimeManager {
+    const val KEY_ENABLED = "focusgate_runtime_enabled"
+    private const val PREFS = "focusgate_settings"
+
+    fun isEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ENABLED, true)
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+
+        if (!enabled) {
+            if (prefs.getLong("session_end_at", 0L) > 0L) {
+                FocusStatsManager.finish(app, completed = false)
+            }
+            prefs.edit()
+                .putLong("session_end_at", 0L)
+                .remove("active_session_mode")
+                .putBoolean("session_mute_blocked_notifications", false)
+                .putBoolean("pomodoro_enabled", false)
+                .putBoolean("site_vpn_active", false)
+                .apply()
+
+            FocusSoundController.stopAll()
+            app.stopService(Intent(app, FocusSessionService::class.java))
+            app.stopService(Intent(app, VpnDnsBlockService::class.java))
+            val notifications = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notifications.cancel(4107)
+            notifications.cancel(4201)
+        }
+        FocusScheduleManager.scheduleNext(app)
+    }
+}
