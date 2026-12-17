@@ -185,6 +185,20 @@ class FocusBlockPolicyTest {
         }
         val completed = CountDownLatch(1)
         val result = AtomicReference<Pair<Boolean, String>?>(null)
+        val audioManager = context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        val audioStreams = listOf(
+            android.media.AudioManager.STREAM_MUSIC,
+            android.media.AudioManager.STREAM_NOTIFICATION,
+            android.media.AudioManager.STREAM_ALARM
+        )
+        val originalVolumes = audioStreams.associateWith { audioManager.getStreamVolume(it) }
+        audioStreams.forEach { stream ->
+            if (audioManager.getStreamVolume(stream) == 0) {
+                try {
+                    audioManager.setStreamVolume(stream, 1, 0)
+                } catch (_: Exception) {}
+            }
+        }
 
         val editor = prefs.edit().putBoolean("focus_sounds_enabled", true)
         cues.forEach { cue ->
@@ -225,6 +239,9 @@ class FocusBlockPolicyTest {
                 }
             }
             restore.commit()
+            originalVolumes.forEach { (stream, volume) ->
+                try { audioManager.setStreamVolume(stream, volume, 0) } catch (_: Exception) {}
+            }
         }
     }
 
