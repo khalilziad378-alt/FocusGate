@@ -801,8 +801,13 @@ appsCardView.addView(appsCountLabel)
         // The app list is only needed for the ordinary blocking mode. Avoid
         // querying packages and loading dozens of labels/icons on cold startup
         // when the default study/commitment surfaces do not display that list.
-        if (activeMode != MODE_DETERMINED || appListLoaded || appListLoadInProgress) return
+        if (activeMode != MODE_DETERMINED) return
         if (!::listContainer.isInitialized) return
+        if (appListLoaded) {
+            renderAppList(if (::appSearch.isInitialized) appSearch.text.toString() else "")
+            return
+        }
+        if (appListLoadInProgress) return
 
         appListLoadInProgress = true
         listContainer.removeAllViews()
