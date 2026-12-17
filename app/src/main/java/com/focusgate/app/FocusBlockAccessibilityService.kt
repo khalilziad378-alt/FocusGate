@@ -43,6 +43,17 @@ class FocusBlockAccessibilityService : AccessibilityService() {
                 return
             }
 
+            val currentSessionStartedAt = sessionPrefs.getLong(KEY_SESSION_STARTED_AT, 0L)
+            if (currentSessionStartedAt != trackedCommitmentSessionStartedAt) {
+                // A new session may begin before the previous ticker callback
+                // runs. Never charge the old app interval to the new session.
+                commitmentUsageTracker.reset()
+                commitmentLimitPackages = null
+                trackedCommitmentSessionStartedAt = currentSessionStartedAt
+                lastForegroundPackage?.let(::handleCommitmentAppUsage)
+                return
+            }
+
             persistCommitmentUsage(commitmentUsageTracker.checkpoint(SystemClock.elapsedRealtime()))
             val currentPackage = commitmentUsageTracker.activePackage()
             if (currentPackage != null &&
