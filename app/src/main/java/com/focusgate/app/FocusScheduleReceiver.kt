@@ -164,7 +164,12 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                 } else {
                     // Missing exact-alarm, Accessibility, or VPN consent requires
                     // a user-visible reminder and a foreground consent flow.
-                    postScheduledReminder(context, profile)
+                    val pendingResult = goAsync()
+                    try {
+                        postScheduledReminder(context, profile, pendingResult)
+                    } catch (_: Exception) {
+                        pendingResult.finish()
+                    }
                 }
             }
             FocusScheduleManager.scheduleNext(context)
@@ -182,10 +187,17 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun postScheduledReminder(context: Context, profile: FocusProfile) {
+    private fun postScheduledReminder(
+        context: Context,
+        profile: FocusProfile,
+        pendingResult: BroadcastReceiver.PendingResult
+    ) {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) {
+            pendingResult.finish()
+            return
+        }
 
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
@@ -194,7 +206,10 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                     SCHEDULE_CHANNEL,
                     "مواعيد جلسات FocusGate",
                     NotificationManager.IMPORTANCE_DEFAULT
-                )
+                ).apply {
+                    // The user-selected FocusGate audio cue is played below.
+                    setSound(null, null)
+                }
             )
         }
 
@@ -225,10 +240,13 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                 .setAutoCancel(true)
                 .build()
         )
+        FocusSoundController.play(context, FocusSoundController.Cue.SCHEDULE_REMINDER) { _, _ ->
+            pendingResult.finish()
+        }
     }
 
     companion object {
-            private const val SCHEDULE_CHANNEL = "scheduled_focus_profiles"
+            private const val SCHEDULE_CHANNEL = "scheduled_focus_profiles_custom_audio_v2"
     }
 
     private fun startProfile(context: Context, profile: FocusProfile) {
