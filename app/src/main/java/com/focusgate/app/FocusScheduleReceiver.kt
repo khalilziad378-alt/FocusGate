@@ -156,11 +156,21 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                     alarmManager.canScheduleExactAlarms()
-                val appBlockingReady = profile.mode == "study" || isAccessibilityBlockingEnabled(context)
-                val websiteBlockingReady = profile.blockedDomains.isEmpty() ||
-                    VpnService.prepare(context) == null
-                if (exactAlarmAllowed && appBlockingReady && websiteBlockingReady) {
-                    startProfile(context, profile)
+                val appBlockingReady = !requiresAppBlocking(profile) ||
+                    isAccessibilityBlockingEnabled(context)
+                val websiteBlockingReady = !requiresWebsiteBlocking(profile) ||
+                    (profile.blockedDomains.isNotEmpty() && VpnService.prepare(context) == null)
+                val notificationBlockingReady = !requiresNotificationBlocking(profile) ||
+                    hasNotificationListenerAccess(context)
+                if (exactAlarmAllowed && appBlockingReady && websiteBlockingReady && notificationBlockingReady) {
+                    if (!startProfile(context, profile)) {
+                        val pendingResult = goAsync()
+                        try {
+                            postScheduledReminder(context, profile, pendingResult)
+                        } catch (_: Exception) {
+                            pendingResult.finish()
+                        }
+                    }
                 } else {
                     // Missing exact-alarm, Accessibility, or VPN consent requires
                     // a user-visible reminder and a foreground consent flow.
@@ -175,6 +185,28 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             FocusScheduleManager.scheduleNext(context)
         }
     }
+
+    private fun requiresAppBlocking(profile: FocusProfile): Boolean =
+        profile.mode == "strict" ||
+            (profile.mode == "determined" && profile.blockAppsEnabled)
+
+    private fun requiresWebsiteBlocking(profile: FocusProfile): Boolean =
+        profile.mode == "determined" && profile.blockWebsitesEnabled
+
+    private fun requiresNotificationBlocking(profile: FocusProfile): Boolean =
+        profile.mode == "determined" && profile.blockNotificationsEnabled
+
+    private fun usesPomodoro(profile: FocusProfile): Boolean =
+        FocusModePolicy.shouldUsePomodoro(
+            sessionMode = profile.mode,
+            pomodoroEnabled = profile.pomodoroEnabled,
+            blockModePomodoroEnabled = profile.blockPomodoroEnabled
+        )
+
+    private fun hasNotificationListenerAccess(context: Context): Boolean =
+        context.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(
+            ComponentName(context, FocusGateNotificationListenerService::class.java)
+        )
 
     private fun isAccessibilityBlockingEnabled(context: Context): Boolean {
         val enabledServices = Settings.Secure.getString(
@@ -249,22 +281,24 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             private const val SCHEDULE_CHANNEL = "scheduled_focus_profiles_custom_audio_v2"
     }
 
-    private fun startProfile(context: Context, profile: FocusProfile) {
+    private fun startProfile(context: Context, profile: FocusProfile): Boolean {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val existingEnd = prefs.getLong("session_end_at", 0L)
         // A scheduled profile never silently replaces a session the user started.
-        if (existingEnd > 0L) return
+        if (existingEnd > 0L) return false
 
         FocusProfileStore.apply(context, profile)
-        if (profile.blockedDomains.isNotEmpty()) {
-            // A scheduled receiver cannot display a VPN consent screen. Start only
-            // when the user has already approved Android's VPN dialog; otherwise
-            // the session notification will explain that website blocking is pending.
-            FocusProfileVpnController.startIfAlreadyAuthorized(context)
-        } else {
-            FocusProfileVpnController.stop(context)
+        val websitesRequired = requiresWebsiteBlocking(profile)
+        if (websitesRequired) {
+            // The receiver cannot ask for VPN consent. Start only after the
+            // permission check above; if service startup fails, use the reminder flow.
+            if (!FocusProfileVpnController.startIfAlreadyAuthorized(context)) return false
         }
-        val durationSeconds = if (profile.pomodoroEnabled) {
+        // Do not stop a separately enabled website blocker when this profile
+        // does not include website restrictions.
+
+        val pomodoro = usesPomodoro(profile)
+        val durationSeconds = if (pomodoro) {
             profile.focusMinutes.coerceIn(1, 180) * 60
         } else {
             profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS)
@@ -272,6 +306,16 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         val endAt = System.currentTimeMillis() + durationSeconds * 1_000L
         FocusStatsManager.start(context)
         prefs.edit()
+            .putString("active_session_mode", profile.mode)
+            .putBoolean("block_apps_enabled", requiresAppBlocking(profile))
+            .putBoolean("block_websites_in_session", websitesRequired)
+            .putBoolean("block_pomodoro_enabled", profile.mode == "determined" && profile.blockPomodoroEnabled)
+            .putBoolean("mute_blocked_app_notifications",
+                requiresNotificationBlocking(profile) && hasNotificationListenerAccess(context))
+            .putBoolean("pomodoro_enabled", pomodoro)
+            .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
+            .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
+            .putInt("pomodoro_rounds", profile.rounds.coerceIn(1, 12))
             .putLong("session_end_at", endAt)
             .putInt("session_duration_seconds", durationSeconds)
             .putInt("session_duration_minutes", (durationSeconds + 59) / 60)
@@ -280,16 +324,21 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             .apply()
 
         val service = Intent(context, FocusSessionService::class.java)
-        try {
+        return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(service)
             } else {
                 context.startService(service)
             }
             FocusSoundController.play(context, FocusSoundController.Cue.START)
+            true
         } catch (_: Exception) {
             FocusStatsManager.finish(context, completed = false)
-            prefs.edit().remove("session_end_at").apply()
+            prefs.edit()
+                .remove("session_end_at")
+                .remove("active_session_mode")
+                .apply()
+            false
         }
     }
 }
