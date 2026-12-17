@@ -198,13 +198,13 @@ class WebsiteBlockerActivity : Activity() {
             setTextColor(primaryText)
         })
         privacyCard.addView(TextView(this).apply {
-            text = "تُرسل طلبات DNS العادية غير المحظورة إلى Cloudflare (1.1.1.1)، ويعترض التطبيق أيضًا الاتصالات المباشرة إلى عناوين DNS المشفّرة العامة الشائعة من Cloudflare وGoogle وQuad9. لا يقرأ التطبيق محتوى الصفحات ولا يسجل سجل التصفح. قد تظل خوادم DNS الخاصة أو غير المدرجة، وتطبيقات VPN، والاتصال المباشر بعنوان IP خارج التغطية."
+            text = "تُرسل استعلامات DNS العادية غير المحظورة إلى Cloudflare (1.1.1.1). ويُسقط النفق الاتصالات المباشرة إلى عناوين ثابتة لخوادم DNS عامة شائعة من Cloudflare وGoogle وQuad9 وAdGuard وOpenDNS وCleanBrowsing، بما يشمل بعض اتصالات DoT وDoH. لا يقرأ التطبيق محتوى الصفحات ولا يسجل أسماء النطاقات المطلوبة. هذه القائمة ليست شاملة؛ قد تتجاوزها خوادم مخصصة أو غير مدرجة أو VPN أو اتصال مباشر بعنوان IP."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
         })
         privacyCard.addView(TextView(this).apply {
-            text = "لأفضل تغطية أثناء جلسة الحظر، أوقف DNS الخاص في Android وخيار Secure DNS داخل المتصفح؛ اعتراض العناوين العامة الشائعة لا يشمل كل مزوّد DNS مخصص."
+            text = "لأفضل تغطية، أوقف DNS الخاص في Android وخيار Secure DNS داخل المتصفح قبل الجلسة. ملاحظة: عناوين خوادم DNS نفسها تُوجَّه إلى النفق ويُسقط اتصالها؛ قد تتعطل خدمة أخرى تستخدم عنوان IP نفسه. لا يستطيع هذا الأسلوب ضمان منع كل DoH أو كل اتصال مشفّر."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(6))
@@ -245,7 +245,7 @@ class WebsiteBlockerActivity : Activity() {
         if (!prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
             AlertDialog.Builder(this)
                 .setTitle("تفعيل حظر المواقع")
-                .setMessage("حتى يبدأ منع هذا الموقع، يحتاج FocusGate إلى موافقتك على اتصال VPN محلي. ستُرسل طلبات DNS غير المحظورة إلى Cloudflare (1.1.1.1)، ولن يقرأ التطبيق محتوى صفحات الويب.")
+                .setMessage("حتى يبدأ منع هذا الموقع، يحتاج FocusGate إلى موافقتك على اتصال VPN محلي لتصفية طلبات DNS. سيُرسل DNS العادي غير المحظور إلى Cloudflare (1.1.1.1)، ولن يقرأ التطبيق محتوى صفحات الويب. يظل الحظر محدودًا بآلية DNS وعناوين الخوادم المعروفة.")
                 .setPositiveButton("متابعة وتفعيل") { _, _ -> requestVpnStart() }
                 .setNegativeButton("لاحقًا", null)
                 .show()
