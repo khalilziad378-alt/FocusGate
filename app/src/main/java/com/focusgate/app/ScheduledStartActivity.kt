@@ -182,7 +182,7 @@ class ScheduledStartActivity : Activity() {
             val features = buildList {
                 if (item.blockAppsEnabled) add("التطبيقات")
                 if (item.blockWebsitesEnabled) add("المواقع")
-                if (item.blockNotificationsEnabled) add("الإشعارات")
+                if (item.blockAppsEnabled && item.blockNotificationsEnabled) add("الإشعارات")
                 if (item.blockPomodoroEnabled) add("بومودورو")
             }
             permissions.addView(TextView(this).apply {
