@@ -129,6 +129,36 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun originalSessionSoundEffectsAreBundledAsValidWaveFiles() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resources = listOf(
+            R.raw.focus_start,
+            R.raw.focus_break,
+            R.raw.focus_resume,
+            R.raw.focus_complete
+        )
+        assertEquals("Four distinct sound resources must be packaged", 4, resources.distinct().size)
+
+        resources.forEach { resourceId ->
+            context.resources.openRawResource(resourceId).use { input ->
+                val header = ByteArray(44)
+                var offset = 0
+                while (offset < header.size) {
+                    val count = input.read(header, offset, header.size - offset)
+                    assertTrue("WAV resource must contain a complete header", count > 0)
+                    offset += count
+                }
+                assertEquals("RIFF", String(header, 0, 4, Charsets.US_ASCII))
+                assertEquals("WAVE", String(header, 8, 4, Charsets.US_ASCII))
+                assertEquals("fmt ", String(header, 12, 4, Charsets.US_ASCII))
+                assertEquals("data", String(header, 36, 4, Charsets.US_ASCII))
+                assertEquals("Audio files must be mono PCM", 1, header[22].toInt() and 0xFF)
+                assertEquals("Audio files must be 16-bit PCM", 16, header[34].toInt() and 0xFF)
+            }
+        }
+    }
+
+    @Test
     fun domainInputAcceptsUrlsAndMatchesSubdomains() {
         assertEquals(
             "example.com",
