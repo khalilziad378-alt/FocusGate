@@ -20,12 +20,14 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 /**
- * A local DNS-only VPN.
+ * A local DNS filtering VPN.
  *
- * Only DNS packets addressed to the private DNS endpoint are routed into this TUN.
- * Other internet traffic keeps using Android's normal network route.
- * Queries are forwarded to Cloudflare's public resolver unless their requested
- * domain matches the user's local block list. DNS query names are not logged.
+ * Ordinary internet traffic keeps using Android's normal network route.
+ * UDP DNS queries sent to the private DNS endpoint are inspected and either
+ * answered locally as blocked or forwarded to Cloudflare. Direct traffic to a
+ * fixed list of known public DNS resolver IPs is also routed into this TUN and
+ * dropped, to cover common encrypted-DNS endpoints. That list is not exhaustive.
+ * DNS question names are not logged and page content is never inspected.
  */
 class VpnDnsBlockService : VpnService() {
     @Volatile private var tunnel: ParcelFileDescriptor? = null
