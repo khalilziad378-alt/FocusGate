@@ -92,7 +92,12 @@ object FocusScheduleManager {
         afterMillis: Long,
         daysAhead: Int
     ): List<Pair<Long, Long>> {
-        val durationSeconds = if (usesPomodoro(profile)) {
+        val pomodoroEnabled = FocusModePolicy.shouldUsePomodoro(
+            sessionMode = profile.mode,
+            pomodoroEnabled = profile.pomodoroEnabled,
+            blockModePomodoroEnabled = profile.blockPomodoroEnabled
+        )
+        val durationSeconds = if (pomodoroEnabled) {
             (profile.focusMinutes.coerceIn(1, 180) * profile.rounds.coerceIn(1, 12) +
                 profile.breakMinutes.coerceIn(1, 60) * (profile.rounds.coerceIn(1, 12) - 1)) * 60
         } else {
