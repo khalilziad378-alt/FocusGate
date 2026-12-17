@@ -48,6 +48,12 @@ class MainActivity : Activity() {
     private lateinit var pomoBreakInput: EditText
     private lateinit var pomoRoundsInput: EditText
     private lateinit var appsCardView: LinearLayout
+    private lateinit var blockOptionsPanel: LinearLayout
+    private lateinit var blockAppsSwitch: Switch
+    private lateinit var blockSitesSwitch: Switch
+    private lateinit var blockNotificationsSwitch: Switch
+    private lateinit var blockPomodoroSwitch: Switch
+    private lateinit var blockOptionsStatus: TextView
     private lateinit var appListModeSpinner: Spinner
     private lateinit var appListTitle: TextView
     private lateinit var appListDescription: TextView
@@ -158,6 +164,9 @@ class MainActivity : Activity() {
             .putStringSet(KEY_ALLOWED, selectedPackages.toSet())
             .putString(KEY_APP_LIST_MODE, if (isBlockListMode()) MODE_BLOCK_LIST else MODE_ALLOW_LIST)
             .putString(KEY_DURATION_UNIT, selectedDurationUnit)
+            .putBoolean(KEY_BLOCK_APPS_ENABLED, ::blockAppsSwitch.isInitialized && blockAppsSwitch.isChecked)
+            .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, ::blockSitesSwitch.isInitialized && blockSitesSwitch.isChecked)
+            .putBoolean(KEY_BLOCK_POMODORO_ENABLED, ::blockPomodoroSwitch.isInitialized && blockPomodoroSwitch.isChecked)
 
         if (pomodoroCheck.isChecked) {
             val focus = pomoFocusInput.text.toString().trim().toIntOrNull()
@@ -244,7 +253,11 @@ class MainActivity : Activity() {
         })
         root.addView(header)
         root.addView(TextView(this).apply {
-            text = if (activeMode == MODE_STUDY) "مساحة بومودورو" else "مساحة تركيزك"
+            text = when (activeMode) {
+                MODE_STUDY -> "وضع بومودورو"
+                MODE_DETERMINED -> "مركز الحظر"
+                else -> "وضع الالتزام"
+            }
             textSize = 23f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
@@ -252,7 +265,11 @@ class MainActivity : Activity() {
             setPadding(0, dp(12), 0, dp(3))
         })
         root.addView(TextView(this).apply {
-            text = if (activeMode == MODE_STUDY) "خطوة هادئة الآن… وإنجاز أكبر لاحقًا." else "اختر هدفك، واضبط جلستك، واترك الباقي للمؤقت."
+            text = when (activeMode) {
+                MODE_STUDY -> "ركّز في جولات واضحة، وخذ راحتك في وقتها."
+                MODE_DETERMINED -> "اجمع قيودك في جلسة واحدة، واختر ما تريد تفعيله."
+                else -> "أبقِ الأساسيات متاحة، واترك المؤقت يدير الجلسة."
+            }
             textSize = 13f
             setTextColor(secondaryText)
             setPadding(0, dp(1), 0, dp(11))
@@ -266,7 +283,11 @@ class MainActivity : Activity() {
         // the first screen.
         val sessionCard = card()
         sessionCard.addView(TextView(this).apply {
-            text = if (activeMode == MODE_STUDY) "جلسة بومودورو" else "جلستك الحالية"
+            text = when (activeMode) {
+                MODE_STUDY -> "جلسة بومودورو"
+                MODE_DETERMINED -> "جلسة الحظر المركبة"
+                else -> "جلسة الالتزام"
+            }
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(secondaryText)
@@ -330,7 +351,7 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
-        val modeLabels = listOf("🍅 مذاكرة · بومودورو", "🛡 الحظر", "🏠 الالتزام")
+        val modeLabels = listOf("🍅 بومودورو", "🛡 الحظر", "🔒 الالتزام")
         modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
@@ -569,10 +590,149 @@ class MainActivity : Activity() {
         }
         pomodoroCheck.setOnCheckedChangeListener { _, _ -> updatePomodoroFields() }
         updatePomodoroFields()
+
+        // Blocking mode is a configurable bundle. Pomodoro can run on top of
+        // the same restriction session rather than replacing the blocking mode.
+        blockOptionsPanel = card()
+        blockOptionsPanel.addView(sectionLabel("مكوّنات جلسة الحظر"))
+        blockOptionsPanel.addView(TextView(this).apply {
+            text = "اجمع أكثر من وسيلة في جلسة واحدة، وشغّل بومودورو اختيارياً دون إيقاف القيود أثناء الراحة."
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(3), 0, dp(9))
+        })
+
+        fun addBlockSwitch(control: Switch, description: String) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(5), 0, dp(5))
+            }
+            row.addView(control)
+            row.addView(TextView(this).apply {
+                text = description
+                textSize = 10f
+                setTextColor(secondaryText)
+                setPadding(0, 0, 0, dp(2))
+            })
+            blockOptionsPanel.addView(row)
+        }
+
+        blockAppsSwitch = Switch(this).apply {
+            text = "حظر التطبيقات"
+            textSize = 13f
+            setTextColor(primaryText)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            isChecked = prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(KEY_BLOCK_APPS_ENABLED, checked).apply()
+                updateModeInfo()
+                updateBlockOptionsStatus()
+            }
+        }
+        addBlockSwitch(
+            blockAppsSwitch,
+            "طبّق قائمة السماح أو الحظر أدناه. يتطلب هذا الخيار خدمة إمكانية الوصول."
+        )
+
+        blockSitesSwitch = Switch(this).apply {
+            text = "استخدام قائمة المواقع"
+            textSize = 13f
+            setTextColor(primaryText)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            isChecked = prefs.getBoolean(KEY_BLOCK_WEBSITES_ENABLED, false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(KEY_BLOCK_WEBSITES_ENABLED, checked).apply()
+                updateBlockOptionsStatus()
+            }
+        }
+        addBlockSwitch(
+            blockSitesSwitch,
+            "يستخدم النطاقات المحفوظة عند تشغيل VPN المحلي. إدارة المواقع من الاختصار أدناه."
+        )
+
+        blockNotificationsSwitch = Switch(this).apply {
+            text = "تأجيل إشعارات التطبيقات المحظورة"
+            textSize = 13f
+            setTextColor(primaryText)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) && hasNotificationListenerAccess()
+            setOnCheckedChangeListener { _, checked ->
+                if (checked && !hasNotificationListenerAccess()) {
+                    blockNotificationsSwitch.isChecked = false
+                    Toast.makeText(
+                        this@MainActivity,
+                        "امنح إذن الوصول إلى الإشعارات أولاً، ثم فعّل الخيار.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    try {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    prefs.edit().putBoolean(KEY_FILTER_NOTIFICATIONS, checked).apply()
+                    updateBlockOptionsStatus()
+                }
+            }
+        }
+        addBlockSwitch(
+            blockNotificationsSwitch,
+            "يؤجل إشعارات التطبيقات التي تطبق عليها سياسة الحظر حتى نهاية الجلسة. يحتاج إذن الوصول إلى الإشعارات."
+        )
+
+        blockPomodoroSwitch = Switch(this).apply {
+            text = "تشغيل بومودورو داخل جلسة الحظر"
+            textSize = 13f
+            setTextColor(primaryText)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            isChecked = prefs.getBoolean(KEY_BLOCK_POMODORO_ENABLED, false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(KEY_BLOCK_POMODORO_ENABLED, checked).apply()
+                if (activeMode == MODE_DETERMINED) pomodoroCheck.isChecked = checked
+                updateModeInfo()
+                updateBlockOptionsStatus()
+            }
+        }
+        addBlockSwitch(
+            blockPomodoroSwitch,
+            "تتبدل مراحل التركيز والراحة تلقائياً، وتظل قيود الحظر فعالة طوال الدورة."
+        )
+
+        blockOptionsStatus = TextView(this).apply {
+            textSize = 11f
+            setTextColor(secondaryText)
+            setPadding(0, dp(8), 0, dp(5))
+        }
+        blockOptionsPanel.addView(blockOptionsStatus)
+
+        val blockToolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun blockToolButton(title: String, action: () -> Unit) = Button(this).apply {
+            styleButton(this, false)
+            text = title
+            textSize = 10f
+            minWidth = 0
+            setOnClickListener { action() }
+        }
+        blockToolsRow.addView(blockToolButton("إدارة المواقع") {
+            startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) })
+        blockToolsRow.addView(blockToolButton("حدود الاستخدام") {
+            startActivity(Intent(this@MainActivity, UsageLimitsActivity::class.java))
+        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        blockOptionsPanel.addView(blockToolsRow)
+
+        pomodoroCheck.isChecked = activeMode == MODE_STUDY ||
+            (activeMode == MODE_DETERMINED && blockPomodoroSwitch.isChecked)
+        updatePomodoroFields()
         updateModeInfo()
+        updateBlockOptionsStatus()
+
         root.addView(setup, matchHeight(-2))
-        // Keep Pomodoro controls immediately below the mode summary.
-        root.addView(pomodoroPanel, 6, matchHeight(-2))
+        root.addView(blockOptionsPanel, matchHeight(-2))
+        root.addView(pomodoroPanel, matchHeight(-2))
         root.addView(timerSettings, matchHeight(-2))
 
         appsCardView = card()
@@ -658,7 +818,7 @@ appsCardView.addView(appsCountLabel)
 
         root.addView(appsCardView, matchHeight(-2))
         root.addView(TextView(this).apply {
-            text = "الحظر يحتاج إلى تفعيل خدمة FocusGate من إعدادات إمكانية الوصول. يمكنك إيقاف الجلسة أو تعطيل الخدمة في أي وقت."
+            text = "عند تفعيل حظر التطبيقات، يحتاج FocusGate إلى خدمة إمكانية الوصول. حظر المواقع والإشعارات يعتمدان على أذوناتهما المستقلة."
             textSize = 10f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
@@ -774,25 +934,78 @@ appsCardView.addView(appsCountLabel)
 
     private fun matchHeight(height: Int) = LinearLayout.LayoutParams(-1, if (height == -2) -2 else dp(height))
 
+    private fun updateBlockOptionsStatus() {
+        if (!::blockOptionsStatus.isInitialized) return
+        val domains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.size ?: 0
+        val vpnActive = prefs.getBoolean(KEY_VPN_ACTIVE, false)
+        val limitCount = UsageLimitManager.all(this).size
+        val limitsEnabled = prefs.getBoolean(KEY_USAGE_LIMITS_ENABLED, false)
+        val pieces = mutableListOf<String>()
+        pieces.add(if (blockAppsSwitch.isChecked) "التطبيقات: مفعّل" else "التطبيقات: متوقف")
+        pieces.add(
+            when {
+                !blockSitesSwitch.isChecked -> "المواقع: غير مطلوبة لهذه الجلسة"
+                domains == 0 -> "المواقع: أضف نطاقاً أولاً"
+                !vpnActive -> "المواقع: شغّل VPN"
+                else -> "المواقع: جاهزة ($domains)"
+            }
+        )
+        pieces.add(if (blockNotificationsSwitch.isChecked) "الإشعارات: مفعّلة" else "الإشعارات: متوقفة")
+        pieces.add(if (blockPomodoroSwitch.isChecked) "بومودورو: مفعّل" else "بومودورو: متوقف")
+        pieces.add(
+            "حدود الاستخدام اليومية: " +
+                if (limitsEnabled) "$limitCount إعدادات مفعّلة" else "$limitCount إعدادات محفوظة، غير مفعّلة"
+        )
+        blockOptionsStatus.text = pieces.joinToString("\\n")
+        val sitesNeedSetup = blockSitesSwitch.isChecked && (domains == 0 || !vpnActive)
+        blockOptionsStatus.setTextColor(if (sitesNeedSetup) FocusPalette.warning(dark) else secondaryText)
+        val editable = prefs.getLong(KEY_END_AT, 0L) <= 0L
+        blockAppsSwitch.isEnabled = editable
+        blockSitesSwitch.isEnabled = editable
+        blockNotificationsSwitch.isEnabled = editable
+        blockPomodoroSwitch.isEnabled = editable
+    }
+
+    private fun hasNotificationListenerAccess(): Boolean =
+        getSystemService(android.app.NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(
+                ComponentName(this, FocusGateNotificationListenerService::class.java)
+            )
+
     private fun updateModeInfo() {
         modeInfo.text = when(activeMode) {
-            MODE_DETERMINED -> "وضع الحظر: اختر التطبيقات التي تريد السماح بها أو حظرها، ويمكنك إنهاء الجلسة في أي وقت."
-            MODE_STRICT -> "وضع الالتزام: يفتح واجهة مستقلة تعرض الهاتف والرسائل وواتساب والخرائط فقط. لا يوجد إنهاء عادي قبل انتهاء المؤقت، مع مسار طوارئ منفصل."
-            else -> "بومودورو: اضبط مدة التركيز والراحة وعدد الجولات، وسينتقل المؤقت تلقائيًا بينهما دون حظر تطبيقات المذاكرة."
+            MODE_DETERMINED -> "الحظر: كوّن جلسة تناسبك. يمكنك تشغيل عدة قيود معاً، أو إضافة بومودورو إلى الجلسة دون إيقاف القيود أثناء الراحة."
+            MODE_STRICT -> "الالتزام: واجهة مستقلة للتطبيقات الأساسية فقط، مع مؤقت ينهي الجلسة تلقائياً ومسار طوارئ واضح."
+            else -> "بومودورو: مساحة للمذاكرة فقط، مع تركيز وراحة وجولات تلقائية دون فرض حظر تطبيقات."
         }
+        val pomodoroForMode = activeMode == MODE_STUDY ||
+            (activeMode == MODE_DETERMINED && ::blockPomodoroSwitch.isInitialized && blockPomodoroSwitch.isChecked)
         if (::appsCardView.isInitialized) {
-            appsCardView.visibility = if (activeMode == MODE_DETERMINED) View.VISIBLE else View.GONE
+            appsCardView.visibility = if (
+                activeMode == MODE_DETERMINED &&
+                (!::blockAppsSwitch.isInitialized || blockAppsSwitch.isChecked)
+            ) View.VISIBLE else View.GONE
+        }
+        if (::blockOptionsPanel.isInitialized) {
+            blockOptionsPanel.visibility = if (activeMode == MODE_DETERMINED) View.VISIBLE else View.GONE
         }
         if (::pomodoroPanel.isInitialized) {
-            pomodoroPanel.visibility = if (activeMode == MODE_STUDY) View.VISIBLE else View.GONE
+            pomodoroPanel.visibility = if (pomodoroForMode) View.VISIBLE else View.GONE
         }
         if (::timerSettingsPanel.isInitialized) {
-            timerSettingsPanel.visibility = if (activeMode == MODE_STUDY) View.GONE else View.VISIBLE
+            timerSettingsPanel.visibility = when {
+                activeMode == MODE_STRICT -> View.VISIBLE
+                activeMode == MODE_DETERMINED && !pomodoroForMode -> View.VISIBLE
+                else -> View.GONE
+            }
         }
         if (::quickActionsPanel.isInitialized) {
             quickActionsPanel.visibility = if (activeMode == MODE_DETERMINED) View.VISIBLE else View.GONE
         }
-        if (::pomodoroCheck.isInitialized) pomodoroCheck.isChecked = activeMode == MODE_STUDY
+        if (::pomodoroCheck.isInitialized && pomodoroCheck.isChecked != pomodoroForMode) {
+            pomodoroCheck.isChecked = pomodoroForMode
+        }
+        if (::blockOptionsStatus.isInitialized) updateBlockOptionsStatus()
         if (::timerRing.isInitialized) timerRing.isRestPhase = false
     }
 
@@ -960,7 +1173,10 @@ appsCardView.addView(appsCountLabel)
         if (mode !in setOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)) return
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
         activeMode = mode
-        if (::pomodoroCheck.isInitialized) pomodoroCheck.isChecked = mode == MODE_STUDY
+        if (::pomodoroCheck.isInitialized) {
+            pomodoroCheck.isChecked = mode == MODE_STUDY ||
+                (mode == MODE_DETERMINED && ::blockPomodoroSwitch.isInitialized && blockPomodoroSwitch.isChecked)
+        }
         prefs.edit().putString(KEY_MODE, mode).apply()
         updateModeInfo()
         updateModeChoiceButtons()
@@ -1079,7 +1295,12 @@ appsCardView.addView(appsCountLabel)
                 .show()
             return
         }
-        val pomodoro = activeMode == MODE_STUDY && pomodoroCheck.isChecked
+        val pomodoro = FocusModePolicy.shouldUsePomodoro(
+            sessionMode = activeMode,
+            pomodoroEnabled = pomodoroCheck.isChecked,
+            blockModePomodoroEnabled = activeMode == MODE_DETERMINED &&
+                ::blockPomodoroSwitch.isInitialized && blockPomodoroSwitch.isChecked
+        )
         val focusMinutes = if (pomodoro) {
             pomoFocusInput.text.toString().trim().toIntOrNull()
         } else null
@@ -1131,11 +1352,53 @@ appsCardView.addView(appsCountLabel)
             .putInt(KEY_POMODORO_ROUNDS, if (pomodoro) rounds else prefs.getInt(KEY_POMODORO_ROUNDS, 4))
             .putInt(KEY_POMODORO_CURRENT_ROUND, 1)
             .putBoolean(KEY_POMODORO_IS_BREAK, false)
+            .putBoolean(KEY_BLOCK_APPS_ENABLED, activeMode == MODE_STRICT ||
+                (activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked))
+            .putBoolean(KEY_BLOCK_WEBSITES_ENABLED, activeMode == MODE_DETERMINED && blockSitesSwitch.isChecked)
+            .putBoolean(KEY_BLOCK_POMODORO_ENABLED, activeMode == MODE_DETERMINED && blockPomodoroSwitch.isChecked)
             .apply()
+
+        if (activeMode == MODE_DETERMINED && blockSitesSwitch.isChecked) {
+            val domainCount = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.size ?: 0
+            val vpnReady = prefs.getBoolean(KEY_VPN_ACTIVE, false)
+            if (!FocusModePolicy.websitesReady(true, domainCount, vpnReady)) {
+                AlertDialog.Builder(this)
+                    .setTitle("حظر المواقع غير جاهز")
+                    .setMessage(
+                        if (domainCount == 0) "أضف نطاقاً واحداً على الأقل من شاشة حظر المواقع، ثم ارجع لتشغيل الجلسة."
+                        else "قائمة المواقع جاهزة، لكن VPN المحلي متوقف. فعّل حظر المواقع من شاشة المواقع أولاً."
+                    )
+                    .setPositiveButton("إدارة المواقع") { _, _ ->
+                        startActivity(Intent(this, WebsiteBlockerActivity::class.java))
+                    }
+                    .setNegativeButton("إلغاء", null)
+                    .show()
+                return
+            }
+        }
+        if (activeMode == MODE_DETERMINED && blockNotificationsSwitch.isChecked &&
+            !hasNotificationListenerAccess()
+        ) {
+            AlertDialog.Builder(this)
+                .setTitle("إذن الإشعارات مطلوب")
+                .setMessage("فعّل إذن الوصول إلى الإشعارات من Android ثم ارجع لتشغيل جلسة الحظر.")
+                .setPositiveButton("فتح الإعدادات") { _, _ ->
+                    try {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                    }
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+            return
+        }
 
         val accessibilityEnabled = isAccessibilityBlockingEnabled()
         val accessibilityConnected = prefs.getBoolean("accessibility_service_connected", false)
-        if (activeMode != MODE_STUDY && (!accessibilityEnabled || !accessibilityConnected)) {
+        val appBlockingRequired = activeMode == MODE_STRICT ||
+            (activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked)
+        if (appBlockingRequired && (!accessibilityEnabled || !accessibilityConnected)) {
             val reason = if (!accessibilityEnabled) {
                 "لم يتم منح إذن إمكانية الوصول. فعّل خدمة FocusGate من إعدادات Android، ثم ارجع إلى التطبيق."
             } else {
@@ -1148,7 +1411,7 @@ appsCardView.addView(appsCountLabel)
                 .setNegativeButton("ليس الآن", null)
                 .show()
             return
-        } else if (activeMode == MODE_DETERMINED && selectedPackages.isEmpty()) {
+        } else if (activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked && selectedPackages.isEmpty()) {
             val emptyListMessage = if (isBlockListMode()) {
                 "قائمة الحظر فارغة؛ لن يُحظر أي تطبيق عادي في هذه الجلسة."
             } else {
@@ -1474,7 +1737,13 @@ appsCardView.addView(appsCountLabel)
             prefs.getBoolean(KEY_POMODORO_ENABLED, false).toString(),
             prefs.getInt(KEY_POMODORO_FOCUS, 25).toString(),
             prefs.getInt(KEY_POMODORO_BREAK, 5).toString(),
-            prefs.getInt(KEY_POMODORO_ROUNDS, 4).toString()
+            prefs.getInt(KEY_POMODORO_ROUNDS, 4).toString(),
+            prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true).toString(),
+            prefs.getBoolean(KEY_BLOCK_WEBSITES_ENABLED, false).toString(),
+            prefs.getBoolean(KEY_BLOCK_POMODORO_ENABLED, false).toString(),
+            prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false).toString(),
+            (prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet()) ?: emptySet()).sorted().joinToString(","),
+            prefs.getBoolean(KEY_VPN_ACTIVE, false).toString()
         ).joinToString("|")
     }
 
@@ -1522,6 +1791,13 @@ appsCardView.addView(appsCountLabel)
         private const val KEY_POMODORO_ROUNDS = "pomodoro_rounds"
         private const val KEY_POMODORO_CURRENT_ROUND = "pomodoro_current_round"
         private const val KEY_POMODORO_IS_BREAK = "pomodoro_is_break"
+        private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
+        private const val KEY_BLOCK_WEBSITES_ENABLED = "block_websites_in_session"
+        private const val KEY_BLOCK_POMODORO_ENABLED = "block_pomodoro_enabled"
+        private const val KEY_FILTER_NOTIFICATIONS = "mute_blocked_app_notifications"
+        private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
+        private const val KEY_VPN_ACTIVE = "site_vpn_active"
+        private const val KEY_USAGE_LIMITS_ENABLED = "usage_limits_enabled"
         private const val PHASE_BOUNDARY_RETRY_MS = 750L
         private const val MAX_PHASE_BOUNDARY_RETRIES = 6
         private const val COMPLETION_CHANNEL = "focus_session_complete_audio_v2"
