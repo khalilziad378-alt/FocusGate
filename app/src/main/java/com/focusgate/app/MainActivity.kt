@@ -1313,7 +1313,9 @@ appsCardView.addView(appsCountLabel)
                     COMPLETION_CHANNEL,
                     "انتهاء جلسة التركيز",
                     android.app.NotificationManager.IMPORTANCE_DEFAULT
-                )
+                ).apply {
+                    setSound(null, null)
+                }
             )
         }
         val openIntent = Intent(this, MainActivity::class.java)
@@ -1522,7 +1524,7 @@ appsCardView.addView(appsCountLabel)
         private const val KEY_POMODORO_IS_BREAK = "pomodoro_is_break"
         private const val PHASE_BOUNDARY_RETRY_MS = 750L
         private const val MAX_PHASE_BOUNDARY_RETRIES = 6
-        private const val COMPLETION_CHANNEL = "focus_session_complete"
+        private const val COMPLETION_CHANNEL = "focus_session_complete_audio_v2"
         private const val COMPLETION_NOTIFICATION_ID = 4109
     }
 }
