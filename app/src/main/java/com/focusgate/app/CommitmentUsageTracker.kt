@@ -31,6 +31,11 @@ internal class CommitmentUsageTracker {
     fun stop(nowElapsedMs: Long): CommitmentUsageDelta? = switchTo(null, nowElapsedMs)
 
     fun activePackage(): String? = activePackage
+
+    fun reset() {
+        activePackage = null
+        lastCheckpointElapsedMs = 0L
+    }
 }
 
 internal object CommitmentUsagePolicy {
