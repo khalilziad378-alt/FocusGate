@@ -10,22 +10,25 @@ import android.provider.Settings
 /**
  * Centralized, fail-closed readiness checks for services required by a session.
  *
- * Android exposes whether an Accessibility service is enabled, but not a reliable
- * public API that proves its callback connection is currently alive. A short-lived
- * elapsed-realtime heartbeat closes the gap left by a persisted Boolean after process
- * death. The boot count prevents a timestamp from a previous boot being reused.
+ * The heartbeat is deliberately process-local: services and activities run in the
+ * same app process by default. Process death resets this state automatically, so a
+ * persisted "connected" Boolean can never make a dead service look ready. Only
+ * lifecycle transitions are persisted; periodic heartbeats do not write to disk.
  */
 object FocusServiceReadiness {
-    const val PREFS_NAME = "focusgate_settings"
     const val HEARTBEAT_INTERVAL_MS = 2_000L
     const val HEARTBEAT_MAX_AGE_MS = 6_000L
-
+    private const val PREFS_NAME = "focusgate_settings"
     private const val KEY_ACCESSIBILITY_CONNECTED = "accessibility_service_connected"
-    private const val KEY_ACCESSIBILITY_HEARTBEAT = "accessibility_service_heartbeat_elapsed"
-    private const val KEY_ACCESSIBILITY_BOOT_COUNT = "accessibility_service_heartbeat_boot_count"
     private const val KEY_VPN_ACTIVE = "site_vpn_active"
-    private const val KEY_VPN_HEARTBEAT = "site_vpn_heartbeat_elapsed"
-    private const val KEY_VPN_BOOT_COUNT = "site_vpn_heartbeat_boot_count"
+
+    @Volatile private var accessibilityConnectionActive = false
+    @Volatile private var accessibilityHeartbeatElapsed = 0L
+    @Volatile private var accessibilityBootCount = -1
+
+    @Volatile private var vpnActive = false
+    @Volatile private var vpnHeartbeatElapsed = 0L
+    @Volatile private var vpnBootCount = -1
 
     fun isAccessibilityEnabled(context: Context): Boolean {
         val enabledServices = Settings.Secure.getString(
@@ -38,31 +41,27 @@ object FocusServiceReadiness {
         }
     }
 
-    fun isAccessibilityConnected(context: Context): Boolean {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getBoolean(KEY_ACCESSIBILITY_CONNECTED, false) &&
+    fun isAccessibilityConnected(context: Context): Boolean =
+        accessibilityConnectionActive &&
             isHeartbeatFresh(
-                prefs.getLong(KEY_ACCESSIBILITY_HEARTBEAT, 0L),
-                prefs.getInt(KEY_ACCESSIBILITY_BOOT_COUNT, -1),
+                accessibilityHeartbeatElapsed,
+                accessibilityBootCount,
                 SystemClock.elapsedRealtime(),
                 currentBootCount(context)
             )
-    }
 
     fun isAccessibilityReady(context: Context): Boolean =
         isAccessibilityEnabled(context) && isAccessibilityConnected(context)
 
-    fun isVpnReady(context: Context): Boolean {
-        if (VpnService.prepare(context) != null) return false
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getBoolean(KEY_VPN_ACTIVE, false) &&
+    fun isVpnReady(context: Context): Boolean =
+        VpnService.prepare(context) == null &&
+            vpnActive &&
             isHeartbeatFresh(
-                prefs.getLong(KEY_VPN_HEARTBEAT, 0L),
-                prefs.getInt(KEY_VPN_BOOT_COUNT, -1),
+                vpnHeartbeatElapsed,
+                vpnBootCount,
                 SystemClock.elapsedRealtime(),
                 currentBootCount(context)
             )
-    }
 
     fun isDeviceAdminActive(context: Context): Boolean {
         val manager = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
@@ -71,64 +70,59 @@ object FocusServiceReadiness {
     }
 
     fun markAccessibilityConnected(context: Context) {
-        val app = context.applicationContext
-        app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        accessibilityConnectionActive = true
+        accessibilityHeartbeatElapsed = SystemClock.elapsedRealtime()
+        accessibilityBootCount = currentBootCount(context)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ACCESSIBILITY_CONNECTED, true)
-            .putLong(KEY_ACCESSIBILITY_HEARTBEAT, SystemClock.elapsedRealtime())
-            .putInt(KEY_ACCESSIBILITY_BOOT_COUNT, currentBootCount(app))
             .apply()
     }
 
     fun refreshAccessibilityHeartbeat(context: Context) {
-        val app = context.applicationContext
-        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_ACCESSIBILITY_CONNECTED, false)) return
-        prefs.edit()
-            .putLong(KEY_ACCESSIBILITY_HEARTBEAT, SystemClock.elapsedRealtime())
-            .putInt(KEY_ACCESSIBILITY_BOOT_COUNT, currentBootCount(app))
-            .apply()
+        if (!accessibilityConnectionActive) return
+        accessibilityHeartbeatElapsed = SystemClock.elapsedRealtime()
+        accessibilityBootCount = currentBootCount(context)
     }
 
     fun markAccessibilityDisconnected(context: Context) {
+        accessibilityConnectionActive = false
+        accessibilityHeartbeatElapsed = 0L
+        accessibilityBootCount = -1
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ACCESSIBILITY_CONNECTED, false)
-            .remove(KEY_ACCESSIBILITY_HEARTBEAT)
-            .remove(KEY_ACCESSIBILITY_BOOT_COUNT)
             .apply()
     }
 
     fun markVpnStarting(context: Context) {
+        vpnActive = false
+        vpnHeartbeatElapsed = 0L
+        vpnBootCount = -1
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, false)
-            .remove(KEY_VPN_HEARTBEAT)
-            .remove(KEY_VPN_BOOT_COUNT)
             .apply()
     }
 
     fun markVpnActive(context: Context) {
-        val app = context.applicationContext
-        app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        vpnActive = true
+        vpnHeartbeatElapsed = SystemClock.elapsedRealtime()
+        vpnBootCount = currentBootCount(context)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, true)
-            .putLong(KEY_VPN_HEARTBEAT, SystemClock.elapsedRealtime())
-            .putInt(KEY_VPN_BOOT_COUNT, currentBootCount(app))
             .apply()
     }
 
     fun refreshVpnHeartbeat(context: Context) {
-        val app = context.applicationContext
-        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_VPN_ACTIVE, false)) return
-        prefs.edit()
-            .putLong(KEY_VPN_HEARTBEAT, SystemClock.elapsedRealtime())
-            .putInt(KEY_VPN_BOOT_COUNT, currentBootCount(app))
-            .apply()
+        if (!vpnActive) return
+        vpnHeartbeatElapsed = SystemClock.elapsedRealtime()
+        vpnBootCount = currentBootCount(context)
     }
 
     fun markVpnStopped(context: Context) {
+        vpnActive = false
+        vpnHeartbeatElapsed = 0L
+        vpnBootCount = -1
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, false)
-            .remove(KEY_VPN_HEARTBEAT)
-            .remove(KEY_VPN_BOOT_COUNT)
             .apply()
     }
 
