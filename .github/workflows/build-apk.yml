@@ -33,7 +33,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: '8.14.9'
+          gradle-version: '9.5.0'
 
       - name: Locate and install Android SDK packages
         run: |
@@ -44,10 +44,25 @@ jobs:
           fi
           echo "Using $SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;36.0.0"
 
       - name: Build debug APK and lint debug and release variants
         run: gradle --no-daemon assembleDebug lintDebug lintRelease
+
+      - name: Verify Release R8 supports Kotlin metadata
+        shell: bash
+        run: |
+          set -o pipefail
+          output="$(gradle --no-daemon :app:minifyReleaseWithR8 2>&1)" || {
+            printf '%s\\n' "$output"
+            exit 1
+          }
+          printf '%s\\n' "$output"
+          if grep -Fq "An error occurred when parsing kotlin metadata" <<< "$output"; then
+            echo "ERROR: Bundled R8 cannot safely parse the Kotlin metadata used by FocusGate."
+            exit 1
+          fi
+          echo "Verified: Release R8 parsed Kotlin metadata without compatibility warnings."
 
       - name: Verify unsigned Release APK and AAB are rejected
         shell: bash
