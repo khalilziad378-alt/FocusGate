@@ -31,6 +31,7 @@ class ScheduledStartActivity : Activity() {
     private var vpnStartAccepted = false
     private var startHandled = false
     private val vpnStartupHandler = Handler(Looper.getMainLooper())
+    private var accessibilityStartupCheck: Runnable? = null
     private var vpnStartupCheck: Runnable? = null
     private var dark = true
     private val bg get() = FocusPalette.background(dark)
@@ -60,6 +61,8 @@ class ScheduledStartActivity : Activity() {
     }
 
     override fun onDestroy() {
+        accessibilityStartupCheck?.let(vpnStartupHandler::removeCallbacks)
+        accessibilityStartupCheck = null
         vpnStartupCheck?.let(vpnStartupHandler::removeCallbacks)
         vpnStartupCheck = null
         super.onDestroy()
@@ -302,26 +305,13 @@ class ScheduledStartActivity : Activity() {
             return
         }
         if (requiresAppBlocking(item) && !FocusServiceReadiness.isAccessibilityReady(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("حظر التطبيقات غير مفعّل")
-                .setMessage(
-                    if (!FocusServiceReadiness.isAccessibilityEnabled(this)) {
-                        "يحتاج هذا الملف إلى تفعيل خدمة إمكانية الوصول في Android."
-                    } else {
-                        "الإذن مفعّل، لكن خدمة FocusGate لم تؤكد اتصالًا حيًا بعد. انتظر قليلًا ثم أعد المحاولة، وتحقق من إعدادات البطارية إذا استمر الانقطاع."
-                    } + " لن تبدأ الجلسة قبل التأكد من جاهزية الحظر."
-                )
-                .setPositiveButton("فتح إعدادات الحظر") { _, _ ->
-                    checkingAccessibilitySettings = true
-                    try {
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    } catch (_: Exception) {
-                        checkingAccessibilitySettings = false
-                        showCannotBlockDialog()
-                    }
-                }
-                .setNegativeButton("إلغاء") { _, _ -> finish() }
-                .show()
+            if (FocusServiceReadiness.isAccessibilityEnabled(this)) {
+                // The OS has enabled the service but may still be reconnecting it.
+                // Give onServiceConnected a short bounded window before refusing.
+                waitForAccessibilityStartup()
+            } else {
+                showAccessibilitySettingsDialog()
+            }
             return
         }
         requestNotificationAccessIfNeeded(item)
@@ -359,11 +349,7 @@ class ScheduledStartActivity : Activity() {
         val item = profile ?: return
         if (checkingAccessibilitySettings) {
             checkingAccessibilitySettings = false
-            if (!requiresAppBlocking(item) || FocusServiceReadiness.isAccessibilityReady(this)) {
-                requestNotificationAccessIfNeeded(item)
-            } else {
-                showCannotBlockDialog()
-            }
+            waitForAccessibilityStartup()
         } else if (checkingNotificationSettings) {
             checkingNotificationSettings = false
             if (hasNotificationListenerAccess()) {
@@ -413,16 +399,79 @@ class ScheduledStartActivity : Activity() {
             .show()
     }
 
+    private fun showAccessibilitySettingsDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("حظر التطبيقات غير مفعّل")
+            .setMessage(
+                "يحتاج هذا الملف إلى تفعيل خدمة إمكانية الوصول في Android. " +
+                    "لن تبدأ الجلسة قبل التأكد من اتصال الخدمة فعليًا."
+            )
+            .setPositiveButton("فتح إعدادات الحظر") { _, _ ->
+                checkingAccessibilitySettings = true
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: Exception) {
+                    checkingAccessibilitySettings = false
+                    showCannotBlockDialog()
+                }
+            }
+            .setNegativeButton("إلغاء") { _, _ -> finish() }
+            .show()
+    }
+
+    private fun waitForAccessibilityStartup() {
+        if (!ensureRuntimeEnabled()) return
+        val item = profile ?: return finish()
+        accessibilityStartupCheck?.let(vpnStartupHandler::removeCallbacks)
+        var attempts = 0
+        val check = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed) {
+                    accessibilityStartupCheck = null
+                    return
+                }
+                if (!ensureRuntimeEnabled()) {
+                    accessibilityStartupCheck = null
+                    return
+                }
+                if (!requiresAppBlocking(item) || FocusServiceReadiness.isAccessibilityReady(this@ScheduledStartActivity)) {
+                    accessibilityStartupCheck = null
+                    requestNotificationAccessIfNeeded(item)
+                    return
+                }
+                attempts += 1
+                if (attempts >= 20) {
+                    accessibilityStartupCheck = null
+                    showCannotBlockDialog()
+                } else {
+                    vpnStartupHandler.postDelayed(this, 250L)
+                }
+            }
+        }
+        accessibilityStartupCheck = check
+        vpnStartupHandler.post(check)
+    }
+
     private fun showCannotBlockDialog() {
         val message = if (!FocusServiceReadiness.isAccessibilityEnabled(this)) {
             "لم يتم تفعيل خدمة إمكانية الوصول. لم تبدأ الجلسة حتى لا يظهر لك أن التطبيقات محظورة وهي ليست كذلك."
         } else {
-            "خدمة إمكانية الوصول مفعّلة، لكن اتصالها غير مؤكد حاليًا. لم تبدأ الجلسة حتى لا يظهر لك أن التطبيقات محظورة وهي ليست كذلك."
+            "خدمة إمكانية الوصول مفعّلة، لكن اتصالها لم يتأكد خلال المهلة. لم تبدأ الجلسة حتى لا يظهر لك أن التطبيقات محظورة وهي ليست كذلك."
         }
         AlertDialog.Builder(this)
             .setTitle("خدمة حظر التطبيقات غير جاهزة")
             .setMessage(message)
-            .setPositiveButton("إغلاق") { _, _ -> finish() }
+            .setPositiveButton("إعادة المحاولة") { _, _ -> ensureRequiredPermissions() }
+            .setNegativeButton("فتح الإعدادات") { _, _ ->
+                checkingAccessibilitySettings = true
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: Exception) {
+                    checkingAccessibilitySettings = false
+                    finish()
+                }
+            }
+            .setOnCancelListener { finish() }
             .show()
     }
 
