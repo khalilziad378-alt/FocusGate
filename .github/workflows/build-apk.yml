@@ -49,6 +49,33 @@ jobs:
       - name: Build debug APK and lint debug and release variants
         run: gradle --no-daemon assembleDebug lintDebug lintRelease
 
+      - name: Verify unsigned Release APK and AAB are rejected
+        shell: bash
+        run: |
+          verify_unsigned_release_is_blocked() {
+            local task="$1"
+            local output
+            local status=0
+
+            output="$(gradle --no-daemon "$task" 2>&1)" || status=$?
+            printf '%s\\n' "$output"
+
+            if [ "$status" -eq 0 ]; then
+              echo "ERROR: $task succeeded without the private release signing key."
+              return 1
+            fi
+
+            if ! grep -Fq "Refusing to package a Release APK/AAB without the private FocusGate signing key." <<< "$output"; then
+              echo "ERROR: $task failed for an unexpected reason; the signing guard was not verified."
+              return 1
+            fi
+
+            echo "Verified: $task is blocked without the private release signing key."
+          }
+
+          verify_unsigned_release_is_blocked assembleRelease
+          verify_unsigned_release_is_blocked bundleRelease
+
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
