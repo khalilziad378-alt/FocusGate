@@ -511,7 +511,7 @@ class ScheduledStartActivity : Activity() {
                     vpnStartupCheck = null
                     return
                 }
-                if (FocusServiceReadiness.isVpnReady(this)) {
+                if (FocusServiceReadiness.isVpnReady(this@ScheduledStartActivity)) {
                     vpnStartupCheck = null
                     vpnStartAccepted = true
                     startScheduledSession()
