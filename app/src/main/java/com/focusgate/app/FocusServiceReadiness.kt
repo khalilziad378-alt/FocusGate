@@ -24,11 +24,9 @@ object FocusServiceReadiness {
 
     @Volatile private var accessibilityConnectionActive = false
     @Volatile private var accessibilityHeartbeatElapsed = 0L
-    @Volatile private var accessibilityBootCount = -1
 
     @Volatile private var vpnActive = false
     @Volatile private var vpnHeartbeatElapsed = 0L
-    @Volatile private var vpnBootCount = -1
 
     fun isAccessibilityEnabled(context: Context): Boolean {
         val enabledServices = Settings.Secure.getString(
@@ -43,12 +41,7 @@ object FocusServiceReadiness {
 
     fun isAccessibilityConnected(context: Context): Boolean =
         accessibilityConnectionActive &&
-            isHeartbeatFresh(
-                accessibilityHeartbeatElapsed,
-                accessibilityBootCount,
-                SystemClock.elapsedRealtime(),
-                currentBootCount(context)
-            )
+            isHeartbeatFresh(accessibilityHeartbeatElapsed, SystemClock.elapsedRealtime())
 
     fun isAccessibilityReady(context: Context): Boolean =
         isAccessibilityEnabled(context) && isAccessibilityConnected(context)
@@ -56,12 +49,7 @@ object FocusServiceReadiness {
     fun isVpnReady(context: Context): Boolean =
         VpnService.prepare(context) == null &&
             vpnActive &&
-            isHeartbeatFresh(
-                vpnHeartbeatElapsed,
-                vpnBootCount,
-                SystemClock.elapsedRealtime(),
-                currentBootCount(context)
-            )
+            isHeartbeatFresh(vpnHeartbeatElapsed, SystemClock.elapsedRealtime())
 
     fun isDeviceAdminActive(context: Context): Boolean {
         val manager = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
@@ -72,7 +60,6 @@ object FocusServiceReadiness {
     fun markAccessibilityConnected(context: Context) {
         accessibilityConnectionActive = true
         accessibilityHeartbeatElapsed = SystemClock.elapsedRealtime()
-        accessibilityBootCount = currentBootCount(context)
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ACCESSIBILITY_CONNECTED, true)
             .apply()
@@ -87,7 +74,6 @@ object FocusServiceReadiness {
     fun markAccessibilityDisconnected(context: Context) {
         accessibilityConnectionActive = false
         accessibilityHeartbeatElapsed = 0L
-        accessibilityBootCount = -1
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ACCESSIBILITY_CONNECTED, false)
             .apply()
@@ -96,7 +82,6 @@ object FocusServiceReadiness {
     fun markVpnStarting(context: Context) {
         vpnActive = false
         vpnHeartbeatElapsed = 0L
-        vpnBootCount = -1
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, false)
             .apply()
@@ -105,7 +90,6 @@ object FocusServiceReadiness {
     fun markVpnActive(context: Context) {
         vpnActive = true
         vpnHeartbeatElapsed = SystemClock.elapsedRealtime()
-        vpnBootCount = currentBootCount(context)
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, true)
             .apply()
@@ -126,20 +110,8 @@ object FocusServiceReadiness {
             .apply()
     }
 
-    internal fun isHeartbeatFresh(
-        heartbeatElapsed: Long,
-        heartbeatBootCount: Int,
-        nowElapsed: Long,
-        currentBootCount: Int
-    ): Boolean {
+    internal fun isHeartbeatFresh(heartbeatElapsed: Long, nowElapsed: Long): Boolean {
         if (heartbeatElapsed <= 0L || nowElapsed < heartbeatElapsed) return false
-        if (heartbeatBootCount != currentBootCount) return false
         return nowElapsed - heartbeatElapsed <= HEARTBEAT_MAX_AGE_MS
-    }
-
-    private fun currentBootCount(context: Context): Int = try {
-        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
-    } catch (_: Exception) {
-        -1
     }
 }
