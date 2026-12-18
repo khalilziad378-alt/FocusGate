@@ -41,7 +41,7 @@ object FocusServiceReadiness {
 
     fun isAccessibilityConnected(context: Context): Boolean =
         accessibilityConnectionActive &&
-            isHeartbeatFresh(accessibilityHeartbeatElapsed, SystemClock.elapsedRealtime())
+            isHeartbeatFresh(accessibilityHeartbeatElapsed, SystemClock.uptimeMillis())
 
     fun isAccessibilityReady(context: Context): Boolean =
         isAccessibilityEnabled(context) && isAccessibilityConnected(context)
@@ -49,7 +49,7 @@ object FocusServiceReadiness {
     fun isVpnReady(context: Context): Boolean =
         VpnService.prepare(context) == null &&
             vpnActive &&
-            isHeartbeatFresh(vpnHeartbeatElapsed, SystemClock.elapsedRealtime())
+            isHeartbeatFresh(vpnHeartbeatElapsed, SystemClock.uptimeMillis())
 
     fun isDeviceAdminActive(context: Context): Boolean {
         val manager = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
@@ -59,7 +59,7 @@ object FocusServiceReadiness {
 
     fun markAccessibilityConnected(context: Context) {
         accessibilityConnectionActive = true
-        accessibilityHeartbeatElapsed = SystemClock.elapsedRealtime()
+        accessibilityHeartbeatElapsed = SystemClock.uptimeMillis()
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ACCESSIBILITY_CONNECTED, true)
             .apply()
@@ -67,7 +67,7 @@ object FocusServiceReadiness {
 
     fun refreshAccessibilityHeartbeat(context: Context) {
         if (!accessibilityConnectionActive) return
-        accessibilityHeartbeatElapsed = SystemClock.elapsedRealtime()
+        accessibilityHeartbeatElapsed = SystemClock.uptimeMillis()
     }
 
     fun markAccessibilityDisconnected(context: Context) {
@@ -88,7 +88,7 @@ object FocusServiceReadiness {
 
     fun markVpnActive(context: Context) {
         vpnActive = true
-        vpnHeartbeatElapsed = SystemClock.elapsedRealtime()
+        vpnHeartbeatElapsed = SystemClock.uptimeMillis()
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, true)
             .apply()
@@ -96,7 +96,7 @@ object FocusServiceReadiness {
 
     fun refreshVpnHeartbeat(context: Context) {
         if (!vpnActive) return
-        vpnHeartbeatElapsed = SystemClock.elapsedRealtime()
+        vpnHeartbeatElapsed = SystemClock.uptimeMillis()
     }
 
     fun markVpnStopped(context: Context) {
