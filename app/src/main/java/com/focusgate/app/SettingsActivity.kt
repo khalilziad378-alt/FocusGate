@@ -137,7 +137,7 @@ class SettingsActivity : Activity() {
         }
         var changingRuntimeSwitch = false
         val runtimeHelp = TextView(this).apply {
-            text = "عند الإيقاف تنتهي الجلسة ويتوقف VPN والأصوات والمواعيد. إعداداتك تبقى محفوظة."
+            text = "عند الإيقاف تنتهي الجلسة ويتوقف VPN والأصوات والمواعيد، ولا تبدأ جلسات جديدة حتى تعيد تشغيل الخدمات. إعداداتك تبقى محفوظة."
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(4))

@@ -845,7 +845,13 @@ class MainActivity : Activity() {
         blockPermissionButton = Button(this).apply {
             styleButton(this, false)
             textSize = 12f
-            setOnClickListener { showAccessibilitySetupDialog() }
+            setOnClickListener {
+                if (!FocusRuntimeManager.isEnabled(this@MainActivity)) {
+                    startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                } else {
+                    showAccessibilitySetupDialog()
+                }
+            }
         }
         appsCardView.addView(blockPermissionButton, matchHeight(44))
         appsCountLabel = TextView(this).apply {
@@ -1283,19 +1289,25 @@ appsCardView.addView(appsCountLabel)
         if (!::blockPermissionLabel.isInitialized || !::blockPermissionButton.isInitialized) return
         val enabled = isAccessibilityBlockingEnabled()
         val connected = FocusServiceReadiness.isAccessibilityReady(this)
-        blockPermissionLabel.text = if (enabled && connected) {
-            if (isBlockListMode()) {
-                "حالة الحظر: الخدمة متصلة — سيتم إرجاع التطبيقات المحددة إلى الشاشة الرئيسية."
-            } else {
-                "حالة الحظر: الخدمة متصلة — سيتم إرجاع التطبيقات غير المحددة إلى الشاشة الرئيسية."
+        val runtimeEnabled = FocusRuntimeManager.isEnabled(this)
+        blockPermissionLabel.text = when {
+            !runtimeEnabled ->
+                "خدمات FocusGate متوقفة. شغّلها من الإعدادات قبل بدء جلسة تتضمن حظر التطبيقات."
+            enabled && connected -> {
+                if (isBlockListMode()) {
+                    "حالة الحظر: الخدمة متصلة — سيتم إرجاع التطبيقات المحددة إلى الشاشة الرئيسية."
+                } else {
+                    "حالة الحظر: الخدمة متصلة — سيتم إرجاع التطبيقات غير المحددة إلى الشاشة الرئيسية."
+                }
             }
-        } else if (enabled) {
-            "الإذن مفعّل، لكن خدمة الحظر لم تتصل بعد. افتح FocusGate مجددًا وتحقق من عدم تقييد التطبيق في إعدادات البطارية."
-        } else {
-            "إذن الحظر غير ممنوح — الجلسة ستعمل كمؤقت فقط. راجع إعدادات إمكانية الوصول لإكمال التفعيل."
+            enabled ->
+                "الإذن مفعّل، لكن خدمة الحظر لم تؤكد اتصالها بعد. افتح FocusGate مجددًا وتحقق من عدم تقييد التطبيق في إعدادات البطارية."
+            else ->
+                "إذن الحظر غير ممنوح — الجلسة ستعمل كمؤقت فقط. راجع إعدادات إمكانية الوصول لإكمال التفعيل."
         }
         // Keep a review action available after denial, failed setup, or later revocation.
-        blockPermissionButton.text = "مراجعة إعدادات الحظر"
+        blockPermissionButton.text =
+            if (runtimeEnabled) "مراجعة إعدادات الحظر" else "فتح إعدادات التطبيق"
     }
 
     private fun showAccessibilitySetupDialog() {
