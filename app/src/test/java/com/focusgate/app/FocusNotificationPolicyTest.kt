@@ -88,7 +88,7 @@ class FocusNotificationPolicyTest {
                 active = true,
                 packageName = "com.example.social",
                 blockSelected = true,
-                notificationCategory = Notification.CATEGORY_MISSED_CALL
+                notificationCategory = "missed_call"
             )
         )
     }

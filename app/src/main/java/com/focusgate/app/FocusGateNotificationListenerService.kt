@@ -13,6 +13,8 @@ import android.service.notification.StatusBarNotification
  */
 internal object FocusNotificationPolicy {
     private const val MAX_SNOOZE_RECHECK_MS = 60_000L
+    // Stable category value: CATEGORY_MISSED_CALL was added in API 31,
+    // while this app supports Android 10 (API 29).
 
     /**
      * Recheck a snoozed notification at least once per minute. If the user ends
@@ -35,7 +37,7 @@ internal object FocusNotificationPolicy {
         if (!enabled || !sessionActive || packageName.isNullOrBlank()) return false
         if (notificationCategory == Notification.CATEGORY_ALARM ||
             notificationCategory == Notification.CATEGORY_CALL ||
-            notificationCategory == Notification.CATEGORY_MISSED_CALL
+            notificationCategory == "missed_call"
         ) return false
         return FocusBlockPolicy.shouldBlockFromSelection(
             packageName = packageName,
