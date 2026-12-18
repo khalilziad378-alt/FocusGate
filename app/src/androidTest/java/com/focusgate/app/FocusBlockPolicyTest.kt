@@ -142,21 +142,16 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun defaultAlarmClockHandlersRemainAvailableInCommitmentMode() {
+    fun resolvedAlarmClockHandlersRemainAvailableInCommitmentMode() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val alarmActions = listOf(
             AlarmClock.ACTION_SHOW_ALARMS,
             AlarmClock.ACTION_SET_ALARM
         )
-        val alarmPackages = alarmActions
-            .flatMap { action ->
-                context.packageManager.queryIntentActivities(
-                    Intent(action),
-                    PackageManager.MATCH_DEFAULT_ONLY
-                )
-            }
-            .mapNotNull { it.activityInfo?.packageName }
-            .toSet()
+        val alarmPackages = alarmActions.mapNotNull { action ->
+            context.packageManager.resolveActivity(Intent(action), 0)
+                ?.activityInfo?.packageName
+        }.toSet()
 
         val essential = EssentialAppPackages.resolve(context)
         val allowed = CommitmentAllowedPackages.resolve(context)

@@ -2,7 +2,6 @@ package com.focusgate.app
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
@@ -20,22 +19,11 @@ object EssentialAppPackages {
             }
         }
 
-        fun addResolvedPackages(intent: Intent) {
-            try {
-                context.packageManager.queryIntentActivities(
-                    intent,
-                    PackageManager.MATCH_DEFAULT_ONLY
-                ).forEach { resolved ->
-                    resolved.activityInfo?.packageName?.let(packages::add)
-                }
-            } catch (_: Exception) {
-                // Keep other essential destinations if alarm discovery is unavailable.
-            }
-        }
-
         addResolvedPackage(Intent(Settings.ACTION_SETTINGS))
-        addResolvedPackages(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-        addResolvedPackages(Intent(AlarmClock.ACTION_SET_ALARM))
+        // Only the system-resolved handler is essential. Do not trust every
+        // third-party app that happens to register an alarm-related intent filter.
+        addResolvedPackage(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        addResolvedPackage(Intent(AlarmClock.ACTION_SET_ALARM))
         addResolvedPackage(Intent(Intent.ACTION_DIAL))
         addResolvedPackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
 
