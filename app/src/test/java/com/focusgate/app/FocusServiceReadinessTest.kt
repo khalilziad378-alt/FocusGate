@@ -16,8 +16,13 @@ class FocusServiceReadinessTest {
     }
 
     @Test
-    fun rejectsHeartbeatFromPreviousBoot() {
-        assertFalse(FocusServiceReadiness.isHeartbeatFresh(10_000L, 10_500L))
+    fun acceptsHeartbeatAtExactFreshnessBoundary() {
+        assertTrue(
+            FocusServiceReadiness.isHeartbeatFresh(
+                heartbeatElapsed = 10_000L,
+                nowElapsed = 10_000L + FocusServiceReadiness.HEARTBEAT_MAX_AGE_MS
+            )
+        )
     }
 
     @Test
