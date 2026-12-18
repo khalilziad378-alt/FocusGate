@@ -287,34 +287,13 @@ class FocusStatsActivity : Activity() {
         })
     }
 
-    private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(15), dp(14), dp(15), dp(14))
-        background = GradientDrawable().apply {
-            setColor(surface)
-            cornerRadius = dp(17).toFloat()
-            setStroke(dp(1), border)
-        }
-        val lp = LinearLayout.LayoutParams(-1, -2)
-        lp.bottomMargin = dp(12)
-        layoutParams = lp
-    }
+    private fun card() = FocusUiComponents.card(this, dark, cornerRadiusDp = 17, elevationDp = 0)
 
     private fun button(label: String, primary: Boolean, action: () -> Unit) =
         Button(this).apply {
             text = label
-            isAllCaps = false
             textSize = 12f
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (primary) FocusPalette.primaryButtonGradient(dark) else FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
-            }
-            stateListAnimator = null
-            setPadding(dp(10), dp(5), dp(10), dp(5))
+            FocusUiComponents.styleButton(this@FocusStatsActivity, this, dark, primary, 10, 5)
             setOnClickListener { action() }
         }
 

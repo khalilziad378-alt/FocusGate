@@ -599,18 +599,8 @@ class FocusProfilesActivity : Activity() {
     private fun button(label: String, primary: Boolean, action: () -> Unit) =
         Button(this).apply {
             text = label
-            isAllCaps = false
             textSize = 12f
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (primary) FocusPalette.primaryButtonGradient(dark) else FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
-            }
-            stateListAnimator = null
-            setPadding(dp(9), dp(5), dp(9), dp(5))
+            FocusUiComponents.styleButton(this@FocusProfilesActivity, this, dark, primary, 9, 5)
             setOnClickListener { action() }
         }
 
