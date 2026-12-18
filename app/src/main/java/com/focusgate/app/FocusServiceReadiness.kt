@@ -68,7 +68,6 @@ object FocusServiceReadiness {
     fun refreshAccessibilityHeartbeat(context: Context) {
         if (!accessibilityConnectionActive) return
         accessibilityHeartbeatElapsed = SystemClock.elapsedRealtime()
-        accessibilityBootCount = currentBootCount(context)
     }
 
     fun markAccessibilityDisconnected(context: Context) {
@@ -98,13 +97,11 @@ object FocusServiceReadiness {
     fun refreshVpnHeartbeat(context: Context) {
         if (!vpnActive) return
         vpnHeartbeatElapsed = SystemClock.elapsedRealtime()
-        vpnBootCount = currentBootCount(context)
     }
 
     fun markVpnStopped(context: Context) {
         vpnActive = false
         vpnHeartbeatElapsed = 0L
-        vpnBootCount = -1
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, false)
             .apply()
