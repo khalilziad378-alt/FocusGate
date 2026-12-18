@@ -10,6 +10,7 @@ import android.widget.TextView
 import android.widget.EditText
 import android.widget.Spinner
 import android.content.Intent
+import android.provider.AlarmClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -135,6 +136,47 @@ class FocusBlockPolicyTest {
                     selectedPackages = setOf("com.whatsapp"),
                     blockSelectedPackages = false,
                     essentialPackages = FocusBlockPolicy.essentialPackages
+                )
+            )
+        }
+    }
+
+    @Test
+    fun defaultAlarmClockHandlersRemainAvailableInCommitmentMode() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val alarmActions = listOf(
+            AlarmClock.ACTION_SHOW_ALARMS,
+            AlarmClock.ACTION_SET_ALARM
+        )
+        val alarmPackages = alarmActions
+            .flatMap { action ->
+                context.packageManager.queryIntentActivities(
+                    Intent(action),
+                    PackageManager.MATCH_DEFAULT_ONLY
+                )
+            }
+            .mapNotNull { it.activityInfo?.packageName }
+            .toSet()
+
+        val essential = EssentialAppPackages.resolve(context)
+        val allowed = CommitmentAllowedPackages.resolve(context)
+        alarmPackages.forEach { alarmPackage ->
+            assertTrue(
+                "An app that handles Android alarm actions must be considered essential: $alarmPackage",
+                alarmPackage in essential
+            )
+            assertTrue(
+                "The default alarm app must remain in Commitment's allowlist: $alarmPackage",
+                alarmPackage in allowed
+            )
+            assertFalse(
+                "The default alarm app must not be blocked by Commitment: $alarmPackage",
+                FocusBlockPolicy.shouldBlockFromSelection(
+                    packageName = alarmPackage,
+                    ownPackage = context.packageName,
+                    selectedPackages = allowed,
+                    blockSelectedPackages = false,
+                    essentialPackages = essential
                 )
             )
         }

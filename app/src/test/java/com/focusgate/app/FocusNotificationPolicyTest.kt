@@ -1,5 +1,6 @@
 package com.focusgate.app
 
+import android.app.Notification
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,6 +60,30 @@ class FocusNotificationPolicyTest {
     }
 
     @Test
+    fun alarmAndCallNotificationCategoriesAreNeverSnoozed() {
+        assertFalse(
+            "Alarm notifications must remain visible even when their app is selected for blocking",
+            policy(
+                enabled = true,
+                active = true,
+                packageName = "com.example.social",
+                blockSelected = true,
+                notificationCategory = Notification.CATEGORY_ALARM
+            )
+        )
+        assertFalse(
+            "Call notifications must remain visible even when their app is selected for blocking",
+            policy(
+                enabled = true,
+                active = true,
+                packageName = "com.example.social",
+                blockSelected = true,
+                notificationCategory = Notification.CATEGORY_CALL
+            )
+        )
+    }
+
+    @Test
     fun essentialAndFocusGateNotificationsAreNeverSuppressed() {
         assertFalse(policy(enabled = true, active = true, packageName = "com.android.phone"))
         assertFalse(policy(enabled = true, active = true, packageName = "com.android.settings"))
@@ -73,7 +98,8 @@ class FocusNotificationPolicyTest {
         enabled: Boolean,
         active: Boolean,
         packageName: String,
-        blockSelected: Boolean = false
+        blockSelected: Boolean = false,
+        notificationCategory: String? = null
     ): Boolean = FocusNotificationPolicy.shouldSuppress(
         packageName = packageName,
         ownPackage = "com.focusgate.app",
@@ -81,6 +107,7 @@ class FocusNotificationPolicyTest {
         blockSelectedPackages = blockSelected,
         essentialPackages = essential,
         enabled = enabled,
-        sessionActive = active
+        sessionActive = active,
+        notificationCategory = notificationCategory
     )
 }

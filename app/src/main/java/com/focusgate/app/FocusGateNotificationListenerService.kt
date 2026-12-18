@@ -1,13 +1,15 @@
 package com.focusgate.app
 
+import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /**
  * Optional notification filter for active blocking sessions.
  *
- * It only checks the posting package name and the active FocusGate policy.
- * Notification text, titles, and content are never read or stored.
+ * It checks the posting package/category and active FocusGate policy.
+ * Alarm and call categories are preserved. Notification text, titles, and
+ * content are never read or stored.
  */
 internal object FocusNotificationPolicy {
     private const val MAX_SNOOZE_RECHECK_MS = 60_000L
@@ -27,9 +29,13 @@ internal object FocusNotificationPolicy {
         blockSelectedPackages: Boolean,
         essentialPackages: Set<String>,
         enabled: Boolean,
-        sessionActive: Boolean
+        sessionActive: Boolean,
+        notificationCategory: String? = null
     ): Boolean {
         if (!enabled || !sessionActive || packageName.isNullOrBlank()) return false
+        if (notificationCategory == Notification.CATEGORY_ALARM ||
+            notificationCategory == Notification.CATEGORY_CALL
+        ) return false
         return FocusBlockPolicy.shouldBlockFromSelection(
             packageName = packageName,
             ownPackage = ownPackage,
@@ -92,7 +98,8 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
             blockSelectedPackages = sessionMode != MODE_STRICT && appListMode == MODE_BLOCK_LIST,
             essentialPackages = essentialPackages,
             enabled = true,
-            sessionActive = sessionActive
+            sessionActive = sessionActive,
+            notificationCategory = sbn.notification.category
         )
         if (!shouldSuppress) return
 
