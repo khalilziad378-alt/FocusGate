@@ -1056,17 +1056,17 @@ appsCardView.addView(appsCountLabel)
         when (activeMode) {
             MODE_DETERMINED -> {
                 art = R.drawable.art_mode_block
-                colors = intArrayOf(0xFF0E4F5C.toInt(), 0xFF1E8C95.toInt())
+                colors = intArrayOf(0xFF0A8BAA.toInt(), 0xFF6B36E8.toInt())
                 caption = "درع الحظر\nيبعد المشتتات"
             }
             MODE_STRICT -> {
                 art = R.drawable.art_mode_commit
-                colors = intArrayOf(0xFF1B2440.toInt(), 0xFF3F4678.toInt())
+                colors = intArrayOf(0xFF101B3A.toInt(), 0xFF6938D9.toInt())
                 caption = "التزام كامل\nحتى ينتهي الوقت"
             }
             else -> {
                 art = R.drawable.art_mode_study
-                colors = intArrayOf(0xFF8E2C2A.toInt(), 0xFFD9604F.toInt())
+                colors = intArrayOf(0xFF00AFCB.toInt(), 0xFF6D35E8.toInt())
                 caption = "جلسة بومودورو\nتركيز ثم راحة"
             }
         }

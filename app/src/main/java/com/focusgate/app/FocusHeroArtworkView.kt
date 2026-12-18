@@ -37,8 +37,8 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         rect.set(0f, 0f, w, h)
         paint.shader = android.graphics.LinearGradient(
             0f, 0f, w, h,
-            if (dark) intArrayOf(0xFF18313A.toInt(), 0xFF1B2B3A.toInt(), 0xFF1A2637.toInt())
-            else intArrayOf(0xFFE3F0E9.toInt(), 0xFFF4EEE6.toInt(), 0xFFE7F0EF.toInt()),
+            if (dark) intArrayOf(0xFF101B3A.toInt(), 0xFF18244A.toInt(), 0xFF20285A.toInt())
+            else intArrayOf(0xFFE5F1FF.toInt(), 0xFFF5F8FF.toInt(), 0xFFEDEBFF.toInt()),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(rect, radius, radius, paint)
@@ -53,20 +53,20 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         val glowRadius = min(w, h) * 0.72f
         paint.shader = RadialGradient(
             cx, cy, glowRadius,
-            if (dark) intArrayOf(0x6655CFC1, 0x223F8D88, 0x00151F28)
-            else intArrayOf(0x5574C9B8, 0x22D9826D, 0x00FFFFFF),
+            if (dark) intArrayOf(0x6638E5F5, 0x226C46E8, 0x00050B1B)
+            else intArrayOf(0x5574C9FF, 0x226C46E8, 0x00FFFFFF),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawCircle(cx, cy, glowRadius, paint)
         paint.shader = null
 
         // Perspective platform: a subtle grounded base, not a heavy 3D object.
-        paint.color = if (dark) 0x55304D52 else 0x557F9F91
+        paint.color = if (dark) 0x55304478 else 0x557D91C9
         canvas.drawOval(cx - dp(100f), cy + dp(35f), cx + dp(104f), cy + dp(68f), paint)
         paint.shader = android.graphics.LinearGradient(
             cx - dp(90f), cy + dp(38f), cx + dp(90f), cy + dp(68f),
-            if (dark) intArrayOf(0xFF347D78.toInt(), 0xFF34465A.toInt())
-            else intArrayOf(0xFF8BC9B9.toInt(), 0xFF9D9BCB.toInt()),
+            if (dark) intArrayOf(0xFF168DB5.toInt(), 0xFF6241B9.toInt())
+            else intArrayOf(0xFF8CCBFF.toInt(), 0xFFB6A5F4.toInt()),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawOval(cx - dp(91f), cy + dp(30f), cx + dp(91f), cy + dp(58f), paint)
@@ -105,7 +105,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         canvas.rotate(-18f, cx, cy)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1.6f)
-        paint.color = if (dark) 0x667AD9CD else 0x8871AFA6.toInt()
+        paint.color = if (dark) 0x667AD9FF else 0x8871AFA6.toInt()
         canvas.drawOval(cx - dp(91f), cy - dp(40f), cx + dp(91f), cy + dp(40f), paint)
         paint.strokeWidth = dp(1f)
         paint.color = if (dark) 0x44FFFFFF else 0x667B8F86
@@ -116,8 +116,8 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         // Calm mint energy sphere.
         paint.shader = RadialGradient(
             cx - dp(9f), cy - dp(18f), dp(39f),
-            if (dark) intArrayOf(0xFFE8FFF8.toInt(), 0xFF83D9C9.toInt(), teal, 0xFF245E60.toInt())
-            else intArrayOf(0xFFFFFFFF.toInt(), 0xFFCBEBDF.toInt(), 0xFF72BFAF.toInt(), 0xFF3B8D84.toInt()),
+            if (dark) intArrayOf(0xFFE8FFFF.toInt(), 0xFF83E5FF.toInt(), teal, 0xFF245E8D.toInt())
+            else intArrayOf(0xFFFFFFFF.toInt(), 0xFFCBEBFF.toInt(), 0xFF72BFFF.toInt(), 0xFF3B8D84.toInt()),
             floatArrayOf(0f, .28f, .7f, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawCircle(cx, cy - dp(2f), dp(34f), paint)
@@ -133,7 +133,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         }
         paint.shader = android.graphics.LinearGradient(
             cx - dp(80f), cy - dp(65f), cx - dp(48f), cy - dp(30f),
-            intArrayOf(0xFFFFDCCF.toInt(), coral),
+            intArrayOf(0xFFE8D9FF.toInt(), purple),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawPath(diamond, paint)
