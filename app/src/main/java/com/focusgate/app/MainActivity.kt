@@ -1012,7 +1012,7 @@ appsCardView.addView(appsCountLabel)
     private fun updateBlockOptionsStatus() {
         if (!::blockOptionsStatus.isInitialized) return
         val domains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.size ?: 0
-        val vpnActive = prefs.getBoolean(KEY_VPN_ACTIVE, false)
+        val vpnActive = FocusServiceReadiness.isVpnReady(this)
         val pieces = mutableListOf<String>()
         pieces.add(if (blockAppsSwitch.isChecked) "التطبيقات: مفعّل" else "التطبيقات: متوقف")
         pieces.add(
@@ -1282,7 +1282,7 @@ appsCardView.addView(appsCountLabel)
     private fun updateBlockPermissionUi() {
         if (!::blockPermissionLabel.isInitialized || !::blockPermissionButton.isInitialized) return
         val enabled = isAccessibilityBlockingEnabled()
-        val connected = prefs.getBoolean("accessibility_service_connected", false)
+        val connected = FocusServiceReadiness.isAccessibilityConnected(this)
         blockPermissionLabel.text = if (enabled && connected) {
             if (isBlockListMode()) {
                 "حالة الحظر: الخدمة متصلة — سيتم إرجاع التطبيقات المحددة إلى الشاشة الرئيسية."
@@ -1517,7 +1517,7 @@ appsCardView.addView(appsCountLabel)
         val sessionMinutes = minutes
         if (activeMode == MODE_DETERMINED && blockSitesSwitch.isChecked) {
             val domainCount = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.size ?: 0
-            val vpnReady = prefs.getBoolean(KEY_VPN_ACTIVE, false)
+            val vpnReady = FocusServiceReadiness.isVpnReady(this)
             if (!FocusModePolicy.websitesReady(true, domainCount, vpnReady)) {
                 AlertDialog.Builder(this)
                     .setTitle("حظر المواقع غير جاهز")
@@ -1552,7 +1552,7 @@ appsCardView.addView(appsCountLabel)
         }
 
         val accessibilityEnabled = isAccessibilityBlockingEnabled()
-        val accessibilityConnected = prefs.getBoolean("accessibility_service_connected", false)
+        val accessibilityConnected = FocusServiceReadiness.isAccessibilityConnected(this)
         val appBlockingRequired = activeMode == MODE_STRICT ||
             (activeMode == MODE_DETERMINED && blockAppsSwitch.isChecked)
         if (appBlockingRequired && (!accessibilityEnabled || !accessibilityConnected)) {
@@ -1942,7 +1942,7 @@ appsCardView.addView(appsCountLabel)
             prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false).toString(),
             prefs.getBoolean("focus_sounds_enabled", true).toString(),
             (prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet()) ?: emptySet()).sorted().joinToString(","),
-            prefs.getBoolean(KEY_VPN_ACTIVE, false).toString()
+            FocusServiceReadiness.isVpnReady(this).toString()
         ).joinToString("|")
     }
 

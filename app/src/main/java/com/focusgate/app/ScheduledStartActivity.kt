@@ -1,6 +1,7 @@
 package com.focusgate.app
 
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
@@ -162,7 +163,7 @@ class ScheduledStartActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         })
-        val accessibilityOk = !requiresAppBlocking(item) || isAccessibilityBlockingEnabled()
+        val accessibilityOk = !requiresAppBlocking(item) || FocusServiceReadiness.isAccessibilityReady(this)
         permissions.addView(TextView(this).apply {
             text = if (accessibilityOk) "صلاحية حظر التطبيقات: جاهزة أو غير مطلوبة لهذا الوضع."
             else "تحتاج إلى تفعيل خدمة إمكانية الوصول قبل بدء الحظر."
@@ -175,6 +176,16 @@ class ScheduledStartActivity : Activity() {
                 text = "حظر المواقع مفعّل لهذا الملف: " + item.blockedDomains.size + " نطاقًا. يحتاج إذن VPN."
                 textSize = 11f
                 setTextColor(secondaryText)
+                setPadding(0, dp(5), 0, 0)
+            })
+        }
+        if (item.mode == MODE_STRICT) {
+            val adminReady = FocusServiceReadiness.isDeviceAdminActive(this)
+            permissions.addView(TextView(this).apply {
+                text = if (adminReady) "حماية مسؤول الجهاز: مفعّلة."
+                else "حماية مسؤول الجهاز: تحتاج تفعيلًا قبل وضع الالتزام."
+                textSize = 11f
+                setTextColor(if (adminReady) secondaryText else FocusPalette.warning(dark))
                 setPadding(0, dp(5), 0, 0)
             })
         }
@@ -286,10 +297,20 @@ class ScheduledStartActivity : Activity() {
 
     private fun ensureRequiredPermissions() {
         val item = profile ?: return finish()
-        if (requiresAppBlocking(item) && !isAccessibilityBlockingEnabled()) {
+        if (item.mode == MODE_STRICT && !FocusServiceReadiness.isDeviceAdminActive(this)) {
+            showDeviceAdminRequiredDialog()
+            return
+        }
+        if (requiresAppBlocking(item) && !FocusServiceReadiness.isAccessibilityReady(this)) {
             AlertDialog.Builder(this)
                 .setTitle("حظر التطبيقات غير مفعّل")
-                .setMessage("يحتاج هذا الملف إلى خدمة إمكانية الوصول حتى يطبق حظر التطبيقات. لن يبدأ هذا الجزء قبل تفعيل الخدمة.")
+                .setMessage(
+                    if (!FocusServiceReadiness.isAccessibilityEnabled(this)) {
+                        "يحتاج هذا الملف إلى تفعيل خدمة إمكانية الوصول في Android."
+                    } else {
+                        "الإذن مفعّل، لكن خدمة FocusGate لم تؤكد اتصالًا حيًا بعد. انتظر قليلًا ثم أعد المحاولة، وتحقق من إعدادات البطارية إذا استمر الانقطاع."
+                    } + " لن تبدأ الجلسة قبل التأكد من جاهزية الحظر."
+                )
                 .setPositiveButton("فتح إعدادات الحظر") { _, _ ->
                     checkingAccessibilitySettings = true
                     try {
@@ -338,7 +359,7 @@ class ScheduledStartActivity : Activity() {
         val item = profile ?: return
         if (checkingAccessibilitySettings) {
             checkingAccessibilitySettings = false
-            if (!requiresAppBlocking(item) || isAccessibilityBlockingEnabled()) {
+            if (!requiresAppBlocking(item) || FocusServiceReadiness.isAccessibilityReady(this)) {
                 requestNotificationAccessIfNeeded(item)
             } else {
                 showCannotBlockDialog()
@@ -366,10 +387,41 @@ class ScheduledStartActivity : Activity() {
             .show()
     }
 
-    private fun showCannotBlockDialog() {
+    private fun showDeviceAdminRequiredDialog() {
         AlertDialog.Builder(this)
-            .setTitle("لم يتم تفعيل الحظر")
-            .setMessage("لم يتم منح خدمة إمكانية الوصول. لم تبدأ الجلسة حتى لا يظهر لك أن التطبيقات محظورة وهي ليست كذلك.")
+            .setTitle("تفعيل حماية إزالة التطبيق")
+            .setMessage(
+                "وضع الالتزام يتطلب تفعيل طبقة مسؤول الجهاز، مثل بدء وضع الالتزام يدويًا. " +
+                    "تضيف هذه الطبقة خطوة تعطيل صريحة قبل إزالة التطبيق، لكنها لا تمنع مالك الهاتف من استعادة التحكم من إعدادات Android."
+            )
+            .setPositiveButton("تفعيل الحماية") { _, _ ->
+                val component = ComponentName(this, FocusGateAdminReceiver::class.java)
+                val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, component)
+                    .putExtra(
+                        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        "يستخدم FocusGate مسؤول الجهاز لإظهار تحذير صريح عند طلب تعطيل حماية إزالة التطبيق."
+                    )
+                try {
+                    startActivityForResult(intent, REQUEST_DEVICE_ADMIN)
+                } catch (_: Exception) {
+                    Toast.makeText(this, "تعذر فتح شاشة حماية مسؤول الجهاز.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("إلغاء") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+    }
+
+    private fun showCannotBlockDialog() {
+        val message = if (!FocusServiceReadiness.isAccessibilityEnabled(this)) {
+            "لم يتم تفعيل خدمة إمكانية الوصول. لم تبدأ الجلسة حتى لا يظهر لك أن التطبيقات محظورة وهي ليست كذلك."
+        } else {
+            "خدمة إمكانية الوصول مفعّلة، لكن اتصالها غير مؤكد حاليًا. لم تبدأ الجلسة حتى لا يظهر لك أن التطبيقات محظورة وهي ليست كذلك."
+        }
+        AlertDialog.Builder(this)
+            .setTitle("خدمة حظر التطبيقات غير جاهزة")
+            .setMessage(message)
             .setPositiveButton("إغلاق") { _, _ -> finish() }
             .show()
     }
@@ -419,9 +471,17 @@ class ScheduledStartActivity : Activity() {
         }
     }
 
-    @Deprecated("Handled for Android VPN consent activity")
+    @Deprecated("Handled for Android consent activities")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_DEVICE_ADMIN) {
+            if (FocusServiceReadiness.isDeviceAdminActive(this)) {
+                ensureRequiredPermissions()
+            } else {
+                showDeviceAdminRequiredDialog()
+            }
+            return
+        }
         if (requestCode != REQUEST_VPN_CONSENT || !waitingForVpnConsent) return
         waitingForVpnConsent = false
         if (!ensureRuntimeEnabled()) return
@@ -451,7 +511,7 @@ class ScheduledStartActivity : Activity() {
                     vpnStartupCheck = null
                     return
                 }
-                if (prefs.getBoolean("site_vpn_active", false)) {
+                if (FocusServiceReadiness.isVpnReady(this)) {
                     vpnStartupCheck = null
                     vpnStartAccepted = true
                     startScheduledSession()
@@ -501,7 +561,11 @@ class ScheduledStartActivity : Activity() {
         if (!ensureRuntimeEnabled()) return
         val item = profile ?: return finish()
 
-        if (requiresAppBlocking(item) && !isAccessibilityBlockingEnabled()) {
+        if (item.mode == MODE_STRICT && !FocusServiceReadiness.isDeviceAdminActive(this)) {
+            showDeviceAdminRequiredDialog()
+            return
+        }
+        if (requiresAppBlocking(item) && !FocusServiceReadiness.isAccessibilityReady(this)) {
             showCannotBlockDialog()
             return
         }
@@ -523,7 +587,7 @@ class ScheduledStartActivity : Activity() {
 
         if (requiresWebsiteBlocking(item) &&
             !continuingWithoutVpn &&
-            (!vpnStartAccepted || !prefs.getBoolean("site_vpn_active", false))
+            (!vpnStartAccepted || !FocusServiceReadiness.isVpnReady(this))
         ) {
             // Consent was granted, but VPN startup can still fail on a device.
             startHandled = false
@@ -597,17 +661,6 @@ class ScheduledStartActivity : Activity() {
                 ComponentName(this, FocusGateNotificationListenerService::class.java)
             )
 
-    private fun isAccessibilityBlockingEnabled(): Boolean {
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        val target = ComponentName(this, FocusBlockAccessibilityService::class.java)
-        return enabledServices.split(':').any { component ->
-            ComponentName.unflattenFromString(component) == target
-        }
-    }
-
     private fun scheduledDurationSeconds(item: FocusProfile): Int = if (usesPomodoro(item)) {
         item.focusMinutes.coerceIn(1, 180) * 60
     } else {
@@ -618,6 +671,7 @@ class ScheduledStartActivity : Activity() {
 
     companion object {
         private const val REQUEST_VPN_CONSENT = 7501
+        private const val REQUEST_DEVICE_ADMIN = 7502
         private const val MODE_STUDY = "study"
         private const val MODE_BLOCKING = "determined"
         private const val MODE_STRICT = "strict"

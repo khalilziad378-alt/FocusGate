@@ -24,6 +24,14 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedAt = 0L
     @Volatile private var lastForegroundPackage: String? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var readinessHeartbeatStarted = false
+    private val readinessHeartbeat = object : Runnable {
+        override fun run() {
+            if (!readinessHeartbeatStarted) return
+            FocusServiceReadiness.refreshAccessibilityHeartbeat(this@FocusBlockAccessibilityService)
+            handler.postDelayed(this, FocusServiceReadiness.HEARTBEAT_INTERVAL_MS)
+        }
+    }
     private val essentialPackages by lazy { EssentialAppPackages.resolve(this) }
     private val usageWorkerThreadLazy = lazy { HandlerThread("FocusGate-UsageStats").apply { start() } }
     private val usageWorkerHandler by lazy { Handler(usageWorkerThreadLazy.value.looper) }
@@ -101,8 +109,10 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putBoolean(KEY_SERVICE_CONNECTED, true).apply()
+        readinessHeartbeatStarted = true
+        FocusServiceReadiness.markAccessibilityConnected(this)
+        handler.removeCallbacks(readinessHeartbeat)
+        handler.postDelayed(readinessHeartbeat, FocusServiceReadiness.HEARTBEAT_INTERVAL_MS)
         persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
         commitmentUsageTracker.reset()
         handler.removeCallbacks(usageLimitPoller)
@@ -322,8 +332,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             }
             screenOffReceiverRegistered = false
         }
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putBoolean(KEY_SERVICE_CONNECTED, false).apply()
+        readinessHeartbeatStarted = false
+        handler.removeCallbacks(readinessHeartbeat)
+        FocusServiceReadiness.markAccessibilityDisconnected(this)
         handler.removeCallbacks(usageLimitPoller)
         if (usageWorkerThreadLazy.isInitialized()) {
             usageWorkerHandler.removeCallbacksAndMessages(null)
@@ -342,7 +353,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
         private const val MODE_STRICT = "strict"
         private const val KEY_APP_LIST_MODE = "app_list_mode"
-        private const val KEY_SERVICE_CONNECTED = "accessibility_service_connected"
         private const val MODE_ALLOW_LIST = "allow"
         private const val MODE_BLOCK_LIST = "block"
         private const val MODE_STUDY = "study"

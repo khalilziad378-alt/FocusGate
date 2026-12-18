@@ -242,7 +242,7 @@ class WebsiteBlockerActivity : Activity() {
         domainInput.text?.clear()
         refreshList()
         Toast.makeText(this, "تمت إضافة $normalized إلى قائمة الحظر", Toast.LENGTH_SHORT).show()
-        if (!prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
+        if (!FocusServiceReadiness.isVpnReady(this)) {
             AlertDialog.Builder(this)
                 .setTitle("تفعيل حظر المواقع")
                 .setMessage("حتى يبدأ منع هذا الموقع، يحتاج FocusGate إلى موافقتك على اتصال VPN محلي لتصفية طلبات DNS. سيُرسل DNS العادي غير المحظور إلى Cloudflare (1.1.1.1)، ولن يقرأ التطبيق محتوى صفحات الويب. يظل الحظر محدودًا بآلية DNS وعناوين الخوادم المعروفة.")

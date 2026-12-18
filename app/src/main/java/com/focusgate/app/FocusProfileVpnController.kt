@@ -12,11 +12,13 @@ object FocusProfileVpnController {
         // A stale scheduled reminder or activity must not restart VPN after the
         // user has explicitly paused all FocusGate services.
         if (!FocusRuntimeManager.isEnabled(context)) {
+            FocusServiceReadiness.markVpnStopped(context)
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_CONSENT_NEEDED, false).apply()
             return false
         }
         if (VpnService.prepare(context) != null) {
+            FocusServiceReadiness.markVpnStopped(context)
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_CONSENT_NEEDED, true).apply()
             return false
@@ -24,6 +26,7 @@ object FocusProfileVpnController {
 
         val intent = Intent(context, VpnDnsBlockService::class.java)
             .setAction(VpnDnsBlockService.ACTION_START)
+        FocusServiceReadiness.markVpnStarting(context)
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
@@ -34,16 +37,17 @@ object FocusProfileVpnController {
                 .edit().putBoolean(KEY_CONSENT_NEEDED, false).apply()
             true
         } catch (_: Exception) {
+            FocusServiceReadiness.markVpnStopped(context)
             false
         }
     }
 
     fun stop(context: Context) {
         context.stopService(Intent(context, VpnDnsBlockService::class.java))
+        FocusServiceReadiness.markVpnStopped(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_CONSENT_NEEDED, false)
-            .putBoolean("site_vpn_active", false)
             .apply()
     }
 

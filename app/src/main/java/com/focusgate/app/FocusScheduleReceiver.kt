@@ -10,8 +10,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.net.VpnService
-import android.provider.Settings
 import android.os.Build
 import android.Manifest
 import android.content.pm.PackageManager
@@ -171,18 +169,20 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                 val exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                     alarmManager.canScheduleExactAlarms()
                 val appBlockingReady = !requiresAppBlocking(profile) ||
-                    isAccessibilityBlockingEnabled(context)
+                    FocusServiceReadiness.isAccessibilityReady(context)
+                val deviceAdminReady = profile.mode != "strict" ||
+                    FocusServiceReadiness.isDeviceAdminActive(context)
                 // A stored VPN consent is not proof that the TUN is live.
                 // Auto-start only when the tunnel was already established; otherwise
                 // send a reminder so the user-visible activity can start and verify it.
                 val websiteBlockingReady = !requiresWebsiteBlocking(profile) ||
                     (profile.blockedDomains.isNotEmpty() &&
-                        VpnService.prepare(context) == null &&
-                        context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
-                            .getBoolean("site_vpn_active", false))
+                        FocusServiceReadiness.isVpnReady(context))
                 val notificationBlockingReady = !requiresNotificationBlocking(profile) ||
                     hasNotificationListenerAccess(context)
-                if (exactAlarmAllowed && appBlockingReady && websiteBlockingReady && notificationBlockingReady) {
+                if (exactAlarmAllowed && appBlockingReady && deviceAdminReady &&
+                    websiteBlockingReady && notificationBlockingReady
+                ) {
                     if (!startProfile(context, profile)) {
                         val pendingResult = goAsync()
                         try {
@@ -192,7 +192,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                         }
                     }
                 } else {
-                    // Missing exact-alarm, Accessibility, or VPN consent requires
+                    // Missing exact-alarm, Device Admin, Accessibility, or VPN readiness requires
                     // a user-visible reminder and a foreground consent flow.
                     val pendingResult = goAsync()
                     try {
@@ -227,17 +227,6 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         context.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(
             ComponentName(context, FocusGateNotificationListenerService::class.java)
         )
-
-    private fun isAccessibilityBlockingEnabled(context: Context): Boolean {
-        val enabledServices = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        val target = ComponentName(context, FocusBlockAccessibilityService::class.java)
-        return enabledServices.split(':').any { component ->
-            ComponentName.unflattenFromString(component) == target
-        }
-    }
 
     private fun postScheduledReminder(
         context: Context,
@@ -311,10 +300,11 @@ class FocusScheduleReceiver : BroadcastReceiver() {
 
         FocusProfileStore.apply(context, profile)
         val websitesRequired = requiresWebsiteBlocking(profile)
-        if (websitesRequired) {
-            // The receiver cannot ask for VPN consent. Start only after the
-            // permission check above; if service startup fails, use the reminder flow.
-            if (!FocusProfileVpnController.startIfAlreadyAuthorized(context)) return false
+        if (websitesRequired && !FocusServiceReadiness.isVpnReady(context)) {
+            // Broadcast receivers cannot run an interactive consent flow. Auto-start
+            // only when the existing tunnel has a fresh heartbeat; otherwise the
+            // reminder activity will start VPN and verify its readiness.
+            return false
         }
         // Do not stop a separately enabled website blocker when this profile
         // does not include website restrictions.

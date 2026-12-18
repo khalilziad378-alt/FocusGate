@@ -5,13 +5,11 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.provider.Settings
 import java.util.Locale
 
 class FocusSessionService : Service() {
@@ -248,7 +246,7 @@ class FocusSessionService : Service() {
         if (websitesRequired) {
             when {
                 blockedDomains.isEmpty() -> warnings.add("قائمة المواقع فارغة")
-                !prefs.getBoolean("site_vpn_active", false) -> warnings.add("حظر المواقع يحتاج تشغيل VPN")
+                !FocusServiceReadiness.isVpnReady(this) -> warnings.add("حظر المواقع يحتاج تشغيل VPN")
             }
         }
         return if (warnings.isEmpty()) {
@@ -258,16 +256,8 @@ class FocusSessionService : Service() {
         }
     }
 
-    private fun isAccessibilityBlockingEnabled(): Boolean {
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        val target = ComponentName(this, FocusBlockAccessibilityService::class.java)
-        return enabledServices.split(':').any { component ->
-            ComponentName.unflattenFromString(component) == target
-        }
-    }
+    private fun isAccessibilityBlockingEnabled(): Boolean =
+        FocusServiceReadiness.isAccessibilityReady(this)
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)

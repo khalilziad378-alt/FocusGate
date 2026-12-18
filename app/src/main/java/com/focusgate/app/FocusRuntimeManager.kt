@@ -36,8 +36,8 @@ object FocusRuntimeManager {
                 .remove("active_session_mode")
                 .putBoolean("session_mute_blocked_notifications", false)
                 .putBoolean("pomodoro_enabled", false)
-                .putBoolean("site_vpn_active", false)
                 .apply()
+            FocusServiceReadiness.markVpnStopped(app)
 
             FocusSoundController.stopAll()
             app.stopService(Intent(app, FocusSessionService::class.java))

@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import android.content.pm.ServiceInfo
@@ -35,6 +37,22 @@ class VpnDnsBlockService : VpnService() {
     private val running = AtomicBoolean(false)
     private val dnsQueries = AtomicLong(0L)
     private val dnsBlocked = AtomicLong(0L)
+    private val readinessHandler = Handler(Looper.getMainLooper())
+    private val readinessHeartbeat = object : Runnable {
+        override fun run() {
+            if (running.get() && tunnel != null && worker?.isAlive == true) {
+                FocusServiceReadiness.refreshVpnHeartbeat(this@VpnDnsBlockService)
+                readinessHandler.postDelayed(this, FocusServiceReadiness.HEARTBEAT_INTERVAL_MS)
+            } else {
+                FocusServiceReadiness.markVpnStopped(this@VpnDnsBlockService)
+            }
+        }
+    }
+
+    private fun startReadinessHeartbeat() {
+        readinessHandler.removeCallbacks(readinessHeartbeat)
+        readinessHandler.post(readinessHeartbeat)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -62,7 +80,14 @@ class VpnDnsBlockService : VpnService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (running.get()) return START_STICKY
+        if (running.get() && worker?.isAlive == true && tunnel != null) {
+            FocusServiceReadiness.markVpnActive(this)
+            startReadinessHeartbeat()
+            return START_STICKY
+        }
+        if (running.get() || tunnel != null) stopTunnel()
+        // Clear persisted readiness before attempting to create a new TUN.
+        FocusServiceReadiness.markVpnStarting(this)
 
         createNotificationChannel()
         if (Build.VERSION.SDK_INT >= 34) {
@@ -101,8 +126,7 @@ class VpnDnsBlockService : VpnService() {
         }
 
         if (established == null) {
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-                .putBoolean(KEY_VPN_ACTIVE, false).apply()
+            FocusServiceReadiness.markVpnStopped(this)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -113,7 +137,6 @@ class VpnDnsBlockService : VpnService() {
         dnsQueries.set(0L)
         dnsBlocked.set(0L)
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putBoolean(KEY_VPN_ACTIVE, true)
             .putInt(KEY_DNS_QUERIES, 0)
             .putInt(KEY_DNS_BLOCKED, 0)
             .apply()
@@ -125,6 +148,14 @@ class VpnDnsBlockService : VpnService() {
         }
         worker = dnsWorker
         dnsWorker.start()
+        if (!dnsWorker.isAlive || !running.get() || tunnel !== established) {
+            stopTunnel()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        FocusServiceReadiness.markVpnActive(this)
+        startReadinessHeartbeat()
         return START_STICKY
     }
 
@@ -173,13 +204,15 @@ class VpnDnsBlockService : VpnService() {
                 worker = null
                 try { descriptor.close() } catch (_: Exception) {}
 
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                readinessHandler.post {
                     // A new start may have arrived before this callback was handled.
                     if (!running.get() && tunnel == null) {
-                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-                            .putBoolean(KEY_VPN_ACTIVE, false).apply()
+                        readinessHandler.removeCallbacks(readinessHeartbeat)
+                        FocusServiceReadiness.markVpnStopped(this@VpnDnsBlockService)
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         stopSelf()
+                    } else if (running.get() && tunnel != null && worker?.isAlive == true) {
+                        startReadinessHeartbeat()
                     }
                 }
             }
@@ -441,14 +474,14 @@ class VpnDnsBlockService : VpnService() {
     }
 
     private fun stopTunnel() {
+        readinessHandler.removeCallbacks(readinessHeartbeat)
         running.set(false)
         worker?.interrupt()
         worker = null
         try { tunnel?.close() } catch (_: Exception) {}
         tunnel = null
         persistDnsCounters(force = true)
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putBoolean(KEY_VPN_ACTIVE, false).apply()
+        FocusServiceReadiness.markVpnStopped(this)
     }
 
     override fun onRevoke() {
