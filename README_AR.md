@@ -44,12 +44,14 @@
 2. افتح آخر تشغيل باسم **Build FocusGate APK** على فرع التطوير.
 3. بعد نجاحه، افتح Artifacts وحمّل `FocusGate-debug`.
 
-آخر تحقق كامل على الرأس `2e55a527c4bc7b99a9ea7b4aaed578f00bd6d6cc`:
-- بناء Debug وLint لـ Debug/Release نجحت.
+آخر تحقق كامل على الرأس `4b19008b7f7a424d23d4d8b0701c12f20e6586dc` بتاريخ 18 ديسمبر 2026:
+- Build Debug و`lintDebug` و`lintRelease` نجحت.
 - فحص R8 أكد قراءة Kotlin metadata بلا تحذير التوافق السابق.
-- فشل تغليف Release APK/AAB دون مفتاح الإصدار الخاص كما هو مقصود.
-- اختبارات الوحدة و33 اختبار Android Instrumentation على محاكي API 35 نجحت.
-- CodeQL نجح في مساري Push وPull Request.
+- اختبار CI أكد رفض `assembleRelease` و`bundleRelease` دون مفتاح الإصدار الخاص.
+- اختبارات الوحدة نجحت.
+- اختبارات Android Instrumentation نجحت على **API 29 وAPI 35**: 33/33 لكل مستوى، مع صفر فشل وأخطاء وتخطٍ.
+- CodeQL نجح في مساري Push وPull Request، لمساري Kotlin/Java وGitHub Actions.
+- Artifact Debug الناتج: 3,460,286 بايت، SHA-256: `e101e064e96b75797a3144712663b31b30bbba3068c983f5448e4dadf7c98295`. هذا ملف Debug للتجربة وليس Release موقّعًا.
 
 **المستودع Public:** لا ترفع كلمات مرور أو مفاتيح توقيع خاصة أو بيانات شخصية. ملف Debug للتجربة وليس إصدارًا موقّعًا للتوزيع.
 
