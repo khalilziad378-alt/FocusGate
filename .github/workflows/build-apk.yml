@@ -58,7 +58,7 @@ jobs:
             local status=0
 
             output="$(gradle --no-daemon "$task" 2>&1)" || status=$?
-            printf '%s\\n' "$output"
+            printf '%s\n' "$output"
 
             if [ "$status" -eq 0 ]; then
               echo "ERROR: $task succeeded without the private release signing key."
