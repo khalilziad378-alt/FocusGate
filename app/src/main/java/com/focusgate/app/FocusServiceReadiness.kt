@@ -44,10 +44,13 @@ object FocusServiceReadiness {
             isHeartbeatFresh(accessibilityHeartbeatElapsed, SystemClock.uptimeMillis())
 
     fun isAccessibilityReady(context: Context): Boolean =
-        isAccessibilityEnabled(context) && isAccessibilityConnected(context)
+        FocusRuntimeManager.isEnabled(context) &&
+            isAccessibilityEnabled(context) &&
+            isAccessibilityConnected(context)
 
     fun isVpnReady(context: Context): Boolean =
-        VpnService.prepare(context) == null &&
+        FocusRuntimeManager.isEnabled(context) &&
+            VpnService.prepare(context) == null &&
             vpnActive &&
             isHeartbeatFresh(vpnHeartbeatElapsed, SystemClock.uptimeMillis())
 

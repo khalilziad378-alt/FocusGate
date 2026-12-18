@@ -1282,7 +1282,7 @@ appsCardView.addView(appsCountLabel)
     private fun updateBlockPermissionUi() {
         if (!::blockPermissionLabel.isInitialized || !::blockPermissionButton.isInitialized) return
         val enabled = isAccessibilityBlockingEnabled()
-        val connected = FocusServiceReadiness.isAccessibilityConnected(this)
+        val connected = FocusServiceReadiness.isAccessibilityReady(this)
         blockPermissionLabel.text = if (enabled && connected) {
             if (isBlockListMode()) {
                 "حالة الحظر: الخدمة متصلة — سيتم إرجاع التطبيقات المحددة إلى الشاشة الرئيسية."
@@ -1456,6 +1456,17 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun startConfiguredSession() {
+        if (!FocusRuntimeManager.isEnabled(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("خدمات FocusGate متوقفة")
+                .setMessage("أوقفت خدمات FocusGate من الإعدادات. شغّلها أولًا حتى يعمل المؤقت والحظر والجداول بصورة متسقة.")
+                .setPositiveButton("فتح الإعدادات") { _, _ ->
+                    startActivity(Intent(this, SettingsActivity::class.java))
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+            return
+        }
         if (activeMode == MODE_STRICT && !isRemovalProtectionActive()) {
             AlertDialog.Builder(this)
                 .setTitle("فعّل حماية إزالة التطبيق")
