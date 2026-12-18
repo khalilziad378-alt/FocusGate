@@ -81,6 +81,16 @@ class FocusNotificationPolicyTest {
                 notificationCategory = Notification.CATEGORY_CALL
             )
         )
+        assertFalse(
+            "Missed-call notifications must remain visible even when their app is selected for blocking",
+            policy(
+                enabled = true,
+                active = true,
+                packageName = "com.example.social",
+                blockSelected = true,
+                notificationCategory = Notification.CATEGORY_MISSED_CALL
+            )
+        )
     }
 
     @Test

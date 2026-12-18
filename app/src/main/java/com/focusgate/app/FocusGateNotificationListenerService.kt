@@ -34,7 +34,8 @@ internal object FocusNotificationPolicy {
     ): Boolean {
         if (!enabled || !sessionActive || packageName.isNullOrBlank()) return false
         if (notificationCategory == Notification.CATEGORY_ALARM ||
-            notificationCategory == Notification.CATEGORY_CALL
+            notificationCategory == Notification.CATEGORY_CALL ||
+            notificationCategory == Notification.CATEGORY_MISSED_CALL
         ) return false
         return FocusBlockPolicy.shouldBlockFromSelection(
             packageName = packageName,
