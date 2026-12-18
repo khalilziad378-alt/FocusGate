@@ -75,7 +75,7 @@ tasks.configureEach {
     // Guard only the final APK/AAB packaging tasks.
     if (name == "packageRelease" ||
         name == "packageReleaseBundle" ||
-        name.startsWith("bundleRelease")
+        name == "bundleRelease"
     ) {
         doFirst {
             if (!hasFocusGateReleaseSigning) {
