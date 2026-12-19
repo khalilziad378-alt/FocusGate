@@ -62,7 +62,7 @@ internal object FocusPalette {
         if (dark) 0xFF38E5F5.toInt() else 0xFF087FAF.toInt()
 
     fun primaryButton(dark: Boolean) =
-        if (dark) 0xFF7138E8.toInt() else 0xFF4C35D9.toInt()
+        if (dark) 0xFF7D4FFF.toInt() else 0xFF4C35D9.toInt()
 
     fun border(dark: Boolean) =
         if (dark) 0xFF29365B.toInt() else 0xFFDCE5FA.toInt()
