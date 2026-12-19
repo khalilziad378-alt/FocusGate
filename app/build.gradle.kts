@@ -8,6 +8,24 @@ dependencyLocking {
     lockAllConfigurations()
 }
 
+// Patch vulnerable transitive Android lint and test-platform dependencies.
+// These configurations are build/test tooling and are not packaged in the app.
+configurations.configureEach {
+    resolutionStrategy {
+        eachDependency {
+            when (requested.group) {
+                "io.netty" -> useVersion("4.1.137.Final")
+                "org.bouncycastle" -> useVersion("1.85")
+            }
+        }
+        force(
+            "com.google.guava:guava:33.7.2-jre",
+            "org.apache.commons:commons-lang3:3.18.0",
+            "org.apache.httpcomponents:httpclient:4.5.14"
+        )
+    }
+}
+
 val focusGateReleaseStorePath = System.getenv("FOCUSGATE_KEYSTORE_PATH")
 val focusGateReleaseStorePassword = System.getenv("FOCUSGATE_STORE_PASSWORD")
 val focusGateReleaseKeyAlias = System.getenv("FOCUSGATE_KEY_ALIAS")
