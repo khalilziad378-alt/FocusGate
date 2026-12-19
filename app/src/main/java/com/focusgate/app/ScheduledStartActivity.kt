@@ -664,7 +664,6 @@ class ScheduledStartActivity : Activity() {
             .putInt(KEY_DURATION, (durationSeconds + 59) / 60)
             .putInt(KEY_DURATION_SECONDS, durationSeconds)
             .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
-            .putLong(KEY_END_AT, sessionStartedAt + durationSeconds * 1_000L)
             .apply()
         SessionClock.start(this, durationSeconds * 1_000L, sessionStartedAt)
         FocusStatsManager.start(this)
@@ -681,7 +680,7 @@ class ScheduledStartActivity : Activity() {
             finish()
         } catch (_: Exception) {
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove(KEY_END_AT).remove(KEY_SESSION_STARTED_AT).apply()
+            prefs.edit().remove(KEY_SESSION_STARTED_AT).apply()
             SessionClock.clear(this)
             if (item.mode == MODE_STRICT) CommitmentUsageStore.reset(this)
             startHandled = false
