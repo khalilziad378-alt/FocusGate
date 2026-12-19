@@ -10,6 +10,19 @@ import android.provider.Settings
  * A reboot intentionally ends an active session rather than trusting a mutable
  * wall clock to reconstruct its remaining duration.
  */
+internal object SessionClockMath {
+    fun remainingMillis(
+        deadlineElapsed: Long,
+        nowElapsed: Long,
+        savedBootCount: Int,
+        currentBootCount: Int
+    ): Long = if (deadlineElapsed <= 0L || savedBootCount != currentBootCount) {
+        0L
+    } else {
+        (deadlineElapsed - nowElapsed).coerceAtLeast(0L)
+    }
+}
+
 internal object SessionClock {
     private const val PREFS = "focusgate_settings"
     private const val KEY_END_AT = "session_end_at"
@@ -31,14 +44,19 @@ internal object SessionClock {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val elapsedDeadline = prefs.getLong(KEY_END_ELAPSED, 0L)
         val savedBoot = prefs.getInt(KEY_BOOT_COUNT, -1)
-        val remaining = if (elapsedDeadline > 0L && savedBoot >= 0) {
-            if (savedBoot != currentBootCount(app)) 0L
-            else (elapsedDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        val bootCount = currentBootCount(app)
+        val remaining = if (elapsedDeadline > 0L && savedBoot >= 0 && bootCount >= 0) {
+            SessionClockMath.remainingMillis(
+                deadlineElapsed = elapsedDeadline,
+                nowElapsed = SystemClock.elapsedRealtime(),
+                savedBootCount = savedBoot,
+                currentBootCount = bootCount
+            )
         } else {
             // Backward compatibility for sessions created by older app versions.
             (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
         }
-        if (elapsedDeadline > 0L && savedBoot == currentBootCount(app)) {
+        if (elapsedDeadline > 0L && savedBoot >= 0 && savedBoot == bootCount) {
             prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + remaining).apply()
         }
         return remaining
