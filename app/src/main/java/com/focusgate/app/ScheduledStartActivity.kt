@@ -647,6 +647,8 @@ class ScheduledStartActivity : Activity() {
         val usePomodoro = usesPomodoro(item)
         if (item.mode == MODE_STRICT) CommitmentUsageStore.reset(this)
         val sessionStartedAt = System.currentTimeMillis()
+        // Finish any prior stats record before writing the new session_start_at.
+        FocusStatsManager.start(this, sessionStartedAt)
         prefs.edit()
             .putString(KEY_ACTIVE_SESSION_MODE, item.mode)
             .putBoolean(KEY_BLOCK_APPS_ENABLED, requiresAppBlocking(item))
@@ -666,7 +668,6 @@ class ScheduledStartActivity : Activity() {
             .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
             .apply()
         SessionClock.start(this, durationSeconds * 1_000L, sessionStartedAt)
-        FocusStatsManager.start(this)
 
         val service = Intent(this, FocusSessionService::class.java)
         try {
