@@ -20,6 +20,9 @@ object FocusRuntimeManager {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+        // Notify the connected Accessibility service so its daily-limit poller
+        // can stop immediately on pause and resume without a permanent wakeup loop.
+        app.sendBroadcast(Intent(FocusBlockAccessibilityService.ACTION_REFRESH_USAGE_LIMITS).setPackage(app.packageName))
 
         if (!enabled) {
             if (prefs.getLong("session_end_at", 0L) > 0L) {
