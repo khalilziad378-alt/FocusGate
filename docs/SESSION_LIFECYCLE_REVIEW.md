@@ -1,0 +1,48 @@
+# FocusGate Session Lifecycle Review
+
+**Branch:** `fix/session-clock-stop-race`  
+**Reviewed head:** `ef9a00d89c960133cd8c709c9bf3da4e968f8568`  
+**Review type:** Static source review only  
+**Date:** 2026-12-20
+
+## Scope reviewed
+
+- `FocusSessionService`: normal stop, strict-mode stop protection, runtime pause, sticky restart, expiration, and Pomodoro phase transitions.
+- `SessionClock`: monotonic deadline ownership and clearing (reviewed alongside the current PR changes).
+- `FocusRuntimeManager`: global pause, session cleanup, VPN shutdown, and schedule refresh.
+- `FocusScheduleReceiver` and `FocusScheduleBootReceiver`: scheduled starts, reboot cleanup, and rescheduling.
+- `FocusBlockAccessibilityService`: connection heartbeat, reconnect initialization, commitment usage checkpointing, screen-off handling, and disconnect cleanup.
+- `VpnDnsBlockService` and `FocusProfileVpnController`: VPN consent revocation, tunnel worker exit, heartbeat invalidation, and stop paths.
+- `FocusStatsManager` and `CommitmentUsageStore`: idempotent finish behavior and persisted usage lifecycle.
+- `AndroidManifest.xml`: service and receiver declarations.
+
+## Static-review conclusions
+
+1. Normal session stop closes statistics before clearing the session clock. The statistics manager removes its start marker, so repeated cleanup calls do not count the same session twice.
+2. Global runtime pause disables callbacks first, closes an active session, clears session metadata and both clock deadlines, marks VPN readiness false, stops foreground services, and refreshes scheduled alarms.
+3. A sticky session-service restart with no wall-clock deadline cleans up instead of reviving a session. An expired live deadline proceeds through the normal completion path.
+4. Pomodoro transitions create a new phase deadline through `SessionClock.start`; the overall session statistics remain associated with the original session start marker.
+5. Accessibility reconnection checkpoints any in-memory usage delta, resets the in-memory tracker, and starts a fresh readiness heartbeat. Disconnect/interruption paths stop the ticker and checkpoint accumulated foreground time.
+6. VPN readiness is not inferred from saved consent alone. Revocation, worker termination, tunnel closure, and service destruction invalidate readiness.
+7. Scheduled starts require current readiness for the services the profile needs. A missing prerequisite results in a user-facing reminder rather than silently claiming that blocking is active.
+8. Boot handling closes persisted session statistics as interrupted, clears the clock, stops the VPN, and rebuilds future schedules.
+
+## Platform constraints and remaining risks
+
+- Android force-stop is an OS-level stop. FocusGate cannot promise to restart its services or enforce blocking until the user launches it again. This is a platform constraint, not something a receiver can reliably bypass.
+- Reboot, force-stop, OEM background restrictions, service revocation, and VPN failure still require device-level validation. Static review cannot prove vendor-specific lifecycle behavior.
+- The boot receiver clears session metadata and deadlines but does not explicitly clear the Commitment usage JSON. The next strict session resets that store before starting; verify that stale usage is not surfaced in any inactive-session UI.
+- The VPN heartbeat confirms that the TUN worker is alive, not that every DNS packet path or encrypted-DNS bypass is blocked. The implementation itself documents that the known resolver endpoint list is not exhaustive.
+- Accessibility readiness is process-local and intentionally fails closed after process death. The UI must continue to communicate unavailable blocking rather than implying protection is active.
+
+## Validation status
+
+- Static review: completed for the scope above.
+- JVM tests: present in the branch; not executed in this environment.
+- Android instrumentation tests: present in the branch; not executed in this environment.
+- GitHub Actions: no workflow run was reported for the reviewed head.
+- Device validation: outstanding, including API 29 and API 35, reboot, force-stop, permission revocation, VPN worker termination, and service reconnect.
+
+## Merge recommendation
+
+Do not merge based on this static review alone. Run the JVM and instrumentation suites, resolve any failures, then perform the listed device lifecycle checks. No merge or release was performed as part of this review.
