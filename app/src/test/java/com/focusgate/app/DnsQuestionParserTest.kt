@@ -43,6 +43,28 @@ class DnsQuestionParserTest {
         assertNull(DnsQuestionParser.parse(excessiveQuestions))
     }
 
+    @Test
+    fun rejectsCompressedQuestionNames() {
+        val query = dnsQuery("example.com")
+        query[12] = 0xC0.toByte()
+        query[13] = 0x0C
+        assertNull(DnsQuestionParser.parse(query))
+    }
+
+    @Test
+    fun rejectsTruncatedLabelsAndMissingQuestionFields() {
+        val query = dnsQuery("example.com")
+        assertNull(DnsQuestionParser.parse(query.copyOf(15)))
+        assertNull(DnsQuestionParser.parse(query.copyOf(query.size - 2)))
+    }
+
+    @Test
+    fun rejectsNonPrintableHostnameBytes() {
+        val query = dnsQuery("example.com")
+        query[13] = 0x20
+        assertNull(DnsQuestionParser.parse(query))
+    }
+
     private fun dnsQuery(vararg hostnames: String): ByteArray {
         val output = ByteArrayOutputStream()
         val data = DataOutputStream(output)
