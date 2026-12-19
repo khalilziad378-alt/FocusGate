@@ -131,7 +131,7 @@
 - Dependabot ما زال مفعّلًا لمراجعة تحديثات Gradle وGitHub Actions أسبوعيًا.
 
 ### حالة التحقق
-كشف CI على الرأس `492d74c` مشكلتين بعد الترقية: (1) Lint رفض تسجيل مستقبل `REFRESH_USAGE_LIMITS` لأن فرع API 29–32 يستخدم overload القديم، (2) CodeQL CLI 2.27.7 لا يدعم Kotlin 2.5.0. عولج الأول بإضافة suppression محدد على `onCreate()` مع إبقاء `RECEIVER_NOT_EXPORTED` صراحة على API 33+، وعولج الثاني بإرجاع KGP إلى 2.4.21. اختبارات المحاكي على API 29 و35 نجحت على الرأس السابق `3099485`، لكن يلزم انتظار تشغيلات Build APK وUnit Tests وCodeQL على الرأس الجديد بعد الإصلاح قبل اعتماد النتيجة.
+كشف CI على الرأس `492d74c` مشكلتين بعد الترقية: (1) Lint رفض تسجيل مستقبل `REFRESH_USAGE_LIMITS` لأن فرع API 29–32 يستخدم overload القديم، (2) CodeQL CLI 2.27.7 لا يدعم Kotlin 2.5.0. عولج الأول دون تعطيل الفحص: API 33+ يستخدم `RECEIVER_NOT_EXPORTED`، وAPI 29–32 يسجل المستقبل مع إذن داخلي بمستوى `signature` معلن في Manifest، فلا تستطيع التطبيقات الأخرى إرسال هذا البث. وعولج الثاني بإرجاع KGP إلى 2.4.21. اختبارات المحاكي على API 29 و35 نجحت على الرأس السابق `3099485`، لكن يلزم انتظار تشغيلات Build APK وUnit Tests وCodeQL على الرأس الجديد بعد الإصلاح قبل اعتماد النتيجة.
 
 ### مراجع النشرات والتوافق
 - Gradle daemon/client deserialization: https://github.com/gradle/gradle/security/advisories/GHSA-xwqc-3h47-hg64
