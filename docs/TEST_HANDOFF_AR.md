@@ -120,3 +120,15 @@
 - عدم انهيار الشاشات الأساسية.
 - اجتياز سيناريو Pomodoro القصير وسيناريوهات الحظر والصلاحيات.
 - إكمال اختبار الهاتف الفعلي؛ نجاح المحاكي لا يثبت توافق جميع أجهزة Android أو طبقات XOS.
+
+
+## سجل التحقق الآلي — 19 ديسمبر 2026
+
+- رأس المصدر المختبر: `59acd24f0d2fd37ac58d0faf65406bad190beaff`.
+- بناء Debug وLint Debug/Release وفحوص R8 ورفض Release غير الموقّع: ناجحة في [تشغيل البناء 50533255010](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50533255010).
+- CodeQL Java/Kotlin وActions: ناجح في [تشغيل CodeQL 50533256915](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50533256915).
+- Android Instrumentation: API 29 = 33/33 ناجحة، API 35 = 33/33 ناجحة، دون فشل أو تخطي، في [تشغيل المحاكي 50533255026](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50533255026).
+- Artifact APK: `FocusGate-debug`، ملف `app-debug.apk`، حجم 3,469,310 بايت، SHA-256: `7935e6708af327eb87cc91ac2c9458da1c0c51ee442767e1ca11e4e26588627e`.
+- تنزيل APK: من تبويب Artifacts في تشغيل البناء أعلاه. هذه نسخة Debug وليست إصدار Release موقّعًا.
+
+**ما يزال مطلوبًا قبل الاعتماد للاستخدام اليومي:** تثبيت APK على الهاتف المستهدف، فحص بدء التشغيل والشاشات الأساسية، ثم اختبار صلاحيات Accessibility وDevice Admin وVPN وحدود الاستخدام والجدولة والصوت وقفل الشاشة وإعادة التشغيل وإدارة الطاقة. نجاح المحاكيات لا يغني عن ذلك.
