@@ -299,6 +299,11 @@ class VpnDnsBlockService : VpnService() {
     }
 
     private fun buildIpv6UdpResponse(packet: ByteArray, dnsResponse: ByteArray): ByteArray? {
+        // Keep IPv6 DNS responses within the same conservative size cap as IPv4.
+        // The tunnel MTU is 1500 bytes; oversized unfragmented IPv6 packets can
+        // otherwise be delivered unreliably to the requesting application.
+        if (dnsResponse.size > MAX_DNS_RESPONSE) return null
+
         val udpLength = 8 + dnsResponse.size
         if (udpLength > 65_535) return null
 
