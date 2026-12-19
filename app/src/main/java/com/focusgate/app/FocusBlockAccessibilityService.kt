@@ -118,7 +118,10 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         handler.removeCallbacks(usageLimitPoller)
         handler.removeCallbacks(commitmentUsageTicker)
         commitmentLimitPackages = null
-        if (FocusRuntimeManager.isEnabled(this)) handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
+        // Start the lightweight poller whenever the service connects. The poller
+        // checks runtime/feature flags before doing work, so it can safely remain
+        // scheduled while paused and resume daily time-limit checks after re-enable.
+        handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
     }
 
     override fun onCreate() {
