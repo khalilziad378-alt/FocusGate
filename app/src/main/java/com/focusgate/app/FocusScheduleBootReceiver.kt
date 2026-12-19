@@ -15,6 +15,7 @@ class FocusScheduleBootReceiver : BroadcastReceiver() {
                     FocusStatsManager.finish(context, completed = false)
                     prefs.edit().remove("session_end_at").apply()
                 }
+                SessionClock.clear(context)
                 FocusProfileVpnController.stop(context)
                 FocusScheduleManager.scheduleNext(context)
             }
