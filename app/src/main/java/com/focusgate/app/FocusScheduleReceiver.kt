@@ -337,6 +337,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             .putInt("pomodoro_current_round", 1)
             .putBoolean("pomodoro_is_break", false)
             .apply()
+        SessionClock.start(context, durationSeconds * 1_000L, sessionStartedAt)
 
         val service = Intent(context, FocusSessionService::class.java)
         return try {
@@ -354,6 +355,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                 .remove("session_start_at")
                 .remove("active_session_mode")
                 .apply()
+            SessionClock.clear(context)
             if (profile.mode == "strict") CommitmentUsageStore.reset(context)
             false
         }
