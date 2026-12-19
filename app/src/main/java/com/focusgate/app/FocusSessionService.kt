@@ -28,7 +28,6 @@ class FocusSessionService : Service() {
             if (remaining <= 0L) {
                 if (advancePomodoroPhase()) {
                     lastNotificationMinute = -1L
-                    val nextEnd = prefs.getLong("session_end_at", 0L)
                     val seconds = SessionClock.remainingMillis(this@FocusSessionService) / 1000L
                     val nextTime = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
                     getSystemService(NotificationManager::class.java)
