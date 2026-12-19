@@ -1625,7 +1625,6 @@ appsCardView.addView(appsCountLabel)
         remainingMs = durationSeconds * 1000L
         FocusStatsManager.start(this)
         prefs.edit()
-             .putLong(KEY_END_AT, sessionStartedAt + remainingMs)
             .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
             .apply()
         SessionClock.start(this, remainingMs, sessionStartedAt)
@@ -1634,7 +1633,6 @@ appsCardView.addView(appsCountLabel)
         if (!startSessionService()) {
             FocusStatsManager.finish(this, completed = false)
             prefs.edit()
-                .remove(KEY_END_AT)
                 .remove(KEY_SESSION_STARTED_AT)
                 .remove(KEY_ACTIVE_SESSION_MODE)
                 .apply()
@@ -1670,7 +1668,7 @@ appsCardView.addView(appsCountLabel)
         phaseBoundaryCheck = null
         if (!startSessionService()) {
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove(KEY_END_AT).apply()
+            prefs.edit().apply()
             SessionClock.clear(this)
             timer?.cancel()
             timer = null
@@ -1828,7 +1826,6 @@ appsCardView.addView(appsCountLabel)
         remainingMs = 0L
         FocusStatsManager.finish(this, completed = strictSession && timerReachedEnd)
         prefs.edit()
-            .remove(KEY_END_AT)
             .remove(KEY_SESSION_STARTED_AT)
             .remove(KEY_ACTIVE_SESSION_MODE)
             .apply()
