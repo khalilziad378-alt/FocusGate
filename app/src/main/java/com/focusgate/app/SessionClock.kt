@@ -23,6 +23,27 @@ internal object SessionClockMath {
     }
 
     /**
+     * Wall-clock fallback is reserved for legacy sessions or devices where
+     * BOOT_COUNT was unavailable when the session was created. If a previously
+     * valid boot count becomes unreadable, fail closed instead of trusting a
+     * mutable wall clock to revive a session across a reboot.
+     */
+    fun shouldUseWallClockFallback(
+        deadlineElapsed: Long,
+        savedBootCount: Int,
+        currentBootCount: Int
+    ): Boolean = deadlineElapsed <= 0L || savedBootCount < 0
+
+    fun shouldUpdateWallClockMirror(
+        savedEndAt: Long,
+        newEndAt: Long,
+        minimumDeltaMillis: Long = 1_000L
+    ): Boolean {
+        val delta = newEndAt - savedEndAt
+        return delta >= minimumDeltaMillis || delta <= -minimumDeltaMillis
+    }
+
+    /**
      * The wall-clock mirror may only be refreshed for a live session in the
      * same boot. A cleared session must never be reconstructed from stale data.
      */
@@ -67,7 +88,10 @@ internal object SessionClock {
         val elapsedDeadline = prefs.getLong(KEY_END_ELAPSED, 0L)
         val savedBoot = prefs.getInt(KEY_BOOT_COUNT, -1)
         val bootCount = currentBootCount(app)
-        val remaining = if (elapsedDeadline > 0L && savedBoot >= 0 && bootCount >= 0) {
+        val remaining = if (
+            !SessionClockMath.shouldUseWallClockFallback(elapsedDeadline, savedBoot, bootCount)
+        ) {
+            if (bootCount < 0) return 0L
             SessionClockMath.remainingMillis(
                 deadlineElapsed = elapsedDeadline,
                 nowElapsed = SystemClock.elapsedRealtime(),
@@ -75,11 +99,18 @@ internal object SessionClock {
                 currentBootCount = bootCount
             )
         } else {
-            // Backward compatibility for sessions created by older app versions.
+            // Backward compatibility for legacy sessions and devices that never
+            // exposed BOOT_COUNT. A transient read failure for a known boot does
+            // not enter this branch.
             (savedEndAt - System.currentTimeMillis()).coerceAtLeast(0L)
         }
-        if (SessionClockMath.shouldMirrorWallClock(savedEndAt, elapsedDeadline, savedBoot, bootCount)) {
-            prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + remaining).apply()
+
+        val newEndAt = System.currentTimeMillis() + remaining
+        if (
+            SessionClockMath.shouldMirrorWallClock(savedEndAt, elapsedDeadline, savedBoot, bootCount) &&
+            SessionClockMath.shouldUpdateWallClockMirror(savedEndAt, newEndAt)
+        ) {
+            prefs.edit().putLong(KEY_END_AT, newEndAt).apply()
         }
         return remaining
     }

@@ -7,6 +7,31 @@ import org.junit.Test
 
 class SessionClockTest {
     @Test
+    fun unknownCurrentBootDoesNotFallBackWhenSavedBootWasKnown() {
+        assertFalse(SessionClockMath.shouldUseWallClockFallback(900_000L, 5, -1))
+        assertEquals(0L, SessionClockMath.remainingMillis(900_000L, 10_000L, 5, -1))
+    }
+
+    @Test
+    fun legacySessionOrUnavailableBootAtCreationCanUseWallClockFallback() {
+        assertTrue(SessionClockMath.shouldUseWallClockFallback(0L, 5, 5))
+        assertTrue(SessionClockMath.shouldUseWallClockFallback(900_000L, -1, -1))
+    }
+
+    @Test
+    fun wallClockMirrorSkipsSubSecondJitter() {
+        assertFalse(SessionClockMath.shouldUpdateWallClockMirror(100_000L, 100_999L))
+        assertFalse(SessionClockMath.shouldUpdateWallClockMirror(100_000L, 99_001L))
+    }
+
+    @Test
+    fun wallClockMirrorUpdatesAfterMeaningfulDrift() {
+        assertTrue(SessionClockMath.shouldUpdateWallClockMirror(100_000L, 101_000L))
+        assertTrue(SessionClockMath.shouldUpdateWallClockMirror(100_000L, 99_000L))
+    }
+
+
+    @Test
     fun remainingTimeUsesElapsedClockInsteadOfWallClock() {
         assertEquals(
             45_000L,

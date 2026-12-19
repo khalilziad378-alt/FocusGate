@@ -52,14 +52,16 @@ class FocusSessionService : Service() {
                 return
             }
             val sessionStartedAt = prefs.getLong("session_start_at", 0L)
-            val lastWarningEndAt = prefs.getLong(KEY_LAST_WARNING_END_AT, 0L)
+            val warningPhase = "${sessionStartedAt}:${prefs.getInt("pomodoro_current_round", 1)}:${prefs.getBoolean("pomodoro_is_break", false)}"
+            val lastWarningPhase = prefs.getString(KEY_LAST_WARNING_PHASE, null)
             if (remaining in 1L..60_000L &&
                 sessionStartedAt > 0L &&
                 System.currentTimeMillis() - sessionStartedAt > 5_000L &&
-                lastWarningEndAt != endAt
+                lastWarningPhase != warningPhase
             ) {
-                // Play at most once per phase when it enters its final minute.
-                prefs.edit().putLong(KEY_LAST_WARNING_END_AT, endAt).apply()
+                // Use a stable session/phase identity; the mirrored wall deadline
+                // may be refreshed for display and is not a warning identity.
+                prefs.edit().putString(KEY_LAST_WARNING_PHASE, warningPhase).apply()
                 FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.WARNING)
             }
 
@@ -282,6 +284,6 @@ class FocusSessionService : Service() {
         private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
         private const val KEY_BLOCK_WEBSITES_ENABLED = "block_websites_in_session"
         private const val NOTIFICATION_REFRESH_MS = 60_000L
-        private const val KEY_LAST_WARNING_END_AT = "last_warning_end_at"
+        private const val KEY_LAST_WARNING_PHASE = "last_warning_phase"
     }
 }

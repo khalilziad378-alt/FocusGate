@@ -294,9 +294,12 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         // Defend against a pause racing the receiver's initial runtime check.
         if (!FocusRuntimeManager.isEnabled(context)) return false
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
-        val existingEnd = prefs.getLong("session_end_at", 0L)
-        // A scheduled profile never silently replaces a session the user started.
-        if (existingEnd > 0L) return true
+        // A scheduled profile never silently replaces a genuinely active session.
+        // A stale positive wall-clock value must not suppress a scheduled start.
+        if (SessionClock.isActive(context)) return true
+        if (prefs.getLong("session_end_at", 0L) > 0L) {
+            SessionClock.clear(context)
+        }
 
         FocusProfileStore.apply(context, profile)
         val websitesRequired = requiresWebsiteBlocking(profile)
