@@ -140,3 +140,13 @@
 - Gradle Kotlin DSL plugin accessors: https://github.com/gradle/gradle/security/advisories/GHSA-586q-8676-p43g
 - Gradle SFTP host-key validation: https://github.com/gradle/gradle/security/advisories/GHSA-4mf6-7pm2-6wm8
 - Kotlin Gradle compatibility matrix: https://kotlinlang.org/docs/gradle-configure-project.html
+
+
+## تحقق CI النهائي — 19 ديسمبر 2026
+
+تم إكمال التحقق الآلي على الرأس `59acd24f0d2fd37ac58d0faf65406bad190beaff`:
+- **Build FocusGate APK:** نجح التشغيل `50533255010`، بما في ذلك بناء Debug وLint لنسختي Debug وRelease وفحوص R8 ورفض إصدار Release دون بيانات توقيع.
+- **CodeQL:** نجح تحليل Java/Kotlin وGitHub Actions في التشغيل `50533256915`.
+- **Android Instrumentation:** نجح التشغيل `50533255026` على API 29 وAPI 35. تقرير كل محاكي يسجل 33 اختبارًا، و0 فشل، و0 أخطاء، و0 اختبارات متخطاة.
+- **نطاق الإثبات:** هذه نتائج بناء وتحليل واختبار محاكيات فقط. لا تثبت اختبار Accessibility وDevice Admin وVPN وUsageStats تحت قيود الشركة المصنّعة أو أداء الخلفية على هاتف حقيقي. لا يزال اختبار الجهاز المستهدف وفحص SCA/CVE مستقل مطلوبين.
+- **حالة الاستنتاج:** لم تُكتشف إخفاقات في مجموعات CI المذكورة؛ لا يعني ذلك خلو التطبيق من جميع الثغرات أو اكتمال اعتماده للإصدار العام.
