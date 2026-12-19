@@ -1758,7 +1758,7 @@ appsCardView.addView(appsCountLabel)
         if (remainingMs <= 0L) { waitForSessionServiceBoundary(); return }
         timer = object : CountDownTimer(remainingMs, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
-                remainingMs = SessionClock.remainingMillis(this)
+                remainingMs = SessionClock.remainingMillis(this@MainActivity)
                 renderSession()
             }
             override fun onFinish() {
