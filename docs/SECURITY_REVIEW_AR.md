@@ -111,3 +111,32 @@
 
 
 - **تحديث 19 ديسمبر 2026:** أضيف `UsageLimitDayClock.kt` واختبارات `UsageLimitDayClockTest.kt`. تستخدم `UsageLimitManager` الآن تاريخًا محسوبًا من anchor wall-time + elapsedRealtime ورقم الإقلاع، وتحفظ المنطقة الزمنية التي بدأ بها اليوم، كما تستخدم بداية اليوم والوقت الموثوقين لنافذة UsageStats. الحماية مقصورة على الإقلاع الحالي؛ عند reboot أو عدم توفر `BOOT_COUNT` يُعاد تأسيس الخط الأساس من ساعة الجهاز. لا توجد حتى الآن نتيجة CI نهائية لهذا التعديل ولا اختبار على هاتف حقيقي.
+
+## مراجعة أمن سلسلة البناء — 19 ديسمبر 2026
+
+### اكتشافات Gradle الرسمية والإجراء
+
+أظهرت مراجعة نشرات Gradle الأمنية أن Gradle 9.5.0 المستخدم سابقًا يقع ضمن النطاق المتأثر بعدة نشرات:
+- **GHSA-xwqc-3h47-hg64:** خلل في مصادقة اتصال العميل مع Gradle daemon، والإصدارات 9.0.0–9.8.0 متأثرة؛ الإصلاح من 9.8.1.
+- **GHSA-mvvg-497x-hmj8:** خلل في قناة اتصال worker مع daemon، والنطاق المتأثر نفسه؛ الإصلاح من 9.8.1.
+- **GHSA-j5m7-59rp-24f5:** احتمال مواصلة حل الاعتماديات من مستودع بديل بعد بعض أخطاء TLS؛ الإصلاح من 9.8.1.
+- **GHSA-586q-8676-p43g:** حقن شيفرة في توليد Kotlin DSL plugin accessors، والنطاق المتأثر يشمل Gradle 9.0.0–9.9.3؛ الإصلاح من 9.9.4. وصف النشرة يحدد سيناريو الاستغلال في الإضافات المسبقة التجهيز داخل buildSrc أو included build. لم يظهر في شجرة FocusGate الحالية buildSrc أو included build أو ملفات precompiled script plugins؛ لذلك لم أعتبر شرط الاستغلال هذا متحققًا في بنية المشروع الحالية.
+- **GHSA-4mf6-7pm2-6wm8:** التحقق من مفاتيح خوادم مستودعات SFTP؛ لم يظهر أي مستودع SFTP في إعدادات المشروع، إذ تقتصر المستودعات المعلنة على Google وMaven Central وGradle Plugin Portal. هذا يقلل انطباق مسار الخطر المحدد، ولا يبرر استخدام SFTP.
+
+### المعالجة المسجلة
+- تمت ترقية Gradle في جميع GitHub Actions workflows من **9.5.0 إلى 9.8.1** لمعالجة نشرات daemon وTLS repository resolution التي حُدد إصلاحها في 9.8.1.
+- تمت ترقية Kotlin Gradle Plugin من **2.4.20 إلى 2.5.0**؛ جدول التوافق الرسمي لـ Kotlin 2.5.0 يشمل Gradle حتى 9.8.1 وAGP حتى 9.4.1، بينما يبقى AGP المستخدم 9.3.2.
+- لم تتم الترقية إلى Gradle 9.9.4 في هذه الخطوة لأن Kotlin Gradle Plugin 2.5.0 لا يدرج 9.9.4 ضمن نطاق التوافق الكامل المعلن. يجب ألا نرفع Gradle وحده إلى إصدار خارج نطاق التوافق الكامل دون ترقية KGP/AGP والتحقق من البناء.
+- بقيت المستودعات مقيدة في settings.gradle.kts إلى Google وMaven Central، مع Gradle Plugin Portal لإضافات البناء. لم تتم إضافة أي مستودع SFTP أو مستودع طرف ثالث.
+- Dependabot ما زال مفعّلًا لمراجعة تحديثات Gradle وGitHub Actions أسبوعيًا.
+
+### حالة التحقق
+التغييرات محفوظة على الفرع، لكن تشغيلات CI التي تخص الرأس 30994854a853bf9657df22b40c52107e59d657be كانت في الانتظار/قيد التنفيذ عند توثيق هذه الفقرة. لذلك لم يُثبت بعد أن Gradle 9.8.1 وKotlin Gradle Plugin 2.5.0 يبنيان التطبيق بنجاح. يجب انتظار Build APK وUnit Tests وAndroid Instrumentation وCodeQL على رأس أحدث قبل اعتماد الترقية.
+
+### مراجع النشرات والتوافق
+- Gradle daemon/client deserialization: https://github.com/gradle/gradle/security/advisories/GHSA-xwqc-3h47-hg64
+- Gradle worker/daemon deserialization: https://github.com/gradle/gradle/security/advisories/GHSA-mvvg-497x-hmj8
+- Gradle TLS repository fallback: https://github.com/gradle/gradle/security/advisories/GHSA-j5m7-59rp-24f5
+- Gradle Kotlin DSL plugin accessors: https://github.com/gradle/gradle/security/advisories/GHSA-586q-8676-p43g
+- Gradle SFTP host-key validation: https://github.com/gradle/gradle/security/advisories/GHSA-4mf6-7pm2-6wm8
+- Kotlin Gradle compatibility matrix: https://kotlinlang.org/docs/gradle-configure-project.html
