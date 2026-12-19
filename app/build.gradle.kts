@@ -2,6 +2,12 @@ plugins {
     id("com.android.application")
 }
 
+// Lock direct and transitive application/test dependencies for reproducible builds
+// and OSV-Scanner inventory.
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 val focusGateReleaseStorePath = System.getenv("FOCUSGATE_KEYSTORE_PATH")
 val focusGateReleaseStorePassword = System.getenv("FOCUSGATE_STORE_PASSWORD")
 val focusGateReleaseKeyAlias = System.getenv("FOCUSGATE_KEY_ALIAS")
