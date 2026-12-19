@@ -1,6 +1,5 @@
 package com.focusgate.app
 
-import android.annotation.SuppressLint
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -133,8 +132,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         refreshUsageLimitPoller()
     }
 
-    // The legacy overload is required on API 29–32; API 33+ explicitly uses NOT_EXPORTED.
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onCreate() {
         super.onCreate()
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
@@ -150,8 +147,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(usageSettingsReceiver, usageFilter, Context.RECEIVER_NOT_EXPORTED)
         } else {
+            // API 29–32 have no receiver-export flag; require this app's signature permission.
             @Suppress("DEPRECATION")
-            registerReceiver(usageSettingsReceiver, usageFilter)
+            registerReceiver(usageSettingsReceiver, usageFilter, PERMISSION_INTERNAL_BROADCAST, null)
         }
         usageSettingsReceiverRegistered = true
     }
@@ -390,6 +388,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val MODE_STUDY = "study"
         private const val DEBOUNCE_MS = 900L
         const val ACTION_REFRESH_USAGE_LIMITS = "com.focusgate.app.REFRESH_USAGE_LIMITS"
+        private const val PERMISSION_INTERNAL_BROADCAST = "com.focusgate.app.permission.INTERNAL_BROADCAST"
         private const val USAGE_LIMIT_POLL_MS = 15_000L
         private const val COMMITMENT_USAGE_TICK_MS = 5_000L
     }
