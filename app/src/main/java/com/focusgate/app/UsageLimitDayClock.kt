@@ -54,15 +54,17 @@ internal object UsageLimitDayClock {
     }
 
     fun dayKey(context: Context): String {
+        val trustedNow = trustedNowMillis(context)
         val formatter = SimpleDateFormat("yyyyMMdd", Locale.US).apply {
             timeZone = timeZone(context)
         }
-        return formatter.format(Date(trustedNowMillis(context)))
+        return formatter.format(Date(trustedNow))
     }
 
     fun dayStartMillis(context: Context): Long {
+        val trustedNow = trustedNowMillis(context)
         val calendar = Calendar.getInstance(timeZone(context)).apply {
-            timeInMillis = trustedNowMillis(context)
+            timeInMillis = trustedNow
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
