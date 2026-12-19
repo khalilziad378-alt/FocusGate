@@ -1,6 +1,8 @@
 package com.focusgate.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionClockTest {
@@ -54,5 +56,55 @@ class SessionClockTest {
                 currentBootCount = 1
             )
         )
+    }
+
+    @Test
+    fun clearedSessionIsNeverMirroredBackToWallClock() {
+        assertFalse(
+            SessionClockMath.shouldMirrorWallClock(
+                savedEndAt = 0L,
+                deadlineElapsed = 900_000L,
+                savedBootCount = 5,
+                currentBootCount = 5
+            )
+        )
+    }
+
+    @Test
+    fun liveSessionInSameBootIsMirrored() {
+        assertTrue(
+            SessionClockMath.shouldMirrorWallClock(
+                savedEndAt = 1_800_000_000_000L,
+                deadlineElapsed = 900_000L,
+                savedBootCount = 5,
+                currentBootCount = 5
+            )
+        )
+    }
+
+    @Test
+    fun rebootedOrLegacySessionIsNotMirrored() {
+        assertFalse(SessionClockMath.shouldMirrorWallClock(1_800_000_000_000L, 900_000L, 5, 6))
+        assertFalse(SessionClockMath.shouldMirrorWallClock(1_800_000_000_000L, 0L, 5, 5))
+        assertFalse(SessionClockMath.shouldMirrorWallClock(1_800_000_000_000L, 900_000L, -1, -1))
+    }
+
+    @Test
+    fun deadlineReachedExactlyNowHasNoTimeLeft() {
+        assertEquals(0L, SessionClockMath.remainingMillis(60_000L, 60_000L, 3, 3))
+    }
+
+    @Test
+    fun missingDeadlineMeansNoSession() {
+        assertEquals(0L, SessionClockMath.remainingMillis(0L, 1_000L, 3, 3))
+    }
+
+    @Test
+    fun newSessionDeadlineIsIndependentOfAnOlderOne() {
+        val oldDeadline = 10_000L
+        val newDeadline = 1_500_000L
+        val now = 20_000L
+        assertEquals(0L, SessionClockMath.remainingMillis(oldDeadline, now, 3, 3))
+        assertEquals(1_480_000L, SessionClockMath.remainingMillis(newDeadline, now, 3, 3))
     }
 }
