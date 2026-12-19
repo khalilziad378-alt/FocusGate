@@ -144,13 +144,14 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         screenOffReceiverRegistered = true
 
         val usageFilter = IntentFilter(ACTION_REFRESH_USAGE_LIMITS)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(usageSettingsReceiver, usageFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            // API 29–32 have no receiver-export flag; require this app's signature permission.
-            @Suppress("DEPRECATION")
-            registerReceiver(usageSettingsReceiver, usageFilter, PERMISSION_INTERNAL_BROADCAST, null)
-        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            usageSettingsReceiver,
+            usageFilter,
+            PERMISSION_INTERNAL_BROADCAST,
+            null,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         usageSettingsReceiverRegistered = true
     }
 
