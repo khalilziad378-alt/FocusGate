@@ -14,7 +14,6 @@ class FocusScheduleBootReceiver : BroadcastReceiver() {
                 if (prefs.getLong("session_end_at", 0L) > 0L) {
                     FocusStatsManager.finish(context, completed = false)
                     prefs.edit()
-                        .remove("session_end_at")
                         .remove("active_session_mode")
                         .remove("strict_exit_unlock_at")
                         .apply()
