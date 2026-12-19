@@ -1225,7 +1225,7 @@ appsCardView.addView(appsCountLabel)
 
     private fun updateCommitmentSlotButtons() {
         if (!::commitmentSlotButtons.isInitialized) return
-        val sessionActive = prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()
+        val sessionActive = SessionClock.isActive(this)
         commitmentSlotButtons.forEachIndexed { slot, button ->
             val selectedPackage = prefs.getString(CommitmentAppSlots.key(slot), null).orEmpty()
             val label = when {
@@ -1241,7 +1241,7 @@ appsCardView.addView(appsCountLabel)
 
     private fun showCommitmentAppPicker(slot: Int) {
         if (slot !in 0 until CommitmentAppSlots.SLOT_COUNT) return
-        if (prefs.getLong(KEY_END_AT, 0L) > System.currentTimeMillis()) {
+        if (SessionClock.isActive(this)) {
             Toast.makeText(this, "لا يمكن تغيير التطبيقات أثناء جلسة الالتزام.", Toast.LENGTH_SHORT).show()
             return
         }
@@ -1434,8 +1434,7 @@ appsCardView.addView(appsCountLabel)
      * session automatically; Android system recovery controls remain available.
      */
     private fun showStrictEndDialog() {
-        val remaining = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis())
-            .coerceAtLeast(0L)
+        val remaining = SessionClock.remainingMillis(this)
         val status = if (remaining > 0L) {
             "الوقت المتبقي: ${SessionDuration.formatCountdown(remaining)}"
         } else {
@@ -1626,9 +1625,10 @@ appsCardView.addView(appsCountLabel)
         remainingMs = durationSeconds * 1000L
         FocusStatsManager.start(this)
         prefs.edit()
-            .putLong(KEY_END_AT, sessionStartedAt + remainingMs)
+             .putLong(KEY_END_AT, sessionStartedAt + remainingMs)
             .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
             .apply()
+        SessionClock.start(this, remainingMs, sessionStartedAt)
         updateBlockOptionsStatus()
         lastRenderedSessionActive = true
         if (!startSessionService()) {
@@ -1638,6 +1638,7 @@ appsCardView.addView(appsCountLabel)
                 .remove(KEY_SESSION_STARTED_AT)
                 .remove(KEY_ACTIVE_SESSION_MODE)
                 .apply()
+            SessionClock.clear(this)
             if (activeMode == MODE_STRICT) CommitmentUsageStore.reset(this)
             renderSession()
             return
@@ -1659,7 +1660,7 @@ appsCardView.addView(appsCountLabel)
             renderSession()
             return
         }
-        remainingMs = end - System.currentTimeMillis()
+        remainingMs = SessionClock.remainingMillis(this)
         if (remainingMs <= 0L) {
             waitForSessionServiceBoundary()
             return
@@ -1691,7 +1692,7 @@ appsCardView.addView(appsCountLabel)
             renderSession()
             return
         }
-        val remaining = end - System.currentTimeMillis()
+        val remaining = SessionClock.remainingMillis(this)
         if (remaining > 0L) {
             phaseBoundaryCheck = null
             remainingMs = remaining
@@ -1750,11 +1751,11 @@ appsCardView.addView(appsCountLabel)
     private fun startTimer() {
         timer?.cancel()
         val end = prefs.getLong(KEY_END_AT, 0L)
-        remainingMs = end - System.currentTimeMillis()
+        remainingMs = SessionClock.remainingMillis(this)
         if (remainingMs <= 0L) { waitForSessionServiceBoundary(); return }
         timer = object : CountDownTimer(remainingMs, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
-                remainingMs = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+                remainingMs = SessionClock.remainingMillis(this)
                 renderSession()
             }
             override fun onFinish() {
@@ -1812,10 +1813,7 @@ appsCardView.addView(appsCountLabel)
 
     private fun stopSession() {
         val strictSession = isStrictSessionActive()
-        val timerReachedEnd = StrictExitPolicy.canEndNormally(
-            prefs.getLong(KEY_END_AT, 0L),
-            System.currentTimeMillis()
-        )
+        val timerReachedEnd = SessionClock.remainingMillis(this) <= 0L
         if (strictSession && !timerReachedEnd) {
             showStrictEndDialog()
             return
@@ -1831,6 +1829,7 @@ appsCardView.addView(appsCountLabel)
             .remove(KEY_SESSION_STARTED_AT)
             .remove(KEY_ACTIVE_SESSION_MODE)
             .apply()
+        SessionClock.clear(this)
         stopService(Intent(this, FocusSessionService::class.java))
         loadLaunchableApps()
         renderSession()
@@ -1881,7 +1880,7 @@ appsCardView.addView(appsCountLabel)
                 "جاهز"
             }
         }
-        val remainingForDisplay = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+        val remainingForDisplay = SessionClock.remainingMillis(this)
         val isPomodoroBreak = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
         sessionLabel.text = if (active) {
             (if (pomoEnabled) (if (isPomodoroBreak) "وقت الراحة" else "وقت التركيز") else "الوقت المتبقي") +
