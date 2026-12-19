@@ -1,0 +1,32 @@
+name: FocusGate dependency vulnerability scan
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feature/focus-modes-product-spec
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "41 3 * * 1"
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  osv-scan:
+    name: Scan dependencies with OSV
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+    with:
+      scan-args: |-
+        -r
+        ./
+      fail-on-vuln: true
