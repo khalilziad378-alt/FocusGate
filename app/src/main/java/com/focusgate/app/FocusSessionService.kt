@@ -19,7 +19,7 @@ class FocusSessionService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             val endAt = prefs.getLong("session_end_at", 0L)
-            val remaining = endAt - System.currentTimeMillis()
+            val remaining = SessionClock.remainingMillis(this@FocusSessionService)
             if (endAt <= 0L) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -29,7 +29,7 @@ class FocusSessionService : Service() {
                 if (advancePomodoroPhase()) {
                     lastNotificationMinute = -1L
                     val nextEnd = prefs.getLong("session_end_at", 0L)
-                    val seconds = (nextEnd - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
+                    val seconds = SessionClock.remainingMillis(this@FocusSessionService) / 1000L
                     val nextTime = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
                     getSystemService(NotificationManager::class.java)
                         .notify(NOTIFICATION_ID, buildNotification(nextTime))
@@ -48,6 +48,7 @@ class FocusSessionService : Service() {
                 val manager = getSystemService(NotificationManager::class.java)
                 manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
                 stopForeground(STOP_FOREGROUND_REMOVE)
+                SessionClock.clear(this@FocusSessionService)
                 stopSelf()
                 return
             }
@@ -92,6 +93,7 @@ class FocusSessionService : Service() {
             .putInt("pomodoro_current_round", next.round)
             .putLong("session_end_at", System.currentTimeMillis() + next.durationMinutes * 60_000L)
             .apply()
+        SessionClock.start(this, next.durationMinutes * 60_000L)
         FocusSoundController.play(
             this,
             if (next.isBreak) FocusSoundController.Cue.BREAK else FocusSoundController.Cue.FOCUS
@@ -134,7 +136,7 @@ class FocusSessionService : Service() {
             if (isStrictSession()) {
                 // Ignore stale in-app stop intents; the commitment countdown
                 // remains responsible for normal session completion.
-                val remaining = (prefs.getLong("session_end_at", 0L) - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
+                val remaining = SessionClock.remainingMillis(this) / 1000L
                 val time = String.format(Locale.getDefault(), "%02d:%02d", remaining / 60L, remaining % 60L)
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(time))
                 return START_STICKY
@@ -157,7 +159,7 @@ class FocusSessionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val remaining = endAt - System.currentTimeMillis()
+        val remaining = SessionClock.remainingMillis(this)
         val seconds = remaining.coerceAtLeast(0L) / 1000L
         val time = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
         startForeground(NOTIFICATION_ID, buildNotification(time))
