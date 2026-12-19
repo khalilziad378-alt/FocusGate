@@ -120,7 +120,7 @@ class SettingsActivity : Activity() {
                     prefs.edit().putBoolean("dark_theme", dark).apply()
                     buildScreen()
                 }
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
                 if (index < 2) marginEnd = dp(6)
             })
         }
