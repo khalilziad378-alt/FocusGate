@@ -5,10 +5,6 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 data class AppUsageLimit(
     val packageName: String,
@@ -74,7 +70,7 @@ object UsageLimitManager {
 
     fun recordLaunch(context: Context, packageName: String) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val today = todayKey()
+        val today = todayKey(context)
         val currentDay = prefs.getString(KEY_COUNTS_DAY, null)
         val counts = if (currentDay == today) {
             try { JSONObject(prefs.getString(KEY_COUNTS, "{}") ?: "{}") }
@@ -90,7 +86,7 @@ object UsageLimitManager {
 
     fun launchesToday(context: Context, packageName: String): Int {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getString(KEY_COUNTS_DAY, null) != todayKey()) return 0
+        if (prefs.getString(KEY_COUNTS_DAY, null) != todayKey(context)) return 0
         return try {
             JSONObject(prefs.getString(KEY_COUNTS, "{}") ?: "{}")
                 .optInt(packageName, 0)
@@ -102,16 +98,12 @@ object UsageLimitManager {
     fun usedMillisToday(context: Context, packageName: String): Long {
         if (!isUsageAccessGranted(context)) return 0L
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val start = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        val start = UsageLimitDayClock.dayStartMillis(context)
+        val trustedNow = UsageLimitDayClock.trustedNowMillis(context)
         return try {
             manager.queryAndAggregateUsageStats(
                 start,
-                System.currentTimeMillis()
+                trustedNow
             )[packageName]?.totalTimeInForeground ?: 0L
         } catch (_: Exception) {
             0L
@@ -153,6 +145,5 @@ object UsageLimitManager {
         )
     }
 
-    private fun todayKey(): String =
-        SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+    private fun todayKey(context: Context): String = UsageLimitDayClock.dayKey(context)
 }
