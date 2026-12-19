@@ -298,6 +298,17 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         // A stale positive wall-clock value must not suppress a scheduled start.
         if (SessionClock.isActive(context)) return true
         if (prefs.getLong("session_end_at", 0L) > 0L) {
+            // The clock says this is not a live session, so close persisted
+            // statistics before clearing stale metadata and starting anew.
+            FocusStatsManager.finish(context, completed = false)
+            if (prefs.getString("active_session_mode", null) == "strict") {
+                CommitmentUsageStore.reset(context)
+            }
+            prefs.edit()
+                .remove("session_start_at")
+                .remove("active_session_mode")
+                .remove("strict_exit_unlock_at")
+                .apply()
             SessionClock.clear(context)
         }
 
@@ -320,7 +331,6 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         }
         if (profile.mode == "strict") CommitmentUsageStore.reset(context)
         val sessionStartedAt = System.currentTimeMillis()
-        val endAt = sessionStartedAt + durationSeconds * 1_000L
         FocusStatsManager.start(context)
         prefs.edit()
             .putString("active_session_mode", profile.mode)
@@ -334,7 +344,6 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
             .putInt("pomodoro_rounds", profile.rounds.coerceIn(1, 12))
             .putLong("session_start_at", sessionStartedAt)
-            .putLong("session_end_at", endAt)
             .putInt("session_duration_seconds", durationSeconds)
             .putInt("session_duration_minutes", (durationSeconds + 59) / 60)
             .putInt("pomodoro_current_round", 1)
@@ -354,7 +363,6 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         } catch (_: Exception) {
             FocusStatsManager.finish(context, completed = false)
             prefs.edit()
-                .remove("session_end_at")
                 .remove("session_start_at")
                 .remove("active_session_mode")
                 .apply()
