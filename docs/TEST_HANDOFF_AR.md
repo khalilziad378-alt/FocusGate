@@ -141,3 +141,12 @@
 - Artifact: `FocusGate-debug`، الملف `app-debug.apk`، الحجم 3,469,310 بايت، SHA-256: `27d31949f0171d6c062067a934957ef2f9b8cd6143c2baff64f0a2eb918dffbe`.
 - نجح CodeQL Java/Kotlin وGitHub Actions على الرأس نفسه في [التشغيل 50534314597](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50534314597).
 - هذه نسخة Debug للاختبار فقط، وليست Release موقّعة. لم يتم تثبيتها على الهاتف المستهدف؛ اختبار XOS الفعلي لا يزال مطلوبًا.
+
+
+## أحدث تحقق آلي — الرأس 342cd430 — 19 ديسمبر 2026
+
+- نجح بناء [التشغيل 50534850480](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50534850480) على الرأس `342cd4308a0b4bba9d92bc1905fd3bd7644813a3`؛ نجحت مهام Debug وLint Debug/Release، وفحص R8/Kotlin Metadata، ورفض تغليف Release APK/AAB دون مفتاح التوقيع، ورفع Artifact.
+- نجح CodeQL Java/Kotlin وGitHub Actions في [التشغيل 50534852758](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50534852758).
+- Artifact: `FocusGate-debug`، ملف `app-debug.apk`، الحجم 3,469,310 بايت، SHA-256: `43ac524be342665891d5c118b2c1f5c71fbf21bf3e89f60fe73226eedf488a34`.
+- تم التحقق من أن الملف APK صالح بنيويًا وأن اختبار ZIP الداخلي لا يظهر أخطاء. هذه نسخة Debug وليست Release موقّعة.
+- لم يتغير كود التطبيق في هذا الرأس عن المصدر السابق؛ التحديثات كانت توثيقية. يظل اختبار الهاتف الفعلي وفحص SCA/CVE المستقل مطلوبين.
