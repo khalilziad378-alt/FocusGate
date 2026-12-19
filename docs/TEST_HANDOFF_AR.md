@@ -158,4 +158,7 @@
 - كشف المسح الأول 99 نتيجة/51 قاعدة؛ عولجت الإصدارات المتأثرة في Gradle resolution strategy.
 - نجح OSV-Scanner 2.8.0 بعد المعالجة في [التشغيل 50536169725](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536169725)، وتقرير SARIF النهائي يحوي 0 rules و0 results.
 - نجح CodeQL Java/Kotlin وActions في [التشغيل 50536166096](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536166096).
-- بناء APK واختبارات المحاكي API 29/API 35 كانت قيد التنفيذ عند تحديث هذه الوثيقة؛ راجع أحدث تشغيلات Actions قبل اعتماد النسخة.
+- اكتمل بناء APK في [التشغيل 50536166005](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536166005)؛ نجحت Debug وLint وR8 وحماية رفض Release غير الموقّع. Artifact Debug حجمه 3,469,310 بايت، SHA-256: `a320bba0cb1b11d0a9adfca428d4bd612ce65e038df3c24ce11343a0e40a8473`.
+- نجحت اختبارات المحاكي في [التشغيل 50536165984](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536165984): 33/33 على API 29 و33/33 على API 35، دون إخفاقات أو أخطاء أو اختبارات متخطاة.
+- أُعيد فحص OSV في [التشغيل 50536629899](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536629899) بنجاح، وتقرير SARIF يحوي 0 rules و0 results. ونجح CodeQL في [التشغيل 50536640571](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536640571).
+- لم يُختبر التطبيق بعد على هاتف XOS فعلي؛ لا تعتمد النسخة النهائية قبل اختبار Accessibility وVPN والصوت والجدولة وإدارة الطاقة على الجهاز المستهدف.
