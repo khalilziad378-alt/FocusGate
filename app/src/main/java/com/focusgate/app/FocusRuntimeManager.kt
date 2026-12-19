@@ -34,12 +34,13 @@ object FocusRuntimeManager {
             )
             if (activeMode == "strict") CommitmentUsageStore.reset(app)
             prefs.edit()
-                .putLong("session_end_at", 0L)
                 .remove("session_start_at")
                 .remove("active_session_mode")
                 .putBoolean("session_mute_blocked_notifications", false)
                 .putBoolean("pomodoro_enabled", false)
                 .apply()
+            // Clears wall-clock and monotonic deadlines together under SessionClock's lock.
+            SessionClock.clear(app)
             FocusServiceReadiness.markVpnStopped(app)
 
             FocusSoundController.stopAll()

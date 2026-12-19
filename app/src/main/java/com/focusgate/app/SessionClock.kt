@@ -21,6 +21,20 @@ internal object SessionClockMath {
     } else {
         (deadlineElapsed - nowElapsed).coerceAtLeast(0L)
     }
+
+    /**
+     * The wall-clock mirror may only be refreshed for a live session in the
+     * same boot. A cleared session must never be reconstructed from stale data.
+     */
+    fun shouldMirrorWallClock(
+        savedEndAt: Long,
+        deadlineElapsed: Long,
+        savedBootCount: Int,
+        currentBootCount: Int
+    ): Boolean = savedEndAt > 0L &&
+        deadlineElapsed > 0L &&
+        savedBootCount >= 0 &&
+        savedBootCount == currentBootCount
 }
 
 internal object SessionClock {
@@ -29,6 +43,8 @@ internal object SessionClock {
     private const val KEY_END_ELAPSED = "session_end_elapsed_realtime"
     private const val KEY_BOOT_COUNT = "session_boot_count"
 
+    // Serialize start/read/clear so a stale read cannot write a deadline after clear().
+    @Synchronized
     fun start(context: Context, durationMillis: Long, wallStartMillis: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
         val duration = durationMillis.coerceAtLeast(0L)
@@ -39,9 +55,15 @@ internal object SessionClock {
             .apply()
     }
 
+    @Synchronized
     fun remainingMillis(context: Context): Long {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val savedEndAt = prefs.getLong(KEY_END_AT, 0L)
+        // No wall-clock end means the session was stopped/cleared: never rebuild it
+        // from a leftover monotonic deadline.
+        if (savedEndAt <= 0L) return 0L
+
         val elapsedDeadline = prefs.getLong(KEY_END_ELAPSED, 0L)
         val savedBoot = prefs.getInt(KEY_BOOT_COUNT, -1)
         val bootCount = currentBootCount(app)
@@ -54,20 +76,24 @@ internal object SessionClock {
             )
         } else {
             // Backward compatibility for sessions created by older app versions.
-            (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+            (savedEndAt - System.currentTimeMillis()).coerceAtLeast(0L)
         }
-        if (elapsedDeadline > 0L && savedBoot >= 0 && savedBoot == bootCount) {
+        if (SessionClockMath.shouldMirrorWallClock(savedEndAt, elapsedDeadline, savedBoot, bootCount)) {
             prefs.edit().putLong(KEY_END_AT, System.currentTimeMillis() + remaining).apply()
         }
         return remaining
     }
 
+    @Synchronized
     fun isActive(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_END_AT, 0L) > 0L &&
             remainingMillis(context) > 0L
 
+    @Synchronized
     fun clear(context: Context) {
+        // Clear all session clock state in one preferences transaction.
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_END_AT, 0L)
             .remove(KEY_END_ELAPSED)
             .remove(KEY_BOOT_COUNT)
             .apply()
