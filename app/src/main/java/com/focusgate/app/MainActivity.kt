@@ -1903,7 +1903,6 @@ appsCardView.addView(appsCountLabel)
         } else {
             currentDurationSeconds() ?: 25 * 60
         }
-        val isPomodoroBreak = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
         timerRing.isRestPhase = isPomodoroBreak
         timerRing.progress = if (active && plannedSeconds > 0) {
             (remainingForDisplay.toFloat() / (plannedSeconds * 1000f)).coerceIn(0f, 1f)
