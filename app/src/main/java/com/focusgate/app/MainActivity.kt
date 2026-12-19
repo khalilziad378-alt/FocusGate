@@ -1721,6 +1721,7 @@ appsCardView.addView(appsCountLabel)
             phaseBoundaryCheck = null
             FocusStatsManager.finish(this, completed = false)
             prefs.edit().remove(KEY_END_AT).apply()
+            SessionClock.clear(this)
             renderSession()
             return
         }
