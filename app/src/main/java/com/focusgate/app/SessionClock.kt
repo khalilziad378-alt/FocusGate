@@ -30,8 +30,7 @@ internal object SessionClockMath {
      */
     fun shouldUseWallClockFallback(
         deadlineElapsed: Long,
-        savedBootCount: Int,
-        currentBootCount: Int
+        savedBootCount: Int
     ): Boolean = deadlineElapsed <= 0L || savedBootCount < 0
 
     fun shouldUpdateWallClockMirror(
@@ -89,7 +88,7 @@ internal object SessionClock {
         val savedBoot = prefs.getInt(KEY_BOOT_COUNT, -1)
         val bootCount = currentBootCount(app)
         val remaining = if (
-            !SessionClockMath.shouldUseWallClockFallback(elapsedDeadline, savedBoot, bootCount)
+            !SessionClockMath.shouldUseWallClockFallback(elapsedDeadline, savedBoot)
         ) {
             if (bootCount < 0) return 0L
             SessionClockMath.remainingMillis(
