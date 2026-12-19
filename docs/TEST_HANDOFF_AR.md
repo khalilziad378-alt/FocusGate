@@ -132,3 +132,12 @@
 - تنزيل APK: من تبويب Artifacts في تشغيل البناء أعلاه. هذه نسخة Debug وليست إصدار Release موقّعًا.
 
 **ما يزال مطلوبًا قبل الاعتماد للاستخدام اليومي:** تثبيت APK على الهاتف المستهدف، فحص بدء التشغيل والشاشات الأساسية، ثم اختبار صلاحيات Accessibility وDevice Admin وVPN وحدود الاستخدام والجدولة والصوت وقفل الشاشة وإعادة التشغيل وإدارة الطاقة. نجاح المحاكيات لا يغني عن ذلك.
+
+
+## أحدث نسخة تجريبية — 19 ديسمبر 2026
+
+- الرأس: `e6e1f7798e8c4958485ae59365cc930dfb938534`.
+- نجح Build APK في [التشغيل 50534309259](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50534309259)، بما يشمل Debug وLint وR8 ورفض Release غير الموقّع.
+- Artifact: `FocusGate-debug`، الملف `app-debug.apk`، الحجم 3,469,310 بايت، SHA-256: `27d31949f0171d6c062067a934957ef2f9b8cd6143c2baff64f0a2eb918dffbe`.
+- نجح CodeQL Java/Kotlin وGitHub Actions على الرأس نفسه في [التشغيل 50534314597](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50534314597).
+- هذه نسخة Debug للاختبار فقط، وليست Release موقّعة. لم يتم تثبيتها على الهاتف المستهدف؛ اختبار XOS الفعلي لا يزال مطلوبًا.
