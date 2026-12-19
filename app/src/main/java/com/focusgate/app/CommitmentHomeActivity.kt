@@ -292,22 +292,22 @@ class CommitmentHomeActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 FocusPalette.cardGradient(dark)
             ).apply {
-                cornerRadius = dp(26).toFloat()
-                setStroke(dp(1), border)
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), FocusPalette.border(dark))
             }
-            elevation = dp(6).toFloat()
+            elevation = dp(3).toFloat()
             contentDescription = label
         }
         tile.addView(ImageView(this).apply {
             setImageDrawable(icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(10) })
         tile.addView(TextView(this).apply {
             text = label
             textSize = 16f
@@ -316,7 +316,7 @@ class CommitmentHomeActivity : Activity() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val lp = GridLayout.LayoutParams().apply {
             width = 0
-            height = dp(76)
+            height = dp(84)
             columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             setMargins(dp(4), dp(5), dp(4), dp(5))
         }
