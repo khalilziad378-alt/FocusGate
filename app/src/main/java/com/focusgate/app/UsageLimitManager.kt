@@ -142,8 +142,15 @@ object UsageLimitManager {
             isDailyTimeLimitReached(context, packageName)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val app = context.applicationContext
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean("usage_limits_enabled", enabled).apply()
+        // Wake the connected service only when the setting changes; it will
+        // schedule or remove its polling callback based on the new preference.
+        app.sendBroadcast(
+            android.content.Intent(FocusBlockAccessibilityService.ACTION_REFRESH_USAGE_LIMITS)
+                .setPackage(app.packageName)
+        )
     }
 
     private fun todayKey(): String =
