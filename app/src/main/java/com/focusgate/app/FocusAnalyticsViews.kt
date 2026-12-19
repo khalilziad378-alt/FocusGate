@@ -23,6 +23,17 @@ internal class FocusWeeklyChartView(
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
+    init {
+        contentDescription = "مخطط نشاط التركيز لآخر سبعة أيام: " +
+            items.joinToString("، ") { item ->
+                val seconds = item.elapsedSeconds.coerceAtLeast(0L)
+                val hours = seconds / 3600L
+                val minutes = (seconds % 3600L) / 60L
+                val duration = if (hours > 0L) "$hours ساعة و$minutes دقيقة" else "$minutes دقيقة"
+                "${item.dayLabel}: $duration"
+            }
+    }
+
     private fun dp(value: Float) = value * resources.displayMetrics.density
 
     override fun onDraw(canvas: Canvas) {
@@ -96,6 +107,11 @@ internal class FocusCompletionRingView(
         isFakeBoldText = true
     }
     private val bounds = RectF()
+
+    init {
+        contentDescription = "ملخص الجلسات: ${completed.coerceAtLeast(0)} جلسة مكتملة، " +
+            "${stoppedEarly.coerceAtLeast(0)} جلسة توقفت مبكرًا"
+    }
 
     private fun dp(value: Float) = value * resources.displayMetrics.density
 
