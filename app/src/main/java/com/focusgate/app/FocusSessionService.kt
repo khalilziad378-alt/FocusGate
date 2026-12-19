@@ -39,7 +39,6 @@ class FocusSessionService : Service() {
                 FocusStatsManager.finish(this@FocusSessionService, completed = true)
                 if (isStrictSession()) CommitmentUsageStore.reset(this@FocusSessionService)
                 prefs.edit()
-                    .remove("session_end_at")
                     .remove("session_start_at")
                     .remove(KEY_ACTIVE_SESSION_MODE)
                     .remove("strict_exit_unlock_at")
@@ -92,7 +91,6 @@ class FocusSessionService : Service() {
         prefs.edit()
             .putBoolean("pomodoro_is_break", next.isBreak)
             .putInt("pomodoro_current_round", next.round)
-            .putLong("session_end_at", System.currentTimeMillis() + next.durationMinutes * 60_000L)
             .apply()
         SessionClock.start(this, next.durationMinutes * 60_000L)
         FocusSoundController.play(
@@ -125,7 +123,6 @@ class FocusSessionService : Service() {
             FocusStatsManager.finish(this, completed = false)
             if (isStrictSession()) CommitmentUsageStore.reset(this)
             prefs.edit()
-                .putLong("session_end_at", 0L)
                 .remove("session_start_at")
                 .remove(KEY_ACTIVE_SESSION_MODE)
                 .apply()
@@ -144,7 +141,7 @@ class FocusSessionService : Service() {
                 return START_STICKY
             }
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove("session_end_at").remove(KEY_ACTIVE_SESSION_MODE).apply()
+            prefs.edit().remove(KEY_ACTIVE_SESSION_MODE).apply()
             handler.removeCallbacks(tick)
             stopForeground(STOP_FOREGROUND_REMOVE)
             SessionClock.clear(this)
