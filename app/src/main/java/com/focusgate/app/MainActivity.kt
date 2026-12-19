@@ -1903,10 +1903,20 @@ appsCardView.addView(appsCountLabel)
         } else {
             currentDurationSeconds() ?: 25 * 60
         }
-        timerRing.isRestPhase = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
+        val isPomodoroBreak = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
+        timerRing.isRestPhase = isPomodoroBreak
         timerRing.progress = if (active && plannedSeconds > 0) {
             (remainingForDisplay.toFloat() / (plannedSeconds * 1000f)).coerceIn(0f, 1f)
         } else 0f
+        val accessibleRemainingSeconds = (remainingForDisplay.coerceAtLeast(0L) / 1000L)
+        val accessibleMinutes = accessibleRemainingSeconds / 60L
+        val accessibleSeconds = accessibleRemainingSeconds % 60L
+        timerRing.contentDescription = if (active) {
+            (if (isPomodoroBreak) "مؤقت الاستراحة" else "مؤقت التركيز") +
+                ": متبقي " + accessibleMinutes + " دقيقة و" + accessibleSeconds + " ثانية"
+        } else {
+            "مؤقت الجلسة غير نشط"
+        }
         sessionButton.text = if (active) {
             if (activeMode == MODE_STRICT) "الالتزام مستمر" else "إنهاء الجلسة"
         } else {
