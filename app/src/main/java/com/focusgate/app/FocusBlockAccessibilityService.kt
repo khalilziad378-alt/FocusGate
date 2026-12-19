@@ -45,7 +45,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             val activeEndAt = sessionPrefs.getLong(KEY_END_AT, 0L)
             val activeMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, MODE_STUDY) ?: MODE_STUDY
-            if (activeMode != MODE_STRICT || activeEndAt <= System.currentTimeMillis()) {
+            if (activeMode != MODE_STRICT || SessionClock.remainingMillis(this@FocusBlockAccessibilityService) <= 0L) {
                 persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
                 commitmentLimitPackages = null
                 return
@@ -162,13 +162,14 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
+        val sessionRemaining = SessionClock.remainingMillis(this)
         val dailyLimitsEnabled = sessionPrefs.getBoolean("usage_limits_enabled", false)
-        if (endAt <= System.currentTimeMillis() && !dailyLimitsEnabled) return
+        if (sessionRemaining <= 0L && !dailyLimitsEnabled) return
         val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
         val sessionMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, mode) ?: mode
         val sessionActive = FocusModePolicy.shouldBlockApps(
             sessionMode = sessionMode,
-            sessionEndAt = endAt,
+            sessionEndAt = System.currentTimeMillis() + sessionRemaining,
             now = System.currentTimeMillis(),
             blockAppsEnabled = sessionPrefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true)
         )
