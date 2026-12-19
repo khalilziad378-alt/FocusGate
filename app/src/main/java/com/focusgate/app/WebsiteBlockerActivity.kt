@@ -488,33 +488,10 @@ class WebsiteBlockerActivity : Activity() {
         }
     }
 
-    private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(15), dp(14), dp(15), dp(14))
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.cardGradient(dark)).apply {
-            cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), border)
-        }
-        elevation = dp(4).toFloat()
-        val params = LinearLayout.LayoutParams(-1, -2)
-        params.bottomMargin = dp(12)
-        layoutParams = params
-    }
+    private fun card() = FocusUiComponents.card(this, dark, horizontalPaddingDp = 15, cornerRadiusDp = 20, elevationDp = 4)
 
     private fun styleButton(button: Button, primary: Boolean) {
-        button.apply {
-            isAllCaps = false
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (primary) FocusPalette.primaryButtonGradient(dark) else FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
-            }
-            stateListAnimator = null
-            setPadding(dp(12), dp(5), dp(12), dp(5))
-        }
+        FocusUiComponents.styleButton(this@WebsiteBlockerActivity, button, dark, primary, 12, 5, 15)
     }
 
     private fun fieldBackground() = rounded(surface, border)

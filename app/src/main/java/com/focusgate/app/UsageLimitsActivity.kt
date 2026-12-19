@@ -308,31 +308,12 @@ class UsageLimitsActivity : Activity() {
         background = rounded(surface, border)
     }
 
-    private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(14), dp(14), dp(14))
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.cardGradient(dark)).apply {
-            cornerRadius = dp(18).toFloat()
-            setStroke(dp(1), border)
-        }
-        elevation = dp(2).toFloat()
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
-    }
+    private fun card() = FocusUiComponents.card(this, dark, horizontalPaddingDp = 14, cornerRadiusDp = 18, elevationDp = 2)
 
     private fun button(label: String, primary: Boolean, action: () -> Unit) = Button(this).apply {
         text = label
-        isAllCaps = false
         textSize = 11f
-        setTextColor(if (primary) 0xFFFFFFFF.toInt() else primaryText)
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (primary) FocusPalette.primaryButtonGradient(dark) else FocusPalette.secondaryButtonGradient(dark)
-        ).apply {
-            cornerRadius = dp(13).toFloat()
-            setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else border)
-        }
-        stateListAnimator = null
-        setPadding(dp(10), dp(5), dp(10), dp(5))
+        FocusUiComponents.styleButton(this@UsageLimitsActivity, this, dark, primary, 10, 5, 13)
         setOnClickListener { action() }
     }
 
