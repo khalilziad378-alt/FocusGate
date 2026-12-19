@@ -1,5 +1,6 @@
 package com.focusgate.app
 
+import android.annotation.SuppressLint
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -144,15 +145,19 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         screenOffReceiverRegistered = true
 
         val usageFilter = IntentFilter(ACTION_REFRESH_USAGE_LIMITS)
-        androidx.core.content.ContextCompat.registerReceiver(
-            this,
-            usageSettingsReceiver,
-            usageFilter,
-            PERMISSION_INTERNAL_BROADCAST,
-            null,
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
-        )
+        registerUsageSettingsReceiver(usageFilter)
         usageSettingsReceiverRegistered = true
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    @Suppress("DEPRECATION")
+    private fun registerUsageSettingsReceiver(filter: IntentFilter) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(usageSettingsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            // Legacy Android has no export flag; the signature permission restricts senders.
+            registerReceiver(usageSettingsReceiver, filter, PERMISSION_INTERNAL_BROADCAST, null)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
