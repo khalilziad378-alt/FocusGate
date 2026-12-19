@@ -1421,7 +1421,7 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun isStrictSessionActive(): Boolean {
-        if (prefs.getLong(KEY_END_AT, 0L) <= 0L) return false
+        if (!SessionClock.isActive(this)) return false
         val sessionMode = prefs.getString(
             KEY_ACTIVE_SESSION_MODE,
             prefs.getString(KEY_MODE, MODE_STUDY)
@@ -1654,6 +1654,7 @@ appsCardView.addView(appsCountLabel)
             phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
             phaseBoundaryCheck = null
             FocusStatsManager.finish(this, completed = false)
+            SessionClock.clear(this)
             timer?.cancel()
             timer = null
             remainingMs = 0L
@@ -1670,6 +1671,7 @@ appsCardView.addView(appsCountLabel)
         if (!startSessionService()) {
             FocusStatsManager.finish(this, completed = false)
             prefs.edit().remove(KEY_END_AT).apply()
+            SessionClock.clear(this)
             timer?.cancel()
             timer = null
             renderSession()
