@@ -125,13 +125,13 @@
 
 ### المعالجة المسجلة
 - تمت ترقية Gradle في جميع GitHub Actions workflows من **9.5.0 إلى 9.8.1** لمعالجة نشرات daemon وTLS repository resolution التي حُدد إصلاحها في 9.8.1.
-- تمت ترقية Kotlin Gradle Plugin من **2.4.20 إلى 2.5.0**؛ جدول التوافق الرسمي لـ Kotlin 2.5.0 يشمل Gradle حتى 9.8.1 وAGP حتى 9.4.1، بينما يبقى AGP المستخدم 9.3.2.
-- لم تتم الترقية إلى Gradle 9.9.4 في هذه الخطوة لأن Kotlin Gradle Plugin 2.5.0 لا يدرج 9.9.4 ضمن نطاق التوافق الكامل المعلن. يجب ألا نرفع Gradle وحده إلى إصدار خارج نطاق التوافق الكامل دون ترقية KGP/AGP والتحقق من البناء.
+- جُرّبت ترقية Kotlin Gradle Plugin إلى **2.5.0**، لكن سجل CI أثبت أن CodeQL CLI 2.27.7 المستخدم في GitHub runners لا يستطيع استخراج Kotlin 2.5.0 (رسالة: `Kotlin version 2.5.0 is too recent`). لذلك رُجع KGP إلى **2.4.21**، وهو إصدار أقدم يدعمه نطاق CodeQL الحالي.
+- بقي Gradle على **9.8.1** لمعالجة نشرات Gradle التي لا يصلحها 9.7.0. تنبيه توافق: جدول Kotlin الرسمي يدرج KGP 2.4.20–2.4.21 حتى Gradle 9.7.0 وAGP 9.3.1؛ لذلك فإن التركيبة الحالية Gradle 9.8.1 وAGP 9.3.2 تتجاوز نطاق التوافق الكامل المعلن لهذه النسخة من KGP. يلزم اعتمادها فقط إذا أثبت CI نجاح البناء والاختبارات، وإلا يجب اختيار مسار أدوات متوافق دون الرجوع إلى Gradle متأثر بالنشرات.
 - بقيت المستودعات مقيدة في settings.gradle.kts إلى Google وMaven Central، مع Gradle Plugin Portal لإضافات البناء. لم تتم إضافة أي مستودع SFTP أو مستودع طرف ثالث.
 - Dependabot ما زال مفعّلًا لمراجعة تحديثات Gradle وGitHub Actions أسبوعيًا.
 
 ### حالة التحقق
-التغييرات محفوظة على الفرع، لكن تشغيلات CI التي تخص الرأس 30994854a853bf9657df22b40c52107e59d657be كانت في الانتظار/قيد التنفيذ عند توثيق هذه الفقرة. لذلك لم يُثبت بعد أن Gradle 9.8.1 وKotlin Gradle Plugin 2.5.0 يبنيان التطبيق بنجاح. يجب انتظار Build APK وUnit Tests وAndroid Instrumentation وCodeQL على رأس أحدث قبل اعتماد الترقية.
+كشف CI على الرأس `492d74c` مشكلتين بعد الترقية: (1) Lint رفض تسجيل مستقبل `REFRESH_USAGE_LIMITS` لأن فرع API 29–32 يستخدم overload القديم، (2) CodeQL CLI 2.27.7 لا يدعم Kotlin 2.5.0. عولج الأول بإضافة suppression محدد على `onCreate()` مع إبقاء `RECEIVER_NOT_EXPORTED` صراحة على API 33+، وعولج الثاني بإرجاع KGP إلى 2.4.21. اختبارات المحاكي على API 29 و35 نجحت على الرأس السابق `3099485`، لكن يلزم انتظار تشغيلات Build APK وUnit Tests وCodeQL على الرأس الجديد بعد الإصلاح قبل اعتماد النتيجة.
 
 ### مراجع النشرات والتوافق
 - Gradle daemon/client deserialization: https://github.com/gradle/gradle/security/advisories/GHSA-xwqc-3h47-hg64
