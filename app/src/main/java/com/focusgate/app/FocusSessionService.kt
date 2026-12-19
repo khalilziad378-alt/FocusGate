@@ -129,6 +129,7 @@ class FocusSessionService : Service() {
                 .remove(KEY_ACTIVE_SESSION_MODE)
                 .apply()
             stopForeground(STOP_FOREGROUND_REMOVE)
+            SessionClock.clear(this)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -145,6 +146,7 @@ class FocusSessionService : Service() {
             prefs.edit().remove("session_end_at").remove(KEY_ACTIVE_SESSION_MODE).apply()
             handler.removeCallbacks(tick)
             stopForeground(STOP_FOREGROUND_REMOVE)
+            SessionClock.clear(this)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -155,6 +157,7 @@ class FocusSessionService : Service() {
             if (isStrictSession()) CommitmentUsageStore.reset(this)
             prefs.edit().remove("session_start_at").apply()
             FocusStatsManager.finish(this, completed = false)
+            SessionClock.clear(this)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
