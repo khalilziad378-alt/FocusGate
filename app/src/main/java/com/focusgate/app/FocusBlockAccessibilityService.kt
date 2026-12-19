@@ -1,5 +1,6 @@
 package com.focusgate.app
 
+import android.annotation.SuppressLint
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -132,6 +133,8 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         refreshUsageLimitPoller()
     }
 
+    // The legacy overload is required on API 29–32; API 33+ explicitly uses NOT_EXPORTED.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onCreate() {
         super.onCreate()
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
