@@ -231,7 +231,14 @@ class VpnDnsBlockService : VpnService() {
         // Never parse bytes beyond the IPv4 datagram's declared boundary.
         // TUN reads may contain a larger backing buffer than the actual packet.
         val ipTotalLength = readU16(packet, 2)
-        if (ipTotalLength < ipHeaderLength + 8 + 12 || ipTotalLength > length) return null
+        val declaredUdpLength = readU16(packet, ipHeaderLength + 4)
+        if (!DnsIpPacketBounds.isValidIpv4(
+                totalLength = ipTotalLength,
+                headerLength = ipHeaderLength,
+                udpLength = declaredUdpLength,
+                packetLength = length
+            )
+        ) return null
 
         val fragment = readU16(packet, 6)
         if ((fragment and 0x3FFF) != 0) return null
@@ -242,7 +249,7 @@ class VpnDnsBlockService : VpnService() {
         if (destinationPort != DNS_PORT) return null
 
         val udpLength = readU16(packet, udpOffset + 4)
-        if (udpLength < 20 || udpOffset + udpLength != ipTotalLength) return null
+        if (udpLength != declaredUdpLength) return null
 
         val dnsOffset = udpOffset + 8
         val dnsLength = udpLength - 8
@@ -281,12 +288,18 @@ class VpnDnsBlockService : VpnService() {
         // This handler supports only a basic IPv6 + UDP packet (no extension
         // headers), so the IPv6 payload length must exactly match the UDP length.
         val ipv6PayloadLength = readU16(packet, 4)
-        if (ipv6PayloadLength < 20 || 40 + ipv6PayloadLength != length) return null
+        val declaredUdpLength = readU16(packet, 44)
+        if (!DnsIpPacketBounds.isValidIpv6(
+                payloadLength = ipv6PayloadLength,
+                udpLength = declaredUdpLength,
+                packetLength = length
+            )
+        ) return null
 
         val udpOffset = 40
         if (readU16(packet, udpOffset + 2) != DNS_PORT) return null
         val udpLength = readU16(packet, udpOffset + 4)
-        if (udpLength < 20 || udpLength != ipv6PayloadLength) return null
+        if (udpLength != declaredUdpLength) return null
 
         val dnsOffset = udpOffset + 8
         val query = packet.copyOfRange(dnsOffset, dnsOffset + udpLength - 8)
