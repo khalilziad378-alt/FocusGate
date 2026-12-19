@@ -168,7 +168,7 @@
 - اكتمل Build APK بنجاح في [التشغيل 50534850480](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50534850480)، بما يشمل Debug وLint لكلا النوعين، وفحص R8/Kotlin Metadata، والتأكد من منع تغليف Release APK/AAB دون مواد التوقيع، ورفع Artifact.
 - اكتمل CodeQL Java/Kotlin وGitHub Actions بنجاح في [التشغيل 50534852758](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50534852758). لا يثبت ذلك أن تنبيهات Code Scanning أو Dependabot المفتوحة تساوي صفرًا.
 - Artifact Debug الناتج حجمه 3,469,310 بايت، وSHA-256: `43ac524be342665891d5c118b2c1f5c71fbf21bf3e89f60fe73226eedf488a34`. تم التحقق من سلامة بنية APK وZIP؛ لم يُنتج Release موقّع.
-- لم تتغير ملفات التطبيق في هذا الرأس مقارنة بالرأس السابق؛ التغييرات اللاحقة توثيقية. لا تزال فجوة توافق KGP/AGP/Gradle، وفحص SCA/CVE المستقل، واختبارات الهاتف الحقيقي قائمة. نجاح CI لا يثبت خلو التطبيق من الثغرات.
+- لم تتغير ملفات التطبيق في هذا الرأس مقارنة بالرأس السابق؛ التغييرات اللاحقة توثيقية. أُنجز فحص SCA/CVE مستقل لاحقًا كما هو موثق أدناه. لا تزال فجوة التوافق الرسمية KGP/AGP/Gradle واختبارات الهاتف الحقيقي قائمة. نجاح CI لا يثبت خلو التطبيق من الثغرات.
 
 
 ## فحص SCA ومعالجة الاعتماديات — الرأس 3ec650ba — 19 ديسمبر 2026
@@ -180,3 +180,12 @@
 - نجح إعادة فحص OSV في [التشغيل 50536169725](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536169725). تمت مراجعة SARIF الناتج مباشرة: 0 rules و0 results. هذا يعني عدم رصد OSV-Scanner 2.8.0 ثغرات معروفة في lockfiles المولّدة ضمن هذا الفحص، وليس ضمانًا مطلقًا لخلو المشروع من الثغرات.
 - نجح CodeQL Java/Kotlin وGitHub Actions على الرأس نفسه في [التشغيل 50536166096](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536166096).
 - لا تزال تنبيهات Dependabot المفتوحة غير قابلة للتحقق عبر صلاحية GitHub المتاحة، كما أن نجاح CI لا يغني عن اختبار الهاتف الفعلي أو مراجعة أمنية مستقلة.
+
+
+## تحقق المحاكي والبناء بعد معالجة الاعتماديات — 19 ديسمبر 2026
+
+- نجح بناء التطبيق في [التشغيل 50536166005](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536166005) على كود التطبيق بالرأس `3ec650ba3b5f6ac555bd682dc3b2b519f2bb47ac`؛ نجحت Debug وLint وR8 وحماية رفض Release غير الموقّع، ورُفع Artifact.
+- نجحت اختبارات Android Instrumentation في [التشغيل 50536165984](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536165984): 33/33 على API 29 و33/33 على API 35، بلا failures أو errors أو skipped.
+- أُعيد OSV-Scanner على الرأس اللاحق الذي غيّر الوثائق فقط في [التشغيل 50536629899](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536629899)، وSARIF النهائي يحوي 0 rules و0 results.
+- اكتمل CodeQL Java/Kotlin وGitHub Actions بنجاح في [التشغيل 50536640571](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50536640571).
+- هذه اختبارات محاكاة وليست اختبارًا على هاتف فعلي. لا تزال صلاحيات Accessibility وVPN وإدارة الطاقة وسلوك XOS بحاجة إلى اختبار ميداني.
