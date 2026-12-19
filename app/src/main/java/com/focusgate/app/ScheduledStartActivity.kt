@@ -666,6 +666,7 @@ class ScheduledStartActivity : Activity() {
             .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
             .putLong(KEY_END_AT, sessionStartedAt + durationSeconds * 1_000L)
             .apply()
+        SessionClock.start(this, durationSeconds * 1_000L, sessionStartedAt)
         FocusStatsManager.start(this)
 
         val service = Intent(this, FocusSessionService::class.java)
@@ -681,6 +682,7 @@ class ScheduledStartActivity : Activity() {
         } catch (_: Exception) {
             FocusStatsManager.finish(this, completed = false)
             prefs.edit().remove(KEY_END_AT).remove(KEY_SESSION_STARTED_AT).apply()
+            SessionClock.clear(this)
             if (item.mode == MODE_STRICT) CommitmentUsageStore.reset(this)
             startHandled = false
             AlertDialog.Builder(this)
