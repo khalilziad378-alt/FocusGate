@@ -70,8 +70,8 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
             prefs.getBoolean(KEY_FILTER_ENABLED, false)
         )
         if (!filterEnabled) return
-        val sessionEndAt = prefs.getLong(KEY_END_AT, 0L)
-        val sessionActive = sessionEndAt > System.currentTimeMillis()
+        val remainingMillis = SessionClock.remainingMillis(this)
+        val sessionActive = remainingMillis > 0L
         if (!sessionActive) return
 
         val sessionMode = prefs.getString(
@@ -109,7 +109,6 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
         try {
             // Snooze in short windows and re-evaluate the policy on re-post.
             // This lets notifications return promptly if the user ends the session early.
-            val remainingMillis = sessionEndAt - System.currentTimeMillis()
             snoozeNotification(sbn.key, FocusNotificationPolicy.snoozeDurationMillis(remainingMillis))
         } catch (_: SecurityException) {
             // Android may revoke listener access while the service is connected.
