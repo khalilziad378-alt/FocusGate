@@ -1,0 +1,18 @@
+# Local Gradle/Android files
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+
+# Local signing material and secret files - never commit these to the public repository
+*.jks
+*.keystore
+*.p12
+*.pfx
+.env
+.env.*
+*credentials*.txt
+*-secrets*.txt
+بيانات-التوقيع.txt
