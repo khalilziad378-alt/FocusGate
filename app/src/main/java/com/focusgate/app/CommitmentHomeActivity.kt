@@ -34,7 +34,7 @@ class CommitmentHomeActivity : Activity() {
                 finish()
                 return
             }
-            val remaining = (prefs.getLong(KEY_END_AT, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+            val remaining = SessionClock.remainingMillis(this@CommitmentHomeActivity)
             timerText.text = SessionDuration.formatCountdown(remaining)
             val planned = prefs.getInt(
                 KEY_DURATION_SECONDS,
@@ -76,7 +76,7 @@ class CommitmentHomeActivity : Activity() {
 
     private fun isCommitmentActive(): Boolean {
         val mode = prefs.getString(KEY_ACTIVE_MODE, prefs.getString(KEY_MODE, MODE_STUDY)) ?: MODE_STUDY
-        return mode == MODE_STRICT && prefs.getLong(KEY_END_AT, 0L) > 0L
+        return mode == MODE_STRICT && SessionClock.isActive(this)
     }
 
     private fun buildScreen() {
