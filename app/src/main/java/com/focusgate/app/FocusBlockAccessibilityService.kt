@@ -89,21 +89,33 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     private val usageLimitPoller = object : Runnable {
         override fun run() {
-            // Keep the poll scheduled while the service is connected, even when
-            // FocusGate is paused or daily limits are temporarily disabled. Otherwise
-            // re-enabling either setting would leave the time-limit poller permanently
-            // stopped until Android reconnects the Accessibility service.
-            val shouldCheckLimits =
-                FocusRuntimeManager.isEnabled(this@FocusBlockAccessibilityService) &&
-                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                        .getBoolean("usage_limits_enabled", false)
-            if (shouldCheckLimits) {
-                val target = lastForegroundPackage
-                if (!target.isNullOrBlank() && !isSafetyExempt(target)) {
-                    checkDailyTimeLimitInBackground(target)
-                }
+            if (!shouldRunUsageLimitPoller()) return
+            val target = lastForegroundPackage
+            if (!target.isNullOrBlank() && !isSafetyExempt(target)) {
+                checkDailyTimeLimitInBackground(target)
             }
-            handler.postDelayed(this, USAGE_LIMIT_POLL_MS)
+            if (shouldRunUsageLimitPoller()) {
+                handler.postDelayed(this, USAGE_LIMIT_POLL_MS)
+            }
+        }
+    }
+
+    private val usageSettingsReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refreshUsageLimitPoller()
+        }
+    }
+    private var usageSettingsReceiverRegistered = false
+
+    private fun shouldRunUsageLimitPoller(): Boolean =
+        FocusRuntimeManager.isEnabled(this) &&
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getBoolean("usage_limits_enabled", false)
+
+    private fun refreshUsageLimitPoller() {
+        handler.removeCallbacks(usageLimitPoller)
+        if (shouldRunUsageLimitPoller()) {
+            handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
         }
     }
 
@@ -115,13 +127,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         handler.postDelayed(readinessHeartbeat, FocusServiceReadiness.HEARTBEAT_INTERVAL_MS)
         persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
         commitmentUsageTracker.reset()
-        handler.removeCallbacks(usageLimitPoller)
         handler.removeCallbacks(commitmentUsageTicker)
         commitmentLimitPackages = null
-        // Start the lightweight poller whenever the service connects. The poller
-        // checks runtime/feature flags before doing work, so it can safely remain
-        // scheduled while paused and resume daily time-limit checks after re-enable.
-        handler.postDelayed(usageLimitPoller, USAGE_LIMIT_POLL_MS)
+        refreshUsageLimitPoller()
     }
 
     override fun onCreate() {
@@ -134,6 +142,15 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             registerReceiver(screenOffReceiver, filter)
         }
         screenOffReceiverRegistered = true
+
+        val usageFilter = IntentFilter(ACTION_REFRESH_USAGE_LIMITS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(usageSettingsReceiver, usageFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(usageSettingsReceiver, usageFilter)
+        }
+        usageSettingsReceiverRegistered = true
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -339,6 +356,14 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         handler.removeCallbacks(readinessHeartbeat)
         FocusServiceReadiness.markAccessibilityDisconnected(this)
         handler.removeCallbacks(usageLimitPoller)
+        if (usageSettingsReceiverRegistered) {
+            try {
+                unregisterReceiver(usageSettingsReceiver)
+            } catch (_: Exception) {
+                // The receiver may already have been unregistered by Android.
+            }
+            usageSettingsReceiverRegistered = false
+        }
         if (usageWorkerThreadLazy.isInitialized()) {
             usageWorkerHandler.removeCallbacksAndMessages(null)
             usageWorkerThreadLazy.value.quitSafely()
@@ -360,6 +385,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         private const val MODE_BLOCK_LIST = "block"
         private const val MODE_STUDY = "study"
         private const val DEBOUNCE_MS = 900L
+        const val ACTION_REFRESH_USAGE_LIMITS = "com.focusgate.app.REFRESH_USAGE_LIMITS"
         private const val USAGE_LIMIT_POLL_MS = 15_000L
         private const val COMMITMENT_USAGE_TICK_MS = 5_000L
     }
