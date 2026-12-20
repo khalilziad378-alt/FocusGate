@@ -206,8 +206,11 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                         FocusServiceReadiness.isVpnReady(context))
                 val notificationBlockingReady = !requiresNotificationBlocking(profile) ||
                     hasNotificationListenerAccess(context)
+                // Do not silently start a scheduled session when Android will hide
+                // the foreground notification from the user.
+                val notificationSurfaceReady = canNotifyUser(context)
                 if (exactAlarmAllowed && appBlockingReady && deviceAdminReady &&
-                    websiteBlockingReady && notificationBlockingReady
+                    websiteBlockingReady && notificationBlockingReady && notificationSurfaceReady
                 ) {
                     if (!startProfile(context, profile)) {
                         val pendingResult = goAsync()
@@ -254,15 +257,27 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             ComponentName(context, FocusGateNotificationListenerService::class.java)
         )
 
+    private fun canNotifyUser(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val permissionGranted = Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val scheduledChannel = if (Build.VERSION.SDK_INT >= 26) {
+            manager.getNotificationChannel(SCHEDULE_CHANNEL)
+        } else {
+            null
+        }
+        val channelEnabled = scheduledChannel == null ||
+            scheduledChannel.importance != NotificationManager.IMPORTANCE_NONE
+        return permissionGranted && manager.areNotificationsEnabled() && channelEnabled
+    }
+
     private fun postScheduledReminder(
         context: Context,
         profile: FocusProfile,
         pendingResult: BroadcastReceiver.PendingResult
     ) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (!notificationPermissionGranted || !manager.areNotificationsEnabled()) {
+        if (!canNotifyUser(context)) {
             FocusScheduleManager.recordMissedReminder(context, profile.id)
             pendingResult.finish()
             return
