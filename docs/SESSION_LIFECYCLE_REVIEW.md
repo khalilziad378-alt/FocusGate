@@ -8,7 +8,7 @@
 ## Scope reviewed
 
 - `FocusSessionService`: normal stop, strict-mode stop protection, runtime pause, sticky restart, expiration, and Pomodoro phase transitions.
-- `MainActivity` and `ScheduledStartActivity`: session-active UI/edit guards and scheduled-start refusal paths now consult `SessionClock.isActive` rather than treating a positive wall-clock mirror as proof of a live session.
+- `ScheduledStartActivity`: scheduled-start refusal guards consult `SessionClock.isActive` rather than treating a positive wall-clock mirror as proof of a live session. `MainActivity` deliberately retains some persisted wall-clock deadline checks to reconcile expired Pomodoro phases before the foreground service updates phase metadata; replacing those checks indiscriminately can unlock controls too early.
 - `SessionClock`: monotonic deadline ownership and clearing (reviewed alongside the current PR changes).
 - `FocusRuntimeManager`: global pause, session cleanup, VPN shutdown, and schedule refresh.
 - `FocusScheduleReceiver` and `FocusScheduleBootReceiver`: scheduled starts, reboot cleanup, and rescheduling.
@@ -28,7 +28,7 @@
 7. Scheduled starts require current readiness for the services the profile needs. A missing prerequisite results in a user-facing reminder rather than silently claiming that blocking is active.
 8. Boot handling closes persisted session statistics as interrupted, clears the clock, stops the VPN, and rebuilds future schedules.
 
-9. A repository-wide scan of the app's Kotlin source found no remaining session-deadline mutation outside `SessionClock`; remaining `session_end_at` references are deadline reads, persisted-marker cleanup checks, or the clock's own key. MainActivity's boolean active/inactive guards and both ScheduledStartActivity guards now use `SessionClock.isActive`.
+9. A repository-wide scan of the app's Kotlin source found no remaining session-deadline mutation outside `SessionClock`; remaining `session_end_at` references are deadline reads, persisted-marker cleanup checks, or the clock's own key. Both scheduled-start guards use `SessionClock.isActive`. MainActivity's Pomodoro phase reconciliation continues to rely on its persisted deadline marker where appropriate.
 10. Removed unused `session_end_at` reads from the Accessibility service and unused deadline-key constants from the Commitment and Accessibility activities/services; these values were not participating in behavior.
 
 ## Platform constraints and remaining risks
@@ -48,7 +48,7 @@
 - JVM tests: present in the branch; no separate JVM test task result is claimed from the recorded workflow runs.
 - Android instrumentation tests: baseline run `50598013094` passed on API 29 and API 35 at commit `f30e7e1fac22f7e79fa60597d322a4f7b3d32a32`.
 - Build and lint: baseline run `50598013096` passed debug APK build, debug/release lint, Kotlin metadata/R8 verification, and unsigned Release APK/AAB rejection checks at the same baseline commit.
-- Latest source follow-ups include scheduled-start guards, MainActivity session-state guards, and removal of unused deadline reads. Validation is currently running on head `9f192454766eaa79e3c6818fa10dd4d3e0534ccc`: build run `50602791561`; emulator run `50602791497` (API 29 and API 35). No result is claimed until both runs complete.
+- Latest head validated by GitHub Actions: `80110c3f1a84978a834df5cf68caef3d00707607`. Build/Lint and Release validation run `50603086827` completed successfully. Emulator instrumentation run `50603086811` completed successfully on API 29 and API 35. This includes the newly added `finishCountsAnInterruptedSessionOnlyOnce` instrumentation regression test. The baseline runs are historical and are not used as proof for the latest head.
 - Device validation: outstanding, including API 29 and API 35 physical devices, reboot, force-stop, permission revocation, VPN worker termination, and service reconnect.
 
 ## Merge recommendation
