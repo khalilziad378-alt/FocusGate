@@ -8,6 +8,7 @@
 ## Scope reviewed
 
 - `FocusSessionService`: normal stop, strict-mode stop protection, runtime pause, sticky restart, expiration, and Pomodoro phase transitions.
+- `MainActivity` and `ScheduledStartActivity`: session-active UI/edit guards and scheduled-start refusal paths now consult `SessionClock.isActive` rather than treating a positive wall-clock mirror as proof of a live session.
 - `SessionClock`: monotonic deadline ownership and clearing (reviewed alongside the current PR changes).
 - `FocusRuntimeManager`: global pause, session cleanup, VPN shutdown, and schedule refresh.
 - `FocusScheduleReceiver` and `FocusScheduleBootReceiver`: scheduled starts, reboot cleanup, and rescheduling.
@@ -27,6 +28,9 @@
 7. Scheduled starts require current readiness for the services the profile needs. A missing prerequisite results in a user-facing reminder rather than silently claiming that blocking is active.
 8. Boot handling closes persisted session statistics as interrupted, clears the clock, stops the VPN, and rebuilds future schedules.
 
+9. A repository-wide scan of the app's Kotlin source found no remaining session-deadline mutation outside `SessionClock`; remaining `session_end_at` references are deadline reads, persisted-marker cleanup checks, or the clock's own key. MainActivity's boolean active/inactive guards and both ScheduledStartActivity guards now use `SessionClock.isActive`.
+10. Removed unused `session_end_at` reads from the Accessibility service and unused deadline-key constants from the Commitment and Accessibility activities/services; these values were not participating in behavior.
+
 ## Platform constraints and remaining risks
 
 - Android force-stop is an OS-level stop. FocusGate cannot promise to restart its services or enforce blocking until the user launches it again. This is a platform constraint, not something a receiver can reliably bypass.
@@ -42,9 +46,9 @@
 
 - Static review: completed for the original scope; boot cleanup, global-pause cleanup, and scheduled-start cleanup received follow-up source hardening changes on `cf76da297924bb3a611535cc2f6709033b2258d1`, `6609bcc4941330fec78983fc8515d3dab8c9a41e`, and `9d432221330df9c3fd317d1252f6b8a4ff733e9f`.
 - JVM tests: present in the branch; no separate JVM test task result is claimed from the recorded workflow runs.
-- Android instrumentation tests: GitHub Actions run `50598013094` completed successfully on baseline commit `f30e7e1fac22f7e79fa60597d322a4f7b3d32a32`; both API 29 and API 35 emulator jobs passed.
-- Build and lint: GitHub Actions run `50598013096` completed successfully on the same baseline commit. The `build-debug` job passed debug APK build, debug/release lint, Kotlin metadata/R8 verification, and checks that unsigned release APK/AAB outputs are rejected.
-- Follow-up scheduled-start guard fix: commit `719421ce7931fdbc9970ed4015e8e75980230d60` replaces the remaining wall-clock deadline check in `ScheduledStartActivity` with `SessionClock.isActive`; CI for this newer head must complete before treating that change as validated.
+- Android instrumentation tests: baseline run `50598013094` passed on API 29 and API 35 at commit `f30e7e1fac22f7e79fa60597d322a4f7b3d32a32`.
+- Build and lint: baseline run `50598013096` passed debug APK build, debug/release lint, Kotlin metadata/R8 verification, and unsigned Release APK/AAB rejection checks at the same baseline commit.
+- Latest source follow-ups include scheduled-start guards, MainActivity session-state guards, and removal of unused deadline reads. Validation is currently running on head `9f192454766eaa79e3c6818fa10dd4d3e0534ccc`: build run `50602791561`; emulator run `50602791497` (API 29 and API 35). No result is claimed until both runs complete.
 - Device validation: outstanding, including API 29 and API 35 physical devices, reboot, force-stop, permission revocation, VPN worker termination, and service reconnect.
 
 ## Merge recommendation
