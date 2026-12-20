@@ -320,6 +320,11 @@ class FocusSessionService : Service() {
         if (appBlockingRequired && !isAccessibilityBlockingEnabled()) {
             warnings.add("حظر التطبيقات غير مفعّل")
         }
+        if (prefs.getBoolean("session_mute_blocked_notifications", false) &&
+            !FocusServiceReadiness.isNotificationListenerReady(this)
+        ) {
+            warnings.add("تأجيل إشعارات التطبيقات غير متصل")
+        }
         val blockedDomains = prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()
         val websitesRequired = mode == MODE_BLOCKING &&
             prefs.getBoolean(KEY_BLOCK_WEBSITES_ENABLED, false)

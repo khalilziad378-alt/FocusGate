@@ -742,7 +742,8 @@ class MainActivity : Activity() {
             setTextColor(primaryText)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) &&
-                hasNotificationListenerAccess() && blockAppsSwitch.isChecked
+                FocusServiceReadiness.isNotificationListenerReady(this@MainActivity) &&
+                blockAppsSwitch.isChecked
             setOnCheckedChangeListener { _, checked ->
                 if (checked && !blockAppsSwitch.isChecked) {
                     blockNotificationsSwitch.isChecked = false
@@ -751,17 +752,25 @@ class MainActivity : Activity() {
                         "فعّل حظر التطبيقات أولاً؛ تأجيل الإشعارات يتبع التطبيقات المحظورة في الجلسة.",
                         Toast.LENGTH_LONG
                     ).show()
-                } else if (checked && !hasNotificationListenerAccess()) {
+                } else if (checked && !FocusServiceReadiness.isNotificationListenerReady(this@MainActivity)) {
                     blockNotificationsSwitch.isChecked = false
-                    Toast.makeText(
-                        this@MainActivity,
-                        "امنح إذن الوصول إلى الإشعارات أولاً، ثم فعّل الخيار.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    try {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    } catch (_: Exception) {
-                        Toast.makeText(this@MainActivity, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                    if (!hasNotificationListenerAccess()) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "امنح إذن الوصول إلى الإشعارات أولاً، ثم فعّل الخيار.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        try {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        } catch (_: Exception) {
+                            Toast.makeText(this@MainActivity, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "الإذن ممنوح، لكن خدمة تأجيل الإشعارات غير متصلة بعد. أعد المحاولة بعد اتصالها.",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 } else {
                     prefs.edit().putBoolean(KEY_FILTER_NOTIFICATIONS, checked).apply()
@@ -1050,11 +1059,24 @@ appsCardView.addView(appsCountLabel)
                 else -> "المواقع: جاهزة ($domains)"
             }
         )
-        pieces.add(if (blockNotificationsSwitch.isChecked) "الإشعارات: مفعّلة" else "الإشعارات: متوقفة")
+        val notificationFilterRequested =
+            prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) && blockAppsSwitch.isChecked
+        val notificationFilterReady = FocusServiceReadiness.isNotificationListenerReady(this)
+        pieces.add(
+            when {
+                !notificationFilterRequested -> "الإشعارات: متوقفة"
+                notificationFilterReady -> "الإشعارات: جاهزة"
+                !hasNotificationListenerAccess() -> "الإشعارات: إذن الوصول غير متاح"
+                else -> "الإشعارات: الخدمة غير متصلة"
+            }
+        )
         pieces.add(if (blockPomodoroSwitch.isChecked) "بومودورو: مفعّل" else "بومودورو: متوقف")
         blockOptionsStatus.text = pieces.joinToString("\n")
         val sitesNeedSetup = blockSitesSwitch.isChecked && (domains == 0 || !vpnActive)
-        blockOptionsStatus.setTextColor(if (sitesNeedSetup) FocusPalette.warning(dark) else secondaryText)
+        val notificationsNeedSetup = notificationFilterRequested && !notificationFilterReady
+        blockOptionsStatus.setTextColor(
+            if (sitesNeedSetup || notificationsNeedSetup) FocusPalette.warning(dark) else secondaryText
+        )
         val editable = prefs.getLong(KEY_END_AT, 0L) <= 0L
         blockAppsSwitch.isEnabled = editable
         blockSitesSwitch.isEnabled = editable
@@ -1063,10 +1085,7 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun hasNotificationListenerAccess(): Boolean =
-        getSystemService(android.app.NotificationManager::class.java)
-            .isNotificationListenerAccessGranted(
-                ComponentName(this, FocusGateNotificationListenerService::class.java)
-            )
+        FocusServiceReadiness.isNotificationListenerAccessGranted(this)
 
     private fun updateModeHero() {
         if (!::heroCard.isInitialized) return
@@ -1576,11 +1595,18 @@ appsCardView.addView(appsCountLabel)
             }
         }
         if (activeMode == MODE_DETERMINED && blockNotificationsSwitch.isChecked &&
-            !hasNotificationListenerAccess()
+            !FocusServiceReadiness.isNotificationListenerReady(this)
         ) {
+            val permissionGranted = hasNotificationListenerAccess()
             AlertDialog.Builder(this)
-                .setTitle("إذن الإشعارات مطلوب")
-                .setMessage("فعّل إذن الوصول إلى الإشعارات من Android ثم ارجع لتشغيل جلسة الحظر.")
+                .setTitle(if (permissionGranted) "خدمة تأجيل الإشعارات غير متصلة" else "إذن الإشعارات مطلوب")
+                .setMessage(
+                    if (permissionGranted) {
+                        "إذن الوصول ممنوح، لكن خدمة FocusGate لم تؤكد اتصالها. أعد تفعيلها من إعدادات الإشعارات ثم ارجع."
+                    } else {
+                        "فعّل إذن الوصول إلى الإشعارات من Android ثم ارجع لتشغيل جلسة الحظر."
+                    }
+                )
                 .setPositiveButton("فتح الإعدادات") { _, _ ->
                     try {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -1992,7 +2018,8 @@ appsCardView.addView(appsCountLabel)
             prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false).toString(),
             prefs.getBoolean("focus_sounds_enabled", true).toString(),
             (prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet()) ?: emptySet()).sorted().joinToString(","),
-            FocusServiceReadiness.isVpnReady(this).toString()
+            FocusServiceReadiness.isVpnReady(this).toString(),
+            FocusServiceReadiness.isNotificationListenerReady(this).toString()
         ).joinToString("|")
     }
 

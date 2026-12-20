@@ -32,6 +32,7 @@ class ScheduledStartActivity : Activity() {
     private var startHandled = false
     private val vpnStartupHandler = Handler(Looper.getMainLooper())
     private var accessibilityStartupCheck: Runnable? = null
+    private var notificationStartupCheck: Runnable? = null
     private var vpnStartupCheck: Runnable? = null
     private var dark = true
     private val bg get() = FocusPalette.background(dark)
@@ -63,6 +64,8 @@ class ScheduledStartActivity : Activity() {
     override fun onDestroy() {
         accessibilityStartupCheck?.let(vpnStartupHandler::removeCallbacks)
         accessibilityStartupCheck = null
+        notificationStartupCheck?.let(vpnStartupHandler::removeCallbacks)
+        notificationStartupCheck = null
         vpnStartupCheck?.let(vpnStartupHandler::removeCallbacks)
         vpnStartupCheck = null
         super.onDestroy()
@@ -193,10 +196,14 @@ class ScheduledStartActivity : Activity() {
             })
         }
         if (item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled) {
-            val ready = hasNotificationListenerAccess()
+            val ready = FocusServiceReadiness.isNotificationListenerReady(this)
+            val hasAccess = hasNotificationListenerAccess()
             permissions.addView(TextView(this).apply {
-                text = if (ready) "تأجيل الإشعارات: الإذن متاح."
-                else "تأجيل الإشعارات: يحتاج إذن الوصول إلى الإشعارات."
+                text = when {
+                    ready -> "تأجيل الإشعارات: الخدمة متصلة."
+                    !hasAccess -> "تأجيل الإشعارات: يحتاج إذن الوصول."
+                    else -> "تأجيل الإشعارات: الإذن ممنوح لكن الخدمة غير متصلة."
+                }
                 textSize = 11f
                 setTextColor(if (ready) secondaryText else FocusPalette.warning(dark))
                 setPadding(0, dp(5), 0, 0)
@@ -321,9 +328,17 @@ class ScheduledStartActivity : Activity() {
 
     private fun requestNotificationAccessIfNeeded(item: FocusProfile) {
         if (item.mode != MODE_BLOCKING || !item.blockAppsEnabled || !item.blockNotificationsEnabled ||
-            continuingWithoutNotifications || hasNotificationListenerAccess()
+            continuingWithoutNotifications
         ) {
             requestVpnIfNeeded()
+            return
+        }
+        if (FocusServiceReadiness.isNotificationListenerReady(this)) {
+            requestVpnIfNeeded()
+            return
+        }
+        if (hasNotificationListenerAccess()) {
+            waitForNotificationListenerStartup()
             return
         }
         AlertDialog.Builder(this)
@@ -354,18 +369,55 @@ class ScheduledStartActivity : Activity() {
             waitForAccessibilityStartup()
         } else if (checkingNotificationSettings) {
             checkingNotificationSettings = false
-            if (hasNotificationListenerAccess()) {
-                requestVpnIfNeeded()
-            } else {
+            if (!hasNotificationListenerAccess()) {
                 showNotificationFallbackDialog()
+            } else {
+                waitForNotificationListenerStartup()
             }
         }
     }
 
+    private fun waitForNotificationListenerStartup() {
+        if (!ensureRuntimeEnabled()) return
+        notificationStartupCheck?.let(vpnStartupHandler::removeCallbacks)
+        var attempts = 0
+        val check = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed) {
+                    notificationStartupCheck = null
+                    return
+                }
+                if (!ensureRuntimeEnabled()) {
+                    notificationStartupCheck = null
+                    return
+                }
+                if (FocusServiceReadiness.isNotificationListenerReady(this@ScheduledStartActivity)) {
+                    notificationStartupCheck = null
+                    requestVpnIfNeeded()
+                    return
+                }
+                attempts += 1
+                if (attempts >= 20) {
+                    notificationStartupCheck = null
+                    showNotificationFallbackDialog()
+                } else {
+                    vpnStartupHandler.postDelayed(this, 250L)
+                }
+            }
+        }
+        notificationStartupCheck = check
+        vpnStartupHandler.post(check)
+    }
+
     private fun showNotificationFallbackDialog() {
+        val message = if (!hasNotificationListenerAccess()) {
+            "لم يتم منح إذن الوصول إلى الإشعارات. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد."
+        } else {
+            "الإذن ممنوح، لكن خدمة تأجيل الإشعارات لم تتصل خلال المهلة. يمكنك إعادة تفعيلها من إعدادات Android، أو متابعة الجلسة دون هذه الميزة."
+        }
         AlertDialog.Builder(this)
             .setTitle("تأجيل الإشعارات غير متاح")
-            .setMessage("لم يتم منح إذن الوصول إلى الإشعارات. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد.")
+            .setMessage(message)
             .setPositiveButton("المتابعة دون الإشعارات") { _, _ ->
                 continuingWithoutNotifications = true
                 requestVpnIfNeeded()
@@ -621,7 +673,7 @@ class ScheduledStartActivity : Activity() {
             return
         }
         if (item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled &&
-            !continuingWithoutNotifications && !hasNotificationListenerAccess()
+            !continuingWithoutNotifications && !FocusServiceReadiness.isNotificationListenerReady(this)
         ) {
             showNotificationFallbackDialog()
             return
@@ -710,10 +762,7 @@ class ScheduledStartActivity : Activity() {
     }
 
     private fun hasNotificationListenerAccess(): Boolean =
-        getSystemService(android.app.NotificationManager::class.java)
-            .isNotificationListenerAccessGranted(
-                ComponentName(this, FocusGateNotificationListenerService::class.java)
-            )
+        FocusServiceReadiness.isNotificationListenerAccessGranted(this)
 
     private fun scheduledDurationSeconds(item: FocusProfile): Int = if (usesPomodoro(item)) {
         item.focusMinutes.coerceIn(1, 180) * 60

@@ -1,6 +1,9 @@
 package com.focusgate.app
 
 import android.app.Notification
+import android.content.ComponentName
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -52,11 +55,47 @@ internal object FocusNotificationPolicy {
 class FocusGateNotificationListenerService : NotificationListenerService() {
     private val prefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
     private val essentialPackages by lazy { EssentialAppPackages.resolve(this) }
+    private val readinessHandler = Handler(Looper.getMainLooper())
+    private var readinessHeartbeatStarted = false
+
+    private val readinessHeartbeat = object : Runnable {
+        override fun run() {
+            if (!readinessHeartbeatStarted) return
+            FocusServiceReadiness.refreshNotificationListenerHeartbeat()
+            readinessHandler.postDelayed(this, FocusServiceReadiness.HEARTBEAT_INTERVAL_MS)
+        }
+    }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        readinessHeartbeatStarted = true
+        FocusServiceReadiness.markNotificationListenerConnected()
+        readinessHandler.removeCallbacks(readinessHeartbeat)
+        readinessHandler.postDelayed(readinessHeartbeat, FocusServiceReadiness.HEARTBEAT_INTERVAL_MS)
         // Existing notifications are filtered when the listener reconnects.
         activeNotifications?.forEach { suppressIfBlocked(it) }
+    }
+
+    override fun onListenerDisconnected() {
+        readinessHeartbeatStarted = false
+        readinessHandler.removeCallbacks(readinessHeartbeat)
+        FocusServiceReadiness.markNotificationListenerDisconnected()
+        super.onListenerDisconnected()
+        // Android may disconnect a listener temporarily while its permission is
+        // still granted. Ask the system to bind it again; readiness remains false
+        // until onListenerConnected is actually called.
+        try {
+            requestRebind(ComponentName(this, FocusGateNotificationListenerService::class.java))
+        } catch (_: Exception) {
+            // A disabled listener or system restriction may reject the rebind.
+        }
+    }
+
+    override fun onDestroy() {
+        readinessHeartbeatStarted = false
+        readinessHandler.removeCallbacks(readinessHeartbeat)
+        FocusServiceReadiness.markNotificationListenerDisconnected()
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {

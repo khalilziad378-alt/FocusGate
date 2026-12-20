@@ -1,5 +1,6 @@
 package com.focusgate.app
 
+import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
@@ -31,6 +32,9 @@ object FocusServiceReadiness {
     @Volatile private var vpnActive = false
     @Volatile private var vpnHeartbeatElapsed = 0L
 
+    @Volatile private var notificationListenerActive = false
+    @Volatile private var notificationListenerHeartbeatElapsed = 0L
+
     fun isAccessibilityEnabled(context: Context): Boolean {
         val enabledServices = Settings.Secure.getString(
             context.contentResolver,
@@ -43,8 +47,11 @@ object FocusServiceReadiness {
     }
 
     fun isAccessibilityConnected(context: Context): Boolean =
-        accessibilityConnectionActive &&
-            isHeartbeatFresh(accessibilityHeartbeatElapsed, SystemClock.elapsedRealtime())
+        isConnectionHeartbeatReady(
+            accessibilityConnectionActive,
+            accessibilityHeartbeatElapsed,
+            SystemClock.elapsedRealtime()
+        )
 
     fun isAccessibilityReady(context: Context): Boolean =
         FocusRuntimeManager.isEnabled(context) &&
@@ -56,6 +63,39 @@ object FocusServiceReadiness {
             VpnService.prepare(context) == null &&
             vpnActive &&
             isHeartbeatFresh(vpnHeartbeatElapsed, SystemClock.elapsedRealtime())
+
+    fun isNotificationListenerAccessGranted(context: Context): Boolean =
+        context.getSystemService(NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(
+                ComponentName(context, FocusGateNotificationListenerService::class.java)
+            )
+
+    fun isNotificationListenerConnected(): Boolean =
+        isConnectionHeartbeatReady(
+            notificationListenerActive,
+            notificationListenerHeartbeatElapsed,
+            SystemClock.elapsedRealtime()
+        )
+
+    fun isNotificationListenerReady(context: Context): Boolean =
+        FocusRuntimeManager.isEnabled(context) &&
+            isNotificationListenerAccessGranted(context) &&
+            isNotificationListenerConnected()
+
+    fun markNotificationListenerConnected() {
+        notificationListenerActive = true
+        notificationListenerHeartbeatElapsed = SystemClock.elapsedRealtime()
+    }
+
+    fun refreshNotificationListenerHeartbeat() {
+        if (!notificationListenerActive) return
+        notificationListenerHeartbeatElapsed = SystemClock.elapsedRealtime()
+    }
+
+    fun markNotificationListenerDisconnected() {
+        notificationListenerActive = false
+        notificationListenerHeartbeatElapsed = 0L
+    }
 
     fun isDeviceAdminActive(context: Context): Boolean {
         val manager = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
@@ -131,6 +171,12 @@ object FocusServiceReadiness {
             .putBoolean(KEY_VPN_ACTIVE, false)
             .apply()
     }
+
+    internal fun isConnectionHeartbeatReady(
+        connectionActive: Boolean,
+        heartbeatElapsed: Long,
+        nowElapsed: Long
+    ): Boolean = connectionActive && isHeartbeatFresh(heartbeatElapsed, nowElapsed)
 
     internal fun isHeartbeatFresh(heartbeatElapsed: Long, nowElapsed: Long): Boolean {
         if (heartbeatElapsed <= 0L || nowElapsed < heartbeatElapsed) return false

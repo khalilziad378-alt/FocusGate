@@ -26,6 +26,39 @@ class FocusServiceReadinessTest {
     }
 
     @Test
+    fun rejectsNotificationListenerWithoutConnectionEvenWithFreshHeartbeat() {
+        assertFalse(
+            FocusServiceReadiness.isConnectionHeartbeatReady(
+                connectionActive = false,
+                heartbeatElapsed = 10_000L,
+                nowElapsed = 11_000L
+            )
+        )
+    }
+
+    @Test
+    fun acceptsConnectedNotificationListenerWithFreshHeartbeat() {
+        assertTrue(
+            FocusServiceReadiness.isConnectionHeartbeatReady(
+                connectionActive = true,
+                heartbeatElapsed = 10_000L,
+                nowElapsed = 11_000L
+            )
+        )
+    }
+
+    @Test
+    fun rejectsConnectedNotificationListenerWithStaleHeartbeat() {
+        assertFalse(
+            FocusServiceReadiness.isConnectionHeartbeatReady(
+                connectionActive = true,
+                heartbeatElapsed = 10_000L,
+                nowElapsed = 16_001L
+            )
+        )
+    }
+
+    @Test
     fun rejectsFutureOrMissingHeartbeat() {
         assertFalse(FocusServiceReadiness.isHeartbeatFresh(10_001L, 10_000L))
         assertFalse(FocusServiceReadiness.isHeartbeatFresh(0L, 10_000L))

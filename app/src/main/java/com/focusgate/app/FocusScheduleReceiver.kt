@@ -207,7 +207,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                     (profile.blockedDomains.isNotEmpty() &&
                         FocusServiceReadiness.isVpnReady(context))
                 val notificationBlockingReady = !requiresNotificationBlocking(profile) ||
-                    hasNotificationListenerAccess(context)
+                    FocusServiceReadiness.isNotificationListenerReady(context)
                 // Do not silently start a scheduled session when Android will hide
                 // the foreground notification from the user.
                 val notificationSurfaceReady = canNotifyUser(context, FocusSessionService.CHANNEL_ID)
