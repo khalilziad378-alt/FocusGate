@@ -75,4 +75,9 @@ class PendingScheduleReminderInstrumentedTest {
             FocusScheduleManager.consumeMissedReminderNames(isolatedContext)
         )
     }
+
+    private companion object {
+        const val STORE_PREFS = "focusgate_settings"
+        const val TEST_PREFS = "pending_schedule_reminder_instrumented_test"
+    }
 }
