@@ -18,6 +18,32 @@ import java.util.Calendar
 object FocusScheduleManager {
     private const val PREFS = "focusgate_settings"
     private const val KEY_SCHEDULED_IDS = "scheduled_profile_alarm_ids"
+    private const val KEY_PENDING_REMINDER_IDS = "pending_schedule_reminder_ids"
+
+    /**
+     * Retains due profiles when Android cannot show a scheduled reminder.
+     * The pending item is presented the next time the user opens FocusGate.
+     */
+    fun recordMissedReminder(context: Context, profileId: String) {
+        if (profileId.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val pending = prefs.getStringSet(KEY_PENDING_REMINDER_IDS, emptySet())?.toMutableSet()
+            ?: mutableSetOf()
+        pending.add(profileId)
+        prefs.edit().putStringSet(KEY_PENDING_REMINDER_IDS, pending).commit()
+    }
+
+    fun consumeMissedReminderNames(context: Context): List<String> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val pending = prefs.getStringSet(KEY_PENDING_REMINDER_IDS, emptySet())?.toSet()
+            ?: emptySet()
+        if (pending.isEmpty()) return emptyList()
+
+        val namesById = FocusProfileStore.all(context).associate { it.id to it.name }
+        val names = pending.map { id -> namesById[id] ?: "ملف محذوف أو غير متاح" }
+        prefs.edit().remove(KEY_PENDING_REMINDER_IDS).commit()
+        return names.distinct()
+    }
 
     fun scheduleNext(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -233,14 +259,14 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         profile: FocusProfile,
         pendingResult: BroadcastReceiver.PendingResult
     ) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!notificationPermissionGranted || !manager.areNotificationsEnabled()) {
+            FocusScheduleManager.recordMissedReminder(context, profile.id)
             pendingResult.finish()
             return
         }
-
-        val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
                 NotificationChannel(

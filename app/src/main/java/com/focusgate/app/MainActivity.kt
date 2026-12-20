@@ -132,6 +132,7 @@ class MainActivity : Activity() {
             }
             restoreSession()
             updateBlockPermissionUi()
+            showMissedScheduleReminders()
             handleStrictExitIntent()
         }
     }
@@ -142,6 +143,25 @@ class MainActivity : Activity() {
             setIntent(intent)
             handleStrictExitIntent()
         }
+    }
+
+    private fun showMissedScheduleReminders() {
+        if (isStrictSessionActive()) return
+        val missedNames = FocusScheduleManager.consumeMissedReminderNames(this)
+        if (missedNames.isEmpty()) return
+
+        AlertDialog.Builder(this)
+            .setTitle("فات موعد تركيز دون إشعار")
+            .setMessage(
+                "لم يتمكن Android من عرض تذكير الموعد لأن إشعارات FocusGate غير متاحة. " +
+                    "المواعيد: " + missedNames.joinToString("، ") +
+                    ". راجع إعدادات الإشعارات والملفات المجدولة."
+            )
+            .setPositiveButton("إدارة الملفات") { _, _ ->
+                startActivity(Intent(this, FocusProfilesActivity::class.java))
+            }
+            .setNegativeButton("حسنًا", null)
+            .show()
     }
 
     private fun handleStrictExitIntent() {
