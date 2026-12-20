@@ -468,14 +468,15 @@ class SettingsActivity : Activity() {
 
         content.addView(section("الصلاحيات والخدمات"))
         val permissions = card()
-        val accessibilityEnabled = isAccessibilityBlockingEnabled()
-        val accessibilityConnected = FocusServiceReadiness.isAccessibilityConnected(this)
+        val accessibilityEnabled = FocusServiceReadiness.isAccessibilityEnabled(this)
+        val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(this)
         permissions.addView(settingRow(
             "خدمة حظر التطبيقات",
             when {
-                accessibilityEnabled && accessibilityConnected -> "الإذن ممنوح والخدمة متصلة حاليًا."
-                accessibilityEnabled -> "الإذن ظاهر كمفعّل، لكن الخدمة لم تؤكد اتصالها بعد. راجع قيود البطارية."
-                else -> "الخدمة غير مفعّلة. يلزم تشغيلها يدويًا من إعدادات إمكانية الوصول."
+                accessibilityReady -> "الإذن ممنوح والخدمة متصلة وجاهزة حاليًا."
+                !accessibilityEnabled -> "الخدمة غير مفعّلة. يلزم تشغيلها يدويًا من إعدادات إمكانية الوصول."
+                !FocusRuntimeManager.isEnabled(this) -> "الخدمة مفعّلة في Android، لكن خدمات FocusGate متوقفة."
+                else -> "الإذن مفعّل، لكن اتصال الخدمة غير مؤكد حاليًا. راجع قيود البطارية."
             },
             if (accessibilityEnabled) "مراجعة الإذن" else "تفعيل الخدمة"
         ) { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) })
@@ -483,8 +484,8 @@ class SettingsActivity : Activity() {
         val vpnActive = FocusServiceReadiness.isVpnReady(this)
         permissions.addView(settingRow(
             "حظر المواقع",
-            if (vpnActive) "اتصال VPN المحلي ظاهر كمفعّل."
-            else "أدر قائمة المواقع وامنح موافقة VPN المحلية عند الحاجة.",
+            if (vpnActive) "اتصال VPN المحلي نشط وجاهز حاليًا."
+            else "اتصال VPN المحلي غير نشط. سيعمل عند تفعيل حظر المواقع ومنح موافقة VPN.",
             "إدارة المواقع"
         ) { startActivity(Intent(this, WebsiteBlockerActivity::class.java)) })
         permissions.addView(separator())
