@@ -163,7 +163,7 @@ class MainActivity : Activity() {
      */
     private fun persistCurrentDraftSettings() {
         if (!screenReady || !::pomodoroCheck.isInitialized) return
-        if (SessionClock.isActive(this@MainActivity)) return
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
 
         val editor = prefs.edit()
             .putString(KEY_MODE, activeMode)
@@ -619,7 +619,7 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     updatePomodoroSummary()
-                    if (screenReady && !SessionClock.isActive(this@MainActivity)) {
+                    if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= 0L) {
                         renderSession()
                     }
                 }
@@ -632,7 +632,7 @@ class MainActivity : Activity() {
         durationInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                if (screenReady && !SessionClock.isActive(this@MainActivity)) renderSession()
+                if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= 0L) renderSession()
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
@@ -643,12 +643,12 @@ class MainActivity : Activity() {
             durationInput.visibility = if (enabled) View.GONE else View.VISIBLE
             pomoOptions.visibility = if (enabled) View.VISIBLE else View.GONE
             durationUnitRow.visibility = if (enabled) View.GONE else View.VISIBLE
-            durationInput.isEnabled = !enabled && !SessionClock.isActive(this@MainActivity)
-            pomoFocusInput.isEnabled = enabled && !SessionClock.isActive(this@MainActivity)
-            pomoBreakInput.isEnabled = enabled && !SessionClock.isActive(this@MainActivity)
-            pomoRoundsInput.isEnabled = enabled && !SessionClock.isActive(this@MainActivity)
+            durationInput.isEnabled = !enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
+            pomoFocusInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
+            pomoBreakInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
+            pomoRoundsInput.isEnabled = enabled && prefs.getLong(KEY_END_AT, 0L) <= 0L
             updatePomodoroSummary()
-            if (screenReady && !SessionClock.isActive(this@MainActivity)) renderSession()
+            if (screenReady && prefs.getLong(KEY_END_AT, 0L) <= 0L) renderSession()
         }
         pomodoroCheck.setOnCheckedChangeListener { _, _ -> updatePomodoroFields() }
         updatePomodoroFields()
@@ -887,7 +887,7 @@ appsCardView.addView(appsCountLabel)
         appListModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (!SessionClock.isActive(this@MainActivity)) {
+                if (prefs.getLong(KEY_END_AT, 0L) <= 0L) {
                     val selectedMode = if (position == 1) MODE_BLOCK_LIST else MODE_ALLOW_LIST
                     prefs.edit().putString(KEY_APP_LIST_MODE, selectedMode).apply()
                     updateAppListModeInfo()
@@ -1035,7 +1035,7 @@ appsCardView.addView(appsCountLabel)
         blockOptionsStatus.text = pieces.joinToString("\n")
         val sitesNeedSetup = blockSitesSwitch.isChecked && (domains == 0 || !vpnActive)
         blockOptionsStatus.setTextColor(if (sitesNeedSetup) FocusPalette.warning(dark) else secondaryText)
-        val editable = !SessionClock.isActive(this@MainActivity)
+        val editable = prefs.getLong(KEY_END_AT, 0L) <= 0L
         blockAppsSwitch.isEnabled = editable
         blockSitesSwitch.isEnabled = editable
         blockNotificationsSwitch.isEnabled = editable
@@ -1343,7 +1343,7 @@ appsCardView.addView(appsCountLabel)
 
     private fun setActiveMode(mode: String) {
         if (mode !in setOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)) return
-        if (SessionClock.isActive(this@MainActivity)) return
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
         activeMode = mode
         if (::pomodoroCheck.isInitialized) {
             pomodoroCheck.isChecked = mode == MODE_STUDY ||
@@ -1376,14 +1376,14 @@ appsCardView.addView(appsCountLabel)
         SessionDuration.parse(durationInput.text.toString(), selectedDurationUnit)
 
     private fun canEditSelection(): Boolean {
-        val active = SessionClock.isActive(this@MainActivity)
+        val active = prefs.getLong(KEY_END_AT, 0L) > 0L
         return !active || activeMode == MODE_STUDY
     }
 
     private fun updateCount() { if (::appsCountLabel.isInitialized) appsCountLabel.text = "التطبيقات المختارة: ${selectedPackages.size}" }
 
     private fun saveSelection() {
-        if (SessionClock.isActive(this@MainActivity)) return
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
         prefs.edit()
             .putStringSet(KEY_ALLOWED, selectedPackages.toSet())
             .putString(KEY_APP_LIST_MODE, if (isBlockListMode()) MODE_BLOCK_LIST else MODE_ALLOW_LIST)
@@ -1392,7 +1392,7 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun toggleSession() {
-        if (!FocusRuntimeManager.isEnabled(this) && !SessionClock.isActive(this@MainActivity)) {
+        if (!FocusRuntimeManager.isEnabled(this) && prefs.getLong(KEY_END_AT, 0L) <= 0L) {
             AlertDialog.Builder(this)
                 .setTitle("خدمات FocusGate متوقفة")
                 .setMessage("أعد تشغيل خدمات التطبيق من الإعدادات قبل بدء جلسة جديدة.")
@@ -1403,7 +1403,7 @@ appsCardView.addView(appsCountLabel)
                 .show()
             return
         }
-        if (SessionClock.isActive(this@MainActivity)) {
+        if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
             if (isStrictSessionActive()) showStrictEndDialog() else stopSession()
             return
         }
@@ -1732,7 +1732,7 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun openCommitmentHome() {
-        if (!SessionClock.isActive(this@MainActivity) || !isStrictSessionActive()) return
+        if (prefs.getLong(KEY_END_AT, 0L) <= 0L || !isStrictSessionActive()) return
         startActivity(Intent(this, CommitmentHomeActivity::class.java))
     }
 
@@ -1764,7 +1764,7 @@ appsCardView.addView(appsCountLabel)
                 // The foreground service owns phase transitions and final completion.
                 sessionLabel.postDelayed({
                     restoreSession()
-                    if (!SessionClock.isActive(this@MainActivity)) {
+                    if (prefs.getLong(KEY_END_AT, 0L) <= 0L) {
                         renderSession()
                     }
                 }, 1_500L)
@@ -1841,7 +1841,7 @@ appsCardView.addView(appsCountLabel)
 
     private fun renderSession() {
         if (!screenReady) return
-        val active = SessionClock.isActive(this@MainActivity)
+        val active = prefs.getLong(KEY_END_AT, 0L) > 0L
         if (lastRenderedSessionActive != active) {
             updateBlockOptionsStatus()
             lastRenderedSessionActive = active
@@ -1981,7 +1981,7 @@ appsCardView.addView(appsCountLabel)
         val selected = modeIndex(activeMode)
         modeChoiceButtons.forEachIndexed { index, button ->
             val isSelected = index == selected
-            button.isEnabled = !SessionClock.isActive(this@MainActivity)
+            button.isEnabled = prefs.getLong(KEY_END_AT, 0L) <= 0L
             button.setTextColor(if (isSelected) 0xFFFFFFFF.toInt() else accent)
             button.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
                 if (isSelected) 0xFFFFFFFF.toInt() else accent
