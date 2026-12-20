@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/focus-modes-product-spec
   push:
     branches:
       - main
