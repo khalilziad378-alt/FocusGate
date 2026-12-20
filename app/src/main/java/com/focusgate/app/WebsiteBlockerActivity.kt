@@ -282,6 +282,7 @@ class WebsiteBlockerActivity : Activity() {
             return
         }
         Toast.makeText(this, "جارٍ اختبار $domain عبر نفق FocusGate…", Toast.LENGTH_SHORT).show()
+        val blockedCountBefore = prefs.getInt(KEY_DNS_BLOCKED, 0)
         Thread({
             val message = try {
                 val transactionId = System.nanoTime().toInt() and 0xFFFF
@@ -325,7 +326,19 @@ class WebsiteBlockerActivity : Activity() {
                         if (responseId != transactionId || !isResponse) {
                             "وصل رد DNS، لكن تعذر التحقق من هويته."
                         } else when (responseCode) {
-                            3 -> "نجح الاختبار: النفق منع $domain."
+                            3 -> {
+                                val blockedCountAfter = prefs.getInt(KEY_DNS_BLOCKED, 0)
+                                if (DnsBlockProbePolicy.confirmsLocalBlock(
+                                        responseCode,
+                                        blockedCountBefore,
+                                        blockedCountAfter
+                                    )
+                                ) {
+                                    "نجح الاختبار: أكد عدّاد النفق أن FocusGate حظر الطلب."
+                                } else {
+                                    "وصل NXDOMAIN، لكن لم يزد عدّاد الحظر؛ قد يكون النطاق غير موجود أصلًا، ولم نثبت أن FocusGate منعه."
+                                }
+                            }
                             0 -> "وصل الطلب، لكن $domain لم يُحظر. راجع النطاق المحفوظ."
                             else -> "وصل رد DNS برمز $responseCode؛ لم نثبت نجاح الحظر."
                         }
