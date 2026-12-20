@@ -260,6 +260,7 @@ class WebsiteBlockerActivity : Activity() {
             // Stop a stale or disconnected VPN service as well as a ready one.
             // Readiness is an enforcement signal, not a lifecycle ownership flag.
             stopService(Intent(this, VpnDnsBlockService::class.java))
+            FocusServiceReadiness.markVpnStopped(this)
             statusLabel.postDelayed({ refreshList() }, 350)
         } else {
             refreshList()

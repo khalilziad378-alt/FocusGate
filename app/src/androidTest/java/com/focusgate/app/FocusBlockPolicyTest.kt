@@ -882,6 +882,51 @@ class FocusBlockPolicyTest {
     }
 
     @Test
+    fun removingLastBlockedDomainStopsStaleVpnState() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldActive = prefs.getBoolean("site_vpn_active", false)
+        val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
+        context.stopService(Intent(context, VpnDnsBlockService::class.java))
+        FocusServiceReadiness.markVpnStopped(context)
+        prefs.edit()
+            .putBoolean("site_vpn_active", true)
+            .putStringSet("blocked_sites", setOf("example.com"))
+            .commit()
+
+        val intent = Intent(context, WebsiteBlockerActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as WebsiteBlockerActivity
+        try {
+            instrumentation.waitForIdleSync()
+            val delete = findText(activity.window.decorView, "حذف")
+            assertNotNull("The stored blocked domain should expose a delete action", delete)
+            instrumentation.runOnMainSync { delete!!.performClick() }
+            instrumentation.waitForIdleSync()
+
+            assertTrue(
+                "Removing the final domain should empty the block list",
+                (prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()).isEmpty()
+            )
+            assertFalse(
+                "A stale persisted marker must not survive removal of the final domain",
+                prefs.getBoolean("site_vpn_active", false)
+            )
+            assertFalse(FocusServiceReadiness.isVpnReady(context))
+        } finally {
+            activity.finish()
+            context.stopService(Intent(context, VpnDnsBlockService::class.java))
+            FocusServiceReadiness.markVpnStopped(context)
+            prefs.edit()
+                .putBoolean("site_vpn_active", oldActive)
+                .putStringSet("blocked_sites", oldDomains)
+                .commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
     fun profileStorePersistsPomodoroAndWeeklySchedule() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
