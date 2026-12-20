@@ -7,6 +7,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.Button
 import android.widget.EditText
 import android.widget.Spinner
 import android.content.Intent
@@ -886,7 +887,6 @@ class FocusBlockPolicyTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
-        val oldActive = prefs.getBoolean("site_vpn_active", false)
         val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
         context.stopService(Intent(context, VpnDnsBlockService::class.java))
         FocusServiceReadiness.markVpnStopped(context)
@@ -900,8 +900,8 @@ class FocusBlockPolicyTest {
         val activity = instrumentation.startActivitySync(intent) as WebsiteBlockerActivity
         try {
             instrumentation.waitForIdleSync()
-            val delete = findText(activity.window.decorView, "حذف")
-            assertNotNull("The stored blocked domain should expose a delete action", delete)
+            val delete = findButton(activity.window.decorView, "حذف")
+            assertNotNull("The stored blocked domain should expose a delete button", delete)
             instrumentation.runOnMainSync { delete!!.performClick() }
             instrumentation.waitForIdleSync()
 
@@ -919,7 +919,7 @@ class FocusBlockPolicyTest {
             context.stopService(Intent(context, VpnDnsBlockService::class.java))
             FocusServiceReadiness.markVpnStopped(context)
             prefs.edit()
-                .putBoolean("site_vpn_active", oldActive)
+                .putBoolean("site_vpn_active", false)
                 .putStringSet("blocked_sites", oldDomains)
                 .commit()
             instrumentation.waitForIdleSync()
@@ -1239,6 +1239,17 @@ class FocusBlockPolicyTest {
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) {
                 findEditText(view.getChildAt(index), hint)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findButton(view: View, expected: String): Button? {
+        if (view !is ViewGroup && view is Button && view.text?.toString() == expected) return view
+        if (view is Button && view.text?.toString() == expected) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findButton(view.getChildAt(index), expected)?.let { return it }
             }
         }
         return null
