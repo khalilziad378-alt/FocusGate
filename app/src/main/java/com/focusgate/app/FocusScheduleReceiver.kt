@@ -392,9 +392,11 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             .putBoolean("block_apps_enabled", requiresAppBlocking(profile))
             .putBoolean("block_websites_in_session", websitesRequired)
             .putBoolean("block_pomodoro_enabled", profile.mode == "determined" && profile.blockPomodoroEnabled)
+            // Preserve the profile's requested feature in session state.
+            // The preflight gate checks live readiness; if it disconnects in the
+            // small gap before start, the foreground notification must still warn.
             .putBoolean("session_mute_blocked_notifications",
-                requiresNotificationBlocking(profile) &&
-                    FocusServiceReadiness.isNotificationListenerReady(context))
+                requiresNotificationBlocking(profile))
             .putBoolean("pomodoro_enabled", pomodoro)
             .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
             .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
