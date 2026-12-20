@@ -259,7 +259,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         header.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_focusgate)
+            setImageResource(R.mipmap.ic_focusgate)
             contentDescription = "شعار FocusGate"
             scaleType = ImageView.ScaleType.FIT_CENTER
         }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(8) })
