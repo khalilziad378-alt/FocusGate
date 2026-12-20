@@ -14,6 +14,7 @@ import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
 import android.widget.Toast
 
 /**
@@ -197,8 +198,14 @@ class CommitmentHomeActivity : Activity() {
             }
         }
 
-        root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
-
+        // Keep the timer and session status visible while allowing the app grid
+        // to scroll on short screens and with larger accessibility font scales.
+        val gridScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
+        gridScroll.addView(grid, ScrollView.LayoutParams(-1, -2))
+        root.addView(gridScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(root)
         // The system status bar and notification shade are intentionally not hidden.
