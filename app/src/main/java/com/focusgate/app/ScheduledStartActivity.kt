@@ -277,7 +277,9 @@ class ScheduledStartActivity : Activity() {
 
     private fun showStartPrompt() {
         val item = profile ?: return finish()
-        if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
+        // The persisted wall-clock mirror can be stale after a cleared or expired session.
+        // Only a valid SessionClock deadline represents a currently active session.
+        if (SessionClock.isActive(this)) {
             AlertDialog.Builder(this)
                 .setTitle("هناك جلسة نشطة بالفعل")
                 .setMessage("لن يستبدل FocusGate الجلسة الحالية بالملف المجدول «" + item.name + "».")
