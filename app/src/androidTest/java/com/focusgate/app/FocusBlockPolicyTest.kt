@@ -816,13 +816,16 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun websiteBlockerScreenRendersEntryListAndInactiveVpnState() {
+    fun websiteBlockerIgnoresStalePersistedVpnActiveFlag() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val oldActive = prefs.getBoolean("site_vpn_active", false)
         val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
-        prefs.edit().putBoolean("site_vpn_active", false).putStringSet("blocked_sites", emptySet()).commit()
+        // Simulate an old process that died without clearing its persisted marker.
+        // No live TUN or worker heartbeat exists in this instrumentation test.
+        FocusServiceReadiness.markVpnStopped(context)
+        prefs.edit().putBoolean("site_vpn_active", true).putStringSet("blocked_sites", emptySet()).commit()
 
         val intent = Intent(context, WebsiteBlockerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as WebsiteBlockerActivity
@@ -832,6 +835,7 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "إضافة موقع"))
             assertNotNull(findText(activity.window.decorView, "إضافة إلى قائمة الحظر"))
             assertNotNull(findText(activity.window.decorView, "حظر المواقع متوقف"))
+            assertNotNull(findText(activity.window.decorView, "تفعيل حظر المواقع"))
             assertNotNull(findText(activity.window.decorView, "قائمتك فارغة"))
             assertNotNull(findText(activity.window.decorView, "بعد التفعيل"))
         } finally {
@@ -848,8 +852,8 @@ class FocusBlockPolicyTest {
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val oldActive = prefs.getBoolean("site_vpn_active", false)
         val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
-        // Pretend the user has already granted VPN and the service is active,
-        // so adding a site does not open the first-use consent dialog.
+        // A stale persisted "active" marker must not be treated as a live tunnel.
+        // The domain is still stored, but the user must confirm/start the VPN separately.
         prefs.edit().putBoolean("site_vpn_active", true).putStringSet("blocked_sites", emptySet()).commit()
 
         val intent = Intent(context, WebsiteBlockerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

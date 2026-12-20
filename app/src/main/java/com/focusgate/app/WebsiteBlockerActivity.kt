@@ -256,7 +256,7 @@ class WebsiteBlockerActivity : Activity() {
         val domains = getDomains().toMutableSet()
         domains.remove(domain)
         prefs.edit().putStringSet(KEY_BLOCKED_DOMAINS, domains).apply()
-        if (domains.isEmpty() && prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
+        if (domains.isEmpty() && FocusServiceReadiness.isVpnReady(this)) {
             startService(Intent(this, VpnDnsBlockService::class.java).setAction(VpnDnsBlockService.ACTION_STOP))
             statusLabel.postDelayed({ refreshList() }, 350)
         } else {
@@ -272,8 +272,8 @@ class WebsiteBlockerActivity : Activity() {
             Toast.makeText(this, "شغّل خدمات FocusGate أولًا.", Toast.LENGTH_LONG).show()
             return
         }
-        if (!prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
-            Toast.makeText(this, "فعّل VPN قبل الاختبار.", Toast.LENGTH_LONG).show()
+        if (!FocusServiceReadiness.isVpnReady(this)) {
+            Toast.makeText(this, "خدمة VPN غير متصلة حاليًا. فعّل النفق وانتظر تأكيد جاهزيته قبل الاختبار.", Toast.LENGTH_LONG).show()
             return
         }
         val domain = getDomains().sorted().firstOrNull()
@@ -344,7 +344,7 @@ class WebsiteBlockerActivity : Activity() {
     }
 
     private fun toggleVpn() {
-        if (prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
+        if (FocusServiceReadiness.isVpnReady(this)) {
             startService(Intent(this, VpnDnsBlockService::class.java).setAction(VpnDnsBlockService.ACTION_STOP))
             statusLabel.postDelayed({ refreshList() }, 350)
             return
@@ -401,7 +401,7 @@ class WebsiteBlockerActivity : Activity() {
     private fun refreshList() {
         if (!::listContainer.isInitialized) return
         val domains = getDomains().sorted()
-        val active = prefs.getBoolean(KEY_VPN_ACTIVE, false)
+        val active = FocusServiceReadiness.isVpnReady(this)
         val seen = prefs.getInt(KEY_DNS_QUERIES, 0)
         val blocked = prefs.getInt(KEY_DNS_BLOCKED, 0)
         statusLabel.text = when {
@@ -515,7 +515,6 @@ class WebsiteBlockerActivity : Activity() {
     companion object {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
-        private const val KEY_VPN_ACTIVE = "site_vpn_active"
         private const val KEY_DNS_QUERIES = "site_dns_queries"
         private const val KEY_DNS_BLOCKED = "site_dns_blocked"
         private const val REQUEST_VPN_PERMISSION = 5200
