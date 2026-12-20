@@ -23,15 +23,15 @@ internal object SessionClockMath {
     }
 
     /**
-     * Wall-clock fallback is reserved for legacy sessions or devices where
-     * BOOT_COUNT was unavailable when the session was created. If a previously
-     * valid boot count becomes unreadable, fail closed instead of trusting a
-     * mutable wall clock to revive a session across a reboot.
+     * Wall-clock fallback is reserved for legacy sessions and devices where
+     * BOOT_COUNT was unavailable when the session was created. A known boot
+     * count paired with a missing monotonic deadline is inconsistent state and
+     * must fail closed rather than trusting a mutable wall clock.
      */
     fun shouldUseWallClockFallback(
         deadlineElapsed: Long,
         savedBootCount: Int
-    ): Boolean = deadlineElapsed <= 0L || savedBootCount < 0
+    ): Boolean = savedBootCount < 0
 
     fun shouldUpdateWallClockMirror(
         savedEndAt: Long,
@@ -90,7 +90,7 @@ internal object SessionClock {
         val remaining = if (
             !SessionClockMath.shouldUseWallClockFallback(elapsedDeadline, savedBoot)
         ) {
-            if (bootCount < 0) return 0L
+            if (elapsedDeadline <= 0L || bootCount < 0) return 0L
             SessionClockMath.remainingMillis(
                 deadlineElapsed = elapsedDeadline,
                 nowElapsed = SystemClock.elapsedRealtime(),
@@ -98,9 +98,9 @@ internal object SessionClock {
                 currentBootCount = bootCount
             )
         } else {
-            // Backward compatibility for legacy sessions and devices that never
-            // exposed BOOT_COUNT. A transient read failure for a known boot does
-            // not enter this branch.
+            // Backward compatibility is allowed only when no boot count was
+            // available at creation; a transient read failure for a known boot
+            // does not enter this branch.
             (savedEndAt - System.currentTimeMillis()).coerceAtLeast(0L)
         }
 
