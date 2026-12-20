@@ -1,6 +1,8 @@
 package com.focusgate.app
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -15,6 +17,8 @@ import org.junit.runner.RunWith
 class SessionClockInstrumentedTest {
     private lateinit var context: Context
     private lateinit var prefs: android.content.SharedPreferences
+    private lateinit var statsPrefs: SharedPreferences
+    private lateinit var statsContext: Context
     private val keys = listOf(
         "session_end_at",
         "session_end_elapsed_realtime",
@@ -26,6 +30,11 @@ class SessionClockInstrumentedTest {
     fun setUp() {
         context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+        statsPrefs = context.getSharedPreferences("focusgate_stats_idempotency_test", Context.MODE_PRIVATE)
+        statsPrefs.edit().clear().commit()
+        statsContext = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = statsPrefs
+        }
         keys.forEach { key -> original[key] = prefs.contains(key) to prefs.all[key] }
     }
 
@@ -47,6 +56,26 @@ class SessionClockInstrumentedTest {
             }
         }
         editor.commit()
+        statsPrefs.edit().clear().commit()
+    }
+
+    @Test
+    fun finishCountsAnInterruptedSessionOnlyOnce() {
+        val startedAt = System.currentTimeMillis() - 10_000L
+        statsPrefs.edit().putLong("session_end_at", startedAt + 20_000L).commit()
+
+        FocusStatsManager.start(statsContext, startedAt)
+        FocusStatsManager.finish(statsContext, completed = false, finishedAt = startedAt + 8_000L)
+        FocusStatsManager.finish(statsContext, completed = true, finishedAt = startedAt + 12_000L)
+
+        val stats = FocusStatsManager.read(statsContext)
+        assertEquals(1, stats.sessionsStarted)
+        assertEquals(0, stats.sessionsCompleted)
+        assertEquals(1, stats.sessionsStoppedEarly)
+        assertEquals(8L, stats.totalElapsedSeconds)
+        assertEquals(1, stats.todaySessions)
+        assertEquals(8L, stats.todayElapsedSeconds)
+        assertFalse(statsPrefs.contains("session_start_at"))
     }
 
     @Test
