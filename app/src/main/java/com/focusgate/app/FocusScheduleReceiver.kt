@@ -266,9 +266,18 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         } else {
             null
         }
-        val channelEnabled = scheduledChannel == null ||
-            scheduledChannel.importance != NotificationManager.IMPORTANCE_NONE
-        return permissionGranted && manager.areNotificationsEnabled() && channelEnabled
+        val sessionChannel = if (Build.VERSION.SDK_INT >= 26) {
+            manager.getNotificationChannel(FocusSessionService.CHANNEL_ID)
+        } else {
+            null
+        }
+        return FocusModePolicy.notificationSurfacesReady(
+            permissionGranted = permissionGranted,
+            appNotificationsEnabled = manager.areNotificationsEnabled(),
+            reminderChannelImportance = scheduledChannel?.importance,
+            sessionChannelImportance = sessionChannel?.importance,
+            importanceNone = NotificationManager.IMPORTANCE_NONE
+        )
     }
 
     private fun postScheduledReminder(

@@ -347,7 +347,7 @@ class FocusSessionService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.focusgate.app.STOP_SESSION"
-        private const val CHANNEL_ID = "focus_session"
+        const val CHANNEL_ID = "focus_session"
         private const val NOTIFICATION_ID = 4107
         private const val COMPLETION_CHANNEL = "focus_session_complete_audio_v2"
         private const val COMPLETION_NOTIFICATION_ID = 4109

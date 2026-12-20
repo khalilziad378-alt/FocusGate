@@ -50,6 +50,55 @@ class FocusModePolicyTest {
     }
 
     @Test
+    fun scheduledStartRequiresVisibleReminderAndSessionChannels() {
+        assertTrue(
+            FocusModePolicy.notificationSurfacesReady(
+                permissionGranted = true,
+                appNotificationsEnabled = true,
+                reminderChannelImportance = null,
+                sessionChannelImportance = null,
+                importanceNone = 0
+            )
+        )
+        assertFalse(
+            FocusModePolicy.notificationSurfacesReady(
+                permissionGranted = true,
+                appNotificationsEnabled = true,
+                reminderChannelImportance = 0,
+                sessionChannelImportance = 2,
+                importanceNone = 0
+            )
+        )
+        assertFalse(
+            FocusModePolicy.notificationSurfacesReady(
+                permissionGranted = true,
+                appNotificationsEnabled = true,
+                reminderChannelImportance = 3,
+                sessionChannelImportance = 0,
+                importanceNone = 0
+            )
+        )
+        assertFalse(
+            FocusModePolicy.notificationSurfacesReady(
+                permissionGranted = false,
+                appNotificationsEnabled = true,
+                reminderChannelImportance = 3,
+                sessionChannelImportance = 2,
+                importanceNone = 0
+            )
+        )
+        assertFalse(
+            FocusModePolicy.notificationSurfacesReady(
+                permissionGranted = true,
+                appNotificationsEnabled = false,
+                reminderChannelImportance = 3,
+                sessionChannelImportance = 2,
+                importanceNone = 0
+            )
+        )
+    }
+
+    @Test
     fun websiteAndNotificationReadinessAreExplicit() {
         assertTrue(FocusModePolicy.websitesReady(false, 0, false))
         assertFalse(FocusModePolicy.websitesReady(true, 0, true))
