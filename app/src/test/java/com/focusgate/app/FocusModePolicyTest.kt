@@ -56,50 +56,45 @@ class FocusModePolicyTest {
     }
 
     @Test
-    fun scheduledStartRequiresVisibleReminderAndSessionChannels() {
+    fun autoStartChecksSessionChannelButFallbackReminderChecksItsOwnChannel() {
+        val none = 0
+        val sessionChannelReady = FocusModePolicy.notificationChannelReady(
+            permissionGranted = true,
+            appNotificationsEnabled = true,
+            channelImportance = none,
+            importanceNone = none
+        )
+        val reminderChannelReady = FocusModePolicy.notificationChannelReady(
+            permissionGranted = true,
+            appNotificationsEnabled = true,
+            channelImportance = 2,
+            importanceNone = none
+        )
+
+        assertFalse("A disabled session channel must prevent automatic start", sessionChannelReady)
+        assertTrue("An enabled reminder channel can still deliver the fallback reminder", reminderChannelReady)
         assertTrue(
-            FocusModePolicy.notificationSurfacesReady(
+            FocusModePolicy.notificationChannelReady(
                 permissionGranted = true,
                 appNotificationsEnabled = true,
-                reminderChannelImportance = null,
-                sessionChannelImportance = null,
-                importanceNone = 0
+                channelImportance = null,
+                importanceNone = none
             )
         )
         assertFalse(
-            FocusModePolicy.notificationSurfacesReady(
-                permissionGranted = true,
-                appNotificationsEnabled = true,
-                reminderChannelImportance = 0,
-                sessionChannelImportance = 2,
-                importanceNone = 0
-            )
-        )
-        assertFalse(
-            FocusModePolicy.notificationSurfacesReady(
-                permissionGranted = true,
-                appNotificationsEnabled = true,
-                reminderChannelImportance = 3,
-                sessionChannelImportance = 0,
-                importanceNone = 0
-            )
-        )
-        assertFalse(
-            FocusModePolicy.notificationSurfacesReady(
+            FocusModePolicy.notificationChannelReady(
                 permissionGranted = false,
                 appNotificationsEnabled = true,
-                reminderChannelImportance = 3,
-                sessionChannelImportance = 2,
-                importanceNone = 0
+                channelImportance = 2,
+                importanceNone = none
             )
         )
         assertFalse(
-            FocusModePolicy.notificationSurfacesReady(
+            FocusModePolicy.notificationChannelReady(
                 permissionGranted = true,
                 appNotificationsEnabled = false,
-                reminderChannelImportance = 3,
-                sessionChannelImportance = 2,
-                importanceNone = 0
+                channelImportance = 2,
+                importanceNone = none
             )
         )
     }

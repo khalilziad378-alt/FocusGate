@@ -55,21 +55,18 @@ internal object FocusModePolicy {
     ): Boolean = !notificationsEnabled || listenerAccessGranted
 
     /**
-     * Scheduled starts require both the reminder channel and the ongoing
-     * foreground-session channel to remain visible to the user. A null channel
-     * means Android has not created it yet, which is valid before first use.
+     * Auto-start checks the channel used by the ongoing foreground session.
+     * A separate channel check is used when posting a fallback reminder.
      */
     fun canAutoStartScheduledProfile(sessionAlreadyActive: Boolean): Boolean =
         !sessionAlreadyActive
 
-    fun notificationSurfacesReady(
+    fun notificationChannelReady(
         permissionGranted: Boolean,
         appNotificationsEnabled: Boolean,
-        reminderChannelImportance: Int?,
-        sessionChannelImportance: Int?,
+        channelImportance: Int?,
         importanceNone: Int
     ): Boolean = permissionGranted &&
         appNotificationsEnabled &&
-        (reminderChannelImportance == null || reminderChannelImportance != importanceNone) &&
-        (sessionChannelImportance == null || sessionChannelImportance != importanceNone)
+        (channelImportance == null || channelImportance != importanceNone)
 }

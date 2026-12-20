@@ -210,7 +210,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                     hasNotificationListenerAccess(context)
                 // Do not silently start a scheduled session when Android will hide
                 // the foreground notification from the user.
-                val notificationSurfaceReady = canNotifyUser(context)
+                val notificationSurfaceReady = canNotifyUser(context, FocusSessionService.CHANNEL_ID)
                 if (exactAlarmAllowed && appBlockingReady && deviceAdminReady &&
                     websiteBlockingReady && notificationBlockingReady && notificationSurfaceReady
                 ) {
@@ -259,25 +259,19 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             ComponentName(context, FocusGateNotificationListenerService::class.java)
         )
 
-    private fun canNotifyUser(context: Context): Boolean {
+    private fun canNotifyUser(context: Context, channelId: String): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        val scheduledChannel = if (Build.VERSION.SDK_INT >= 26) {
-            manager.getNotificationChannel(SCHEDULE_CHANNEL)
+        val channel = if (Build.VERSION.SDK_INT >= 26) {
+            manager.getNotificationChannel(channelId)
         } else {
             null
         }
-        val sessionChannel = if (Build.VERSION.SDK_INT >= 26) {
-            manager.getNotificationChannel(FocusSessionService.CHANNEL_ID)
-        } else {
-            null
-        }
-        return FocusModePolicy.notificationSurfacesReady(
+        return FocusModePolicy.notificationChannelReady(
             permissionGranted = permissionGranted,
             appNotificationsEnabled = manager.areNotificationsEnabled(),
-            reminderChannelImportance = scheduledChannel?.importance,
-            sessionChannelImportance = sessionChannel?.importance,
+            channelImportance = channel?.importance,
             importanceNone = NotificationManager.IMPORTANCE_NONE
         )
     }
@@ -288,7 +282,7 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         pendingResult: BroadcastReceiver.PendingResult
     ) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (!canNotifyUser(context)) {
+        if (!canNotifyUser(context, SCHEDULE_CHANNEL)) {
             FocusScheduleManager.recordMissedReminder(context, profile.id)
             pendingResult.finish()
             return
