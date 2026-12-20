@@ -10,12 +10,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import java.util.Locale
 
 class FocusSessionService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var lastNotificationMinute = -1L
+    private var accessibilityUnavailableSinceElapsed = -1L
     private val tick = object : Runnable {
         override fun run() {
             val endAt = prefs.getLong("session_end_at", 0L)
@@ -50,6 +52,31 @@ class FocusSessionService : Service() {
                 stopSelf()
                 return
             }
+            if (isStrictSession()) {
+                val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(this@FocusSessionService)
+                if (!accessibilityReady) {
+                    val nowElapsed = SystemClock.elapsedRealtime()
+                    if (accessibilityUnavailableSinceElapsed < 0L) {
+                        accessibilityUnavailableSinceElapsed = nowElapsed
+                    }
+                    val unavailableFor = (nowElapsed - accessibilityUnavailableSinceElapsed).coerceAtLeast(0L)
+                    if (FocusModePolicy.shouldAbortCommitmentSession(
+                            sessionMode = MODE_STRICT,
+                            accessibilityReady = false,
+                            unavailableDurationMillis = unavailableFor,
+                            gracePeriodMillis = ACCESSIBILITY_LOSS_GRACE_MS
+                        )
+                    ) {
+                        stopCommitmentForAccessibilityLoss()
+                        return
+                    }
+                    val graceRemaining = (ACCESSIBILITY_LOSS_GRACE_MS - unavailableFor).coerceAtLeast(1L)
+                    handler.postDelayed(this, minOf(ACCESSIBILITY_HEALTH_CHECK_INTERVAL_MS, graceRemaining))
+                    return
+                }
+            }
+            accessibilityUnavailableSinceElapsed = -1L
+
             val sessionStartedAt = prefs.getLong("session_start_at", 0L)
             val warningPhase = "${sessionStartedAt}:${prefs.getInt("pomodoro_current_round", 1)}:${prefs.getBoolean("pomodoro_is_break", false)}"
             val lastWarningPhase = prefs.getString(KEY_LAST_WARNING_PHASE, null)
@@ -73,7 +100,12 @@ class FocusSessionService : Service() {
                     .notify(NOTIFICATION_ID, buildNotification(time))
             }
             // Refresh once per minute, or exactly at the end of this phase.
-            handler.postDelayed(this, minOf(remaining, NOTIFICATION_REFRESH_MS))
+            val nextCheck = if (isStrictSession()) {
+                ACCESSIBILITY_HEALTH_CHECK_INTERVAL_MS
+            } else {
+                NOTIFICATION_REFRESH_MS
+            }
+            handler.postDelayed(this, minOf(remaining, nextCheck))
         }
     }
 
@@ -167,6 +199,48 @@ class FocusSessionService : Service() {
         handler.removeCallbacks(tick)
         handler.post(tick)
         return START_STICKY
+    }
+
+    private fun stopCommitmentForAccessibilityLoss() {
+        handler.removeCallbacks(tick)
+        FocusStatsManager.finish(this, completed = false)
+        CommitmentUsageStore.reset(this)
+        prefs.edit()
+            .remove("session_start_at")
+            .remove(KEY_ACTIVE_SESSION_MODE)
+            .remove("strict_exit_unlock_at")
+            .putBoolean("session_mute_blocked_notifications", false)
+            .apply()
+        SessionClock.clear(this)
+
+        getSystemService(NotificationManager::class.java).notify(
+            ACCESSIBILITY_LOST_NOTIFICATION_ID,
+            buildCommitmentAccessibilityLostNotification()
+        )
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun buildCommitmentAccessibilityLostNotification(): Notification {
+        val open = Intent(this, MainActivity::class.java)
+        val pending = PendingIntent.getActivity(
+            this,
+            3,
+            open,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            Notification.Builder(this)
+        }
+        return builder
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("توقف وضع الالتزام")
+            .setContentText("انقطعت خدمة حظر التطبيقات؛ أوقف FocusGate الجلسة حتى لا تستمر دون حماية.")
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
     }
 
     private fun buildCompletionNotification(): Notification {
@@ -281,6 +355,9 @@ class FocusSessionService : Service() {
         private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
         private const val KEY_BLOCK_WEBSITES_ENABLED = "block_websites_in_session"
         private const val NOTIFICATION_REFRESH_MS = 60_000L
+        private const val ACCESSIBILITY_HEALTH_CHECK_INTERVAL_MS = 2_000L
+        private const val ACCESSIBILITY_LOSS_GRACE_MS = 6_000L
+        private const val ACCESSIBILITY_LOST_NOTIFICATION_ID = 4110
         private const val KEY_LAST_WARNING_PHASE = "last_warning_phase"
     }
 }

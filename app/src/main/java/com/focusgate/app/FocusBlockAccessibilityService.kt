@@ -342,9 +342,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
-        handler.removeCallbacks(commitmentUsageTicker)
-        // No spoken or audible feedback is produced by this service.
+        // Android interrupts Accessibility feedback here; this does not mean
+        // the service has disconnected. Keep foreground-time accounting alive.
+        // A real disconnect is handled by onDestroy().
     }
 
     override fun onDestroy() {

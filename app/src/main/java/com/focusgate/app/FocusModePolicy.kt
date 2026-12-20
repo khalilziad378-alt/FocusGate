@@ -23,6 +23,16 @@ internal object FocusModePolicy {
         }
     }
 
+    fun shouldAbortCommitmentSession(
+        sessionMode: String,
+        accessibilityReady: Boolean,
+        unavailableDurationMillis: Long,
+        gracePeriodMillis: Long
+    ): Boolean = sessionMode == MODE_COMMITMENT &&
+        !accessibilityReady &&
+        gracePeriodMillis >= 0L &&
+        unavailableDurationMillis >= gracePeriodMillis
+
     fun shouldUsePomodoro(
         sessionMode: String,
         pomodoroEnabled: Boolean,

@@ -41,7 +41,12 @@ class CommitmentHomeActivity : Activity() {
                 prefs.getInt(KEY_DURATION, 25) * 60
             ).coerceAtLeast(1) * 1000L
             timerRing.progress = (remaining.toFloat() / planned.toFloat()).coerceIn(0f, 1f)
-            phaseText.text = if (remaining > 0L) "الالتزام مستمر · حد زمني للتطبيقات المحددة" else "انتهى الوقت"
+            phaseText.text = when {
+                remaining <= 0L -> "انتهى الوقت"
+                !FocusServiceReadiness.isAccessibilityReady(this@CommitmentHomeActivity) ->
+                    "خدمة الحظر غير متصلة؛ ستتوقف الجلسة"
+                else -> "الالتزام مستمر · حد زمني للتطبيقات المحددة"
+            }
             handler.postDelayed(this, 1000L)
         }
     }

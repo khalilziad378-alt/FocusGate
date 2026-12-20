@@ -26,6 +26,30 @@ class FocusModePolicyTest {
     }
 
     @Test
+    fun commitmentSessionFailsClosedAfterAccessibilityGracePeriod() {
+        assertFalse(
+            FocusModePolicy.shouldAbortCommitmentSession(
+                FocusModePolicy.MODE_COMMITMENT, false, 5_999L, 6_000L
+            )
+        )
+        assertTrue(
+            FocusModePolicy.shouldAbortCommitmentSession(
+                FocusModePolicy.MODE_COMMITMENT, false, 6_000L, 6_000L
+            )
+        )
+        assertFalse(
+            FocusModePolicy.shouldAbortCommitmentSession(
+                FocusModePolicy.MODE_COMMITMENT, true, 20_000L, 6_000L
+            )
+        )
+        assertFalse(
+            FocusModePolicy.shouldAbortCommitmentSession(
+                FocusModePolicy.MODE_BLOCKING, false, 20_000L, 6_000L
+            )
+        )
+    }
+
+    @Test
     fun websiteAndNotificationReadinessAreExplicit() {
         assertTrue(FocusModePolicy.websitesReady(false, 0, false))
         assertFalse(FocusModePolicy.websitesReady(true, 0, true))
