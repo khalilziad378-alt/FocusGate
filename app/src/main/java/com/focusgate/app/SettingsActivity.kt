@@ -52,6 +52,17 @@ class SettingsActivity : Activity() {
         hasResumedOnce = true
     }
 
+
+    private fun appVersionLabel(): String {
+        val versionName = try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (_: Exception) {
+            null
+        }
+        return versionName?.let { "FocusGate · الإصدار $it" } ?: "FocusGate"
+    }
+
     private fun buildScreen() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -458,7 +469,7 @@ class SettingsActivity : Activity() {
         content.addView(section("الصلاحيات والخدمات"))
         val permissions = card()
         val accessibilityEnabled = isAccessibilityBlockingEnabled()
-        val accessibilityConnected = prefs.getBoolean("accessibility_service_connected", false)
+        val accessibilityConnected = FocusServiceReadiness.isAccessibilityConnected(this)
         permissions.addView(settingRow(
             "خدمة حظر التطبيقات",
             when {
@@ -469,7 +480,7 @@ class SettingsActivity : Activity() {
             if (accessibilityEnabled) "مراجعة الإذن" else "تفعيل الخدمة"
         ) { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) })
         permissions.addView(separator())
-        val vpnActive = prefs.getBoolean("site_vpn_active", false)
+        val vpnActive = FocusServiceReadiness.isVpnReady(this)
         permissions.addView(settingRow(
             "حظر المواقع",
             if (vpnActive) "اتصال VPN المحلي ظاهر كمفعّل."
@@ -524,7 +535,7 @@ class SettingsActivity : Activity() {
         content.addView(privacy)
 
         content.addView(TextView(this).apply {
-            text = "FocusGate · الإصدار 0.1.0"
+            text = appVersionLabel()
             textSize = 11f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
