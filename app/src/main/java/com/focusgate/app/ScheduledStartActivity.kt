@@ -627,7 +627,8 @@ class ScheduledStartActivity : Activity() {
             return
         }
 
-        if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
+        // Do not let a stale wall-clock mirror block a scheduled start.
+        if (SessionClock.isActive(this)) {
             Toast.makeText(this, "هناك جلسة أخرى نشطة بالفعل.", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -728,7 +729,6 @@ class ScheduledStartActivity : Activity() {
         private const val MODE_STUDY = "study"
         private const val MODE_BLOCKING = "determined"
         private const val MODE_STRICT = "strict"
-        private const val KEY_END_AT = "session_end_at"
         private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
         private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"
