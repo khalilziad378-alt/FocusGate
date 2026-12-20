@@ -297,17 +297,24 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         // A scheduled profile never silently replaces a genuinely active session.
         // A stale positive wall-clock value must not suppress a scheduled start.
         if (SessionClock.isActive(context)) return true
-        if (prefs.getLong("session_end_at", 0L) > 0L) {
-            // The clock says this is not a live session, so close persisted
-            // statistics before clearing stale metadata and starting anew.
+        val previousActiveMode = prefs.getString("active_session_mode", null)
+        val hasPersistedSession =
+            prefs.getLong("session_start_at", 0L) > 0L ||
+            prefs.getLong("session_end_at", 0L) > 0L ||
+            previousActiveMode != null
+        if (hasPersistedSession) {
+            // A cleared or expired deadline does not prove that every other
+            // session marker was cleaned. Close orphaned state before replacing it.
             FocusStatsManager.finish(context, completed = false)
-            if (prefs.getString("active_session_mode", null) == "strict") {
+            if (previousActiveMode == "strict") {
                 CommitmentUsageStore.reset(context)
             }
             prefs.edit()
                 .remove("session_start_at")
                 .remove("active_session_mode")
                 .remove("strict_exit_unlock_at")
+                .putBoolean("session_mute_blocked_notifications", false)
+                .putBoolean("pomodoro_enabled", false)
                 .apply()
             SessionClock.clear(context)
         }
