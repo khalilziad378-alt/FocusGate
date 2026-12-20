@@ -48,10 +48,18 @@ class CommitmentUsageStoreInstrumentedTest {
         CommitmentUsageStore.addUsage(isolatedContext, "com.example.reader", 30_000L)
         CommitmentUsageStore.addUsage(isolatedContext, "com.example.notes", 45_000L)
 
+        testPreferences.edit()
+            .putBoolean(FocusServiceReadiness.KEY_COMMITMENT_ACCESSIBILITY_LOST, true)
+            .commit()
+
         CommitmentUsageStore.reset(isolatedContext)
 
         assertEquals(0L, CommitmentUsageStore.usedMillis(isolatedContext, "com.example.reader"))
         assertEquals(0L, CommitmentUsageStore.usedMillis(isolatedContext, "com.example.notes"))
+        assertEquals(
+            false,
+            testPreferences.getBoolean(FocusServiceReadiness.KEY_COMMITMENT_ACCESSIBILITY_LOST, false)
+        )
     }
 
     private companion object {

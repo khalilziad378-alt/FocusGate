@@ -77,7 +77,10 @@ internal object CommitmentUsageStore {
 
     fun reset(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().remove(KEY_USAGE_JSON).apply()
+            .edit()
+            .remove(KEY_USAGE_JSON)
+            .putBoolean(FocusServiceReadiness.KEY_COMMITMENT_ACCESSIBILITY_LOST, false)
+            .apply()
     }
 
     private fun readUsage(raw: String?): JSONObject = try {

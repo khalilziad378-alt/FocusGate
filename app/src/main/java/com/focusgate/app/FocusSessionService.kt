@@ -53,7 +53,9 @@ class FocusSessionService : Service() {
                 return
             }
             if (isStrictSession()) {
-                val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(this@FocusSessionService)
+                val accessibilityReady =
+                    FocusServiceReadiness.isAccessibilityReady(this@FocusSessionService) &&
+                        !prefs.getBoolean(FocusServiceReadiness.KEY_COMMITMENT_ACCESSIBILITY_LOST, false)
                 if (!accessibilityReady) {
                     val nowElapsed = SystemClock.elapsedRealtime()
                     if (accessibilityUnavailableSinceElapsed < 0L) {

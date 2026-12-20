@@ -20,6 +20,7 @@ object FocusServiceReadiness {
     const val HEARTBEAT_MAX_AGE_MS = 6_000L
     private const val PREFS_NAME = "focusgate_settings"
     private const val KEY_ACCESSIBILITY_CONNECTED = "accessibility_service_connected"
+    internal const val KEY_COMMITMENT_ACCESSIBILITY_LOST = "commitment_accessibility_lost_during_session"
     private const val KEY_VPN_ACTIVE = "site_vpn_active"
 
     @Volatile private var accessibilityConnectionActive = false
@@ -61,11 +62,23 @@ object FocusServiceReadiness {
     }
 
     fun markAccessibilityConnected(context: Context) {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val wasPreviouslyConnected = prefs.getBoolean(KEY_ACCESSIBILITY_CONNECTED, false)
+        val commitmentSessionActive =
+            prefs.getString("active_session_mode", null) == FocusModePolicy.MODE_COMMITMENT &&
+                SessionClock.isActive(app)
+
         accessibilityConnectionActive = true
         accessibilityHeartbeatElapsed = SystemClock.uptimeMillis()
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_ACCESSIBILITY_CONNECTED, true)
-            .apply()
+        val editor = prefs.edit().putBoolean(KEY_ACCESSIBILITY_CONNECTED, true)
+        // A persisted connected state with a fresh process means the service
+        // disappeared without a lifecycle callback. Do not let a reconnect
+        // silently resume a Commitment session whose usage was not observed.
+        if (wasPreviouslyConnected && commitmentSessionActive) {
+            editor.putBoolean(KEY_COMMITMENT_ACCESSIBILITY_LOST, true)
+        }
+        editor.apply()
     }
 
     fun refreshAccessibilityHeartbeat(context: Context) {
@@ -76,9 +89,16 @@ object FocusServiceReadiness {
     fun markAccessibilityDisconnected(context: Context) {
         accessibilityConnectionActive = false
         accessibilityHeartbeatElapsed = 0L
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_ACCESSIBILITY_CONNECTED, false)
-            .apply()
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit().putBoolean(KEY_ACCESSIBILITY_CONNECTED, false)
+        if (
+            prefs.getString("active_session_mode", null) == FocusModePolicy.MODE_COMMITMENT &&
+            SessionClock.isActive(app)
+        ) {
+            editor.putBoolean(KEY_COMMITMENT_ACCESSIBILITY_LOST, true)
+        }
+        editor.apply()
     }
 
     fun markVpnStarting(context: Context) {
