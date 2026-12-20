@@ -41,10 +41,11 @@
 ## Validation status
 
 - Static review: completed for the original scope; boot cleanup, global-pause cleanup, and scheduled-start cleanup received follow-up source hardening changes on `cf76da297924bb3a611535cc2f6709033b2258d1`, `6609bcc4941330fec78983fc8515d3dab8c9a41e`, and `9d432221330df9c3fd317d1252f6b8a4ff733e9f`.
-- JVM tests: present in the branch; not executed in this environment.
-- Android instrumentation tests: present in the branch; not executed in this environment.
-- GitHub Actions: no workflow run was reported for the reviewed head.
-- Device validation: outstanding, including API 29 and API 35, reboot, force-stop, permission revocation, VPN worker termination, and service reconnect.
+- JVM tests: present in the branch; no separate JVM test task result is claimed from the recorded workflow runs.
+- Android instrumentation tests: GitHub Actions run `50598013094` completed successfully on baseline commit `f30e7e1fac22f7e79fa60597d322a4f7b3d32a32`; both API 29 and API 35 emulator jobs passed.
+- Build and lint: GitHub Actions run `50598013096` completed successfully on the same baseline commit. The `build-debug` job passed debug APK build, debug/release lint, Kotlin metadata/R8 verification, and checks that unsigned release APK/AAB outputs are rejected.
+- Follow-up scheduled-start guard fix: commit `719421ce7931fdbc9970ed4015e8e75980230d60` replaces the remaining wall-clock deadline check in `ScheduledStartActivity` with `SessionClock.isActive`; CI for this newer head must complete before treating that change as validated.
+- Device validation: outstanding, including API 29 and API 35 physical devices, reboot, force-stop, permission revocation, VPN worker termination, and service reconnect.
 
 ## Merge recommendation
 
