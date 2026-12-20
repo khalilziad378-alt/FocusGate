@@ -327,7 +327,6 @@ class CommitmentHomeActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val KEY_END_AT = "session_end_at"
         private const val KEY_ACTIVE_MODE = "active_session_mode"
         private const val KEY_MODE = "focus_mode"
         private const val MODE_STUDY = "study"
