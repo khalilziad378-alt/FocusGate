@@ -256,8 +256,10 @@ class WebsiteBlockerActivity : Activity() {
         val domains = getDomains().toMutableSet()
         domains.remove(domain)
         prefs.edit().putStringSet(KEY_BLOCKED_DOMAINS, domains).apply()
-        if (domains.isEmpty() && FocusServiceReadiness.isVpnReady(this)) {
-            startService(Intent(this, VpnDnsBlockService::class.java).setAction(VpnDnsBlockService.ACTION_STOP))
+        if (domains.isEmpty()) {
+            // Stop a stale or disconnected VPN service as well as a ready one.
+            // Readiness is an enforcement signal, not a lifecycle ownership flag.
+            stopService(Intent(this, VpnDnsBlockService::class.java))
             statusLabel.postDelayed({ refreshList() }, 350)
         } else {
             refreshList()
