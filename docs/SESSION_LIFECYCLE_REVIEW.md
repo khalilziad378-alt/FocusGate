@@ -1,7 +1,7 @@
 # FocusGate Session Lifecycle Review
 
 **Branch:** `fix/session-clock-stop-race`  
-**Reviewed head:** `ef9a00d89c960133cd8c709c9bf3da4e968f8568`  
+**Reviewed baseline:** `bcd446c1723677e1f111f5b3a1e986e6da99afc7`  
 **Review type:** Static source review only  
 **Date:** 2026-12-20
 
@@ -31,13 +31,14 @@
 
 - Android force-stop is an OS-level stop. FocusGate cannot promise to restart its services or enforce blocking until the user launches it again. This is a platform constraint, not something a receiver can reliably bypass.
 - Reboot, force-stop, OEM background restrictions, service revocation, and VPN failure still require device-level validation. Static review cannot prove vendor-specific lifecycle behavior.
-- The boot receiver clears session metadata and deadlines but does not explicitly clear the Commitment usage JSON. The next strict session resets that store before starting; verify that stale usage is not surfaced in any inactive-session UI.
+- Follow-up hardening on `cf76da297924bb3a611535cc2f6709033b2258d1` updates boot cleanup to detect interrupted sessions from the session-start marker or active-mode marker even when the wall-clock deadline is already absent. It closes any remaining stats marker, clears session metadata, and resets Commitment usage only when the interrupted active mode was strict.
+- The next strict session also resets the usage store before starting. The boot cleanup change has not yet been exercised by an Android instrumentation test or on-device reboot.
 - The VPN heartbeat confirms that the TUN worker is alive, not that every DNS packet path or encrypted-DNS bypass is blocked. The implementation itself documents that the known resolver endpoint list is not exhaustive.
 - Accessibility readiness is process-local and intentionally fails closed after process death. The UI must continue to communicate unavailable blocking rather than implying protection is active.
 
 ## Validation status
 
-- Static review: completed for the scope above.
+- Static review: completed for the original scope; boot cleanup received a follow-up source hardening change on `cf76da297924bb3a611535cc2f6709033b2258d1`.
 - JVM tests: present in the branch; not executed in this environment.
 - Android instrumentation tests: present in the branch; not executed in this environment.
 - GitHub Actions: no workflow run was reported for the reviewed head.
