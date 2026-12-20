@@ -1,7 +1,9 @@
 package com.focusgate.app
 
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
+import android.os.Build
 import android.content.ComponentName
 import android.content.Context
 import android.net.VpnService
@@ -64,11 +66,21 @@ object FocusServiceReadiness {
             vpnActive &&
             isHeartbeatFresh(vpnHeartbeatElapsed, SystemClock.elapsedRealtime())
 
+    fun isNotificationListenerSupported(context: Context): Boolean {
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return false
+        return FocusModePolicy.notificationListenerPlatformSupported(
+            Build.VERSION.SDK_INT,
+            activityManager.isLowRamDevice
+        )
+    }
+
     fun isNotificationListenerAccessGranted(context: Context): Boolean =
-        context.getSystemService(NotificationManager::class.java)
-            .isNotificationListenerAccessGranted(
-                ComponentName(context, FocusGateNotificationListenerService::class.java)
-            )
+        isNotificationListenerSupported(context) &&
+            context.getSystemService(NotificationManager::class.java)
+                .isNotificationListenerAccessGranted(
+                    ComponentName(context, FocusGateNotificationListenerService::class.java)
+                )
 
     fun isNotificationListenerConnected(): Boolean =
         isConnectionHeartbeatReady(
@@ -79,6 +91,7 @@ object FocusServiceReadiness {
 
     fun isNotificationListenerReady(context: Context): Boolean =
         FocusRuntimeManager.isEnabled(context) &&
+            isNotificationListenerSupported(context) &&
             isNotificationListenerAccessGranted(context) &&
             isNotificationListenerConnected()
 

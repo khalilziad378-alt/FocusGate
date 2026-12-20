@@ -198,8 +198,10 @@ class ScheduledStartActivity : Activity() {
         if (item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled) {
             val ready = FocusServiceReadiness.isNotificationListenerReady(this)
             val hasAccess = hasNotificationListenerAccess()
+            val supported = FocusServiceReadiness.isNotificationListenerSupported(this)
             permissions.addView(TextView(this).apply {
                 text = when {
+                    !supported -> "تأجيل الإشعارات: غير مدعوم على جهاز منخفض الذاكرة بهذا الإصدار."
                     ready -> "تأجيل الإشعارات: الخدمة متصلة."
                     !hasAccess -> "تأجيل الإشعارات: يحتاج إذن الوصول."
                     else -> "تأجيل الإشعارات: الإذن ممنوح لكن الخدمة غير متصلة."
@@ -333,6 +335,10 @@ class ScheduledStartActivity : Activity() {
             requestVpnIfNeeded()
             return
         }
+        if (!FocusServiceReadiness.isNotificationListenerSupported(this)) {
+            showNotificationFallbackDialog()
+            return
+        }
         if (FocusServiceReadiness.isNotificationListenerReady(this)) {
             requestVpnIfNeeded()
             return
@@ -410,10 +416,13 @@ class ScheduledStartActivity : Activity() {
     }
 
     private fun showNotificationFallbackDialog() {
-        val message = if (!hasNotificationListenerAccess()) {
-            "لم يتم منح إذن الوصول إلى الإشعارات. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد."
-        } else {
-            "الإذن ممنوح، لكن خدمة تأجيل الإشعارات لم تتصل خلال المهلة. يمكنك إعادة تفعيلها من إعدادات Android، أو متابعة الجلسة دون هذه الميزة."
+        val message = when {
+            !FocusServiceReadiness.isNotificationListenerSupported(this) ->
+                "يصنّف Android هذا الجهاز منخفض الذاكرة، ولا يتيح ربط Notification Listener على Android 10. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد."
+            !hasNotificationListenerAccess() ->
+                "لم يتم منح إذن الوصول إلى الإشعارات. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد."
+            else ->
+                "الإذن ممنوح، لكن خدمة تأجيل الإشعارات لم تتصل خلال المهلة. يمكنك إعادة تفعيلها من إعدادات Android، أو متابعة الجلسة دون هذه الميزة."
         }
         AlertDialog.Builder(this)
             .setTitle("تأجيل الإشعارات غير متاح")
@@ -422,13 +431,17 @@ class ScheduledStartActivity : Activity() {
                 continuingWithoutNotifications = true
                 requestVpnIfNeeded()
             }
-            .setNeutralButton("فتح إعدادات الإشعارات") { _, _ ->
-                checkingNotificationSettings = true
-                try {
-                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                } catch (_: Exception) {
-                    checkingNotificationSettings = false
-                    finish()
+            .apply {
+                if (FocusServiceReadiness.isNotificationListenerSupported(this@ScheduledStartActivity)) {
+                    setNeutralButton("فتح إعدادات الإشعارات") { _, _ ->
+                        checkingNotificationSettings = true
+                        try {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        } catch (_: Exception) {
+                            checkingNotificationSettings = false
+                            finish()
+                        }
+                    }
                 }
             }
             .setNegativeButton("إلغاء") { _, _ -> finish() }

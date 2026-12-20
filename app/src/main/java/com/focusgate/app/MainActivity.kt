@@ -753,7 +753,13 @@ class MainActivity : Activity() {
                     ).show()
                 } else if (checked && !FocusServiceReadiness.isNotificationListenerReady(this@MainActivity)) {
                     blockNotificationsSwitch.isChecked = false
-                    if (!hasNotificationListenerAccess()) {
+                    if (!FocusServiceReadiness.isNotificationListenerSupported(this@MainActivity)) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Android لا يدعم تأجيل الإشعارات على الأجهزة المصنفة منخفضة الذاكرة في هذا الإصدار.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else if (!hasNotificationListenerAccess()) {
                         Toast.makeText(
                             this@MainActivity,
                             "امنح إذن الوصول إلى الإشعارات أولاً، ثم فعّل الخيار.",
@@ -1064,6 +1070,8 @@ appsCardView.addView(appsCountLabel)
         pieces.add(
             when {
                 !notificationFilterRequested -> "الإشعارات: متوقفة"
+                !FocusServiceReadiness.isNotificationListenerSupported(this) ->
+                    "الإشعارات: غير مدعومة على جهاز منخفض الذاكرة"
                 notificationFilterReady -> "الإشعارات: جاهزة"
                 !hasNotificationListenerAccess() -> "الإشعارات: إذن الوصول غير متاح"
                 else -> "الإشعارات: الخدمة غير متصلة"
@@ -1597,20 +1605,32 @@ appsCardView.addView(appsCountLabel)
             !FocusServiceReadiness.isNotificationListenerReady(this)
         ) {
             val permissionGranted = hasNotificationListenerAccess()
+            val platformSupported = FocusServiceReadiness.isNotificationListenerSupported(this)
             AlertDialog.Builder(this)
-                .setTitle(if (permissionGranted) "خدمة تأجيل الإشعارات غير متصلة" else "إذن الإشعارات مطلوب")
-                .setMessage(
-                    if (permissionGranted) {
-                        "إذن الوصول ممنوح، لكن خدمة FocusGate لم تؤكد اتصالها. أعد تفعيلها من إعدادات الإشعارات ثم ارجع."
-                    } else {
-                        "فعّل إذن الوصول إلى الإشعارات من Android ثم ارجع لتشغيل جلسة الحظر."
+                .setTitle(
+                    when {
+                        !platformSupported -> "ميزة تأجيل الإشعارات غير مدعومة"
+                        permissionGranted -> "خدمة تأجيل الإشعارات غير متصلة"
+                        else -> "إذن الإشعارات مطلوب"
                     }
                 )
-                .setPositiveButton("فتح الإعدادات") { _, _ ->
-                    try {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    } catch (_: Exception) {
-                        Toast.makeText(this, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                .setMessage(
+                    when {
+                        !platformSupported ->
+                            "يصنّف Android هذا الجهاز منخفض الذاكرة، ولا يتيح ربط Notification Listener على Android 10. أوقف خيار تأجيل الإشعارات ثم أعد بدء الجلسة."
+                        permissionGranted ->
+                            "إذن الوصول ممنوح، لكن خدمة FocusGate لم تؤكد اتصالها. أعد تفعيلها من إعدادات الإشعارات ثم ارجع."
+                        else ->
+                            "فعّل إذن الوصول إلى الإشعارات من Android ثم ارجع لتشغيل جلسة الحظر."
+                    }
+                )
+                .setPositiveButton(if (platformSupported) "فتح الإعدادات" else "حسنًا") { _, _ ->
+                    if (platformSupported) {
+                        try {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
                 .setNegativeButton("إلغاء", null)

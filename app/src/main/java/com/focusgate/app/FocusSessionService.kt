@@ -323,7 +323,13 @@ class FocusSessionService : Service() {
         if (prefs.getBoolean("session_mute_blocked_notifications", false) &&
             !FocusServiceReadiness.isNotificationListenerReady(this)
         ) {
-            warnings.add("تأجيل إشعارات التطبيقات غير متصل")
+            warnings.add(
+                if (!FocusServiceReadiness.isNotificationListenerSupported(this)) {
+                    "تأجيل إشعارات التطبيقات غير مدعوم على هذا الجهاز"
+                } else {
+                    "تأجيل إشعارات التطبيقات غير متصل"
+                }
+            )
         }
         val blockedDomains = prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()
         val websitesRequired = mode == MODE_BLOCKING &&

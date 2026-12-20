@@ -63,6 +63,15 @@ internal object FocusModePolicy {
     fun canAutoStartScheduledProfile(sessionAlreadyActive: Boolean): Boolean =
         !sessionAlreadyActive
 
+    /**
+     * Android 10 and below cannot bind NotificationListenerService on devices
+     * that the system explicitly classifies as low-RAM. The app minimum is 29.
+     */
+    fun notificationListenerPlatformSupported(
+        sdkInt: Int,
+        lowRamDevice: Boolean
+    ): Boolean = sdkInt > 29 || !lowRamDevice
+
     fun notificationChannelReady(
         permissionGranted: Boolean,
         appNotificationsEnabled: Boolean,

@@ -63,6 +63,13 @@ class FocusModePolicyTest {
     }
 
     @Test
+    fun notificationListenerPlatformSupportFollowsAndroidQLowRamLimit() {
+        assertFalse(FocusModePolicy.notificationListenerPlatformSupported(29, true))
+        assertTrue(FocusModePolicy.notificationListenerPlatformSupported(29, false))
+        assertTrue(FocusModePolicy.notificationListenerPlatformSupported(30, true))
+    }
+
+    @Test
     fun scheduledStartIsDeferredWhenAnotherSessionIsActive() {
         assertTrue(FocusModePolicy.canAutoStartScheduledProfile(sessionAlreadyActive = false))
         assertFalse(FocusModePolicy.canAutoStartScheduledProfile(sessionAlreadyActive = true))
