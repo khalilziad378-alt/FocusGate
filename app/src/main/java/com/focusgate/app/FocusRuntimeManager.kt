@@ -25,13 +25,19 @@ object FocusRuntimeManager {
         app.sendBroadcast(Intent(FocusBlockAccessibilityService.ACTION_REFRESH_USAGE_LIMITS).setPackage(app.packageName))
 
         if (!enabled) {
-            if (prefs.getLong("session_end_at", 0L) > 0L) {
-                FocusStatsManager.finish(app, completed = false)
-            }
             val activeMode = prefs.getString(
                 "active_session_mode",
                 prefs.getString("focus_mode", "study")
             )
+            // A partial stop can leave the statistics start marker or active-mode
+            // marker even after the wall-clock deadline has already been cleared.
+            val hasPersistedSession =
+                prefs.getLong("session_start_at", 0L) > 0L ||
+                prefs.getLong("session_end_at", 0L) > 0L ||
+                prefs.getString("active_session_mode", null) != null
+            if (hasPersistedSession) {
+                FocusStatsManager.finish(app, completed = false)
+            }
             if (activeMode == "strict") CommitmentUsageStore.reset(app)
             prefs.edit()
                 .remove("session_start_at")
