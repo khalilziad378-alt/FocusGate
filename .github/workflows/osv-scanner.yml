@@ -1,0 +1,89 @@
+name: FocusGate dependency vulnerability scan
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+      - feature/focus-modes-product-spec
+  schedule:
+    - cron: "41 3 * * 1"
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  prepare-lockfiles:
+    name: Resolve and lock Gradle dependencies
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.7.0"
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android sdkmanager was not found."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platforms;android-35" "build-tools;36.0.0"
+
+      - name: Resolve root, buildscript, app, and test dependencies
+        run: |
+          gradle --no-daemon dependencies --write-locks
+          gradle --no-daemon buildEnvironment --write-locks
+          gradle --no-daemon :app:dependencies --write-locks
+
+      - name: Verify lockfiles were generated
+        run: |
+          test -s buildscript-gradle.lockfile
+          test -s app/gradle.lockfile
+          echo "Generated dependency lockfiles:"
+          find . -type f \( -name "gradle.lockfile" -o -name "buildscript-gradle.lockfile" \) -print
+
+      - name: Upload Gradle lockfiles
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: focusgate-gradle-lockfiles
+          path: |
+            buildscript-gradle.lockfile
+            app/gradle.lockfile
+          if-no-files-found: error
+          retention-days: 2
+
+  osv-scan:
+    name: Scan resolved dependencies with OSV
+    needs: prepare-lockfiles
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+    with:
+      download-artifact: focusgate-gradle-lockfiles
+      scan-args: |-
+        --lockfile=./buildscript-gradle.lockfile
+        --lockfile=./app/gradle.lockfile
+      fail-on-vuln: true

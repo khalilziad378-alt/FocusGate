@@ -1,0 +1,4 @@
+<resources>
+    <string name="focus_block_accessibility_label">حظر التطبيقات أثناء جلسة التركيز</string>
+    <string name="focus_block_accessibility_description">يراقب FocusGate اسم التطبيق الظاهر في المقدمة أثناء جلسة تركيز نشطة فقط، لإرجاع التطبيقات غير المسموح بها إلى الشاشة الرئيسية. لا يقرأ نصوص الشاشة أو محتواها أو كلمات المرور.</string>
+</resources>

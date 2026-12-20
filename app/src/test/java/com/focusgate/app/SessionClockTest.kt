@@ -1,0 +1,134 @@
+package com.focusgate.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SessionClockTest {
+    @Test
+    fun unknownCurrentBootDoesNotFallBackWhenSavedBootWasKnown() {
+        assertFalse(SessionClockMath.shouldUseWallClockFallback(900_000L, 5))
+        assertEquals(0L, SessionClockMath.remainingMillis(900_000L, 10_000L, 5, -1))
+    }
+
+    @Test
+    fun legacySessionOrUnavailableBootAtCreationCanUseWallClockFallback() {
+        assertTrue(SessionClockMath.shouldUseWallClockFallback(0L, 5))
+        assertTrue(SessionClockMath.shouldUseWallClockFallback(900_000L, -1))
+    }
+
+    @Test
+    fun wallClockMirrorSkipsSubSecondJitter() {
+        assertFalse(SessionClockMath.shouldUpdateWallClockMirror(100_000L, 100_999L))
+        assertFalse(SessionClockMath.shouldUpdateWallClockMirror(100_000L, 99_001L))
+    }
+
+    @Test
+    fun wallClockMirrorUpdatesAfterMeaningfulDrift() {
+        assertTrue(SessionClockMath.shouldUpdateWallClockMirror(100_000L, 101_000L))
+        assertTrue(SessionClockMath.shouldUpdateWallClockMirror(100_000L, 99_000L))
+    }
+
+    @Test
+    fun remainingTimeUsesElapsedClockInsteadOfWallClock() {
+        assertEquals(
+            45_000L,
+            SessionClockMath.remainingMillis(
+                deadlineElapsed = 90_000L,
+                nowElapsed = 45_000L,
+                savedBootCount = 12,
+                currentBootCount = 12
+            )
+        )
+    }
+
+    @Test
+    fun expiredDeadlineNeverReturnsNegativeTime() {
+        assertEquals(
+            0L,
+            SessionClockMath.remainingMillis(
+                deadlineElapsed = 20_000L,
+                nowElapsed = 21_000L,
+                savedBootCount = 4,
+                currentBootCount = 4
+            )
+        )
+    }
+
+    @Test
+    fun rebootInvalidatesPersistedMonotonicDeadline() {
+        assertEquals(
+            0L,
+            SessionClockMath.remainingMillis(
+                deadlineElapsed = 900_000L,
+                nowElapsed = 10_000L,
+                savedBootCount = 7,
+                currentBootCount = 8
+            )
+        )
+    }
+
+    @Test
+    fun missingDeadlineIsInactive() {
+        assertEquals(
+            0L,
+            SessionClockMath.remainingMillis(
+                deadlineElapsed = 0L,
+                nowElapsed = 0L,
+                savedBootCount = 1,
+                currentBootCount = 1
+            )
+        )
+    }
+
+    @Test
+    fun clearedSessionIsNeverMirroredBackToWallClock() {
+        assertFalse(
+            SessionClockMath.shouldMirrorWallClock(
+                savedEndAt = 0L,
+                deadlineElapsed = 900_000L,
+                savedBootCount = 5,
+                currentBootCount = 5
+            )
+        )
+    }
+
+    @Test
+    fun liveSessionInSameBootIsMirrored() {
+        assertTrue(
+            SessionClockMath.shouldMirrorWallClock(
+                savedEndAt = 1_800_000_000_000L,
+                deadlineElapsed = 900_000L,
+                savedBootCount = 5,
+                currentBootCount = 5
+            )
+        )
+    }
+
+    @Test
+    fun rebootedOrLegacySessionIsNotMirrored() {
+        assertFalse(SessionClockMath.shouldMirrorWallClock(1_800_000_000_000L, 900_000L, 5, 6))
+        assertFalse(SessionClockMath.shouldMirrorWallClock(1_800_000_000_000L, 0L, 5, 5))
+        assertFalse(SessionClockMath.shouldMirrorWallClock(1_800_000_000_000L, 900_000L, -1, -1))
+    }
+
+    @Test
+    fun deadlineReachedExactlyNowHasNoTimeLeft() {
+        assertEquals(0L, SessionClockMath.remainingMillis(60_000L, 60_000L, 3, 3))
+    }
+
+    @Test
+    fun missingDeadlineMeansNoSession() {
+        assertEquals(0L, SessionClockMath.remainingMillis(0L, 1_000L, 3, 3))
+    }
+
+    @Test
+    fun newSessionDeadlineIsIndependentOfAnOlderOne() {
+        val oldDeadline = 10_000L
+        val newDeadline = 1_500_000L
+        val now = 20_000L
+        assertEquals(0L, SessionClockMath.remainingMillis(oldDeadline, now, 3, 3))
+        assertEquals(1_480_000L, SessionClockMath.remainingMillis(newDeadline, now, 3, 3))
+    }
+}
