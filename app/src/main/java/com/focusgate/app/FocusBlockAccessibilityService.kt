@@ -44,7 +44,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     private val commitmentUsageTicker = object : Runnable {
         override fun run() {
             val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            val activeEndAt = sessionPrefs.getLong(KEY_END_AT, 0L)
             val activeMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, MODE_STUDY) ?: MODE_STUDY
             if (activeMode != MODE_STRICT || SessionClock.remainingMillis(this@FocusBlockAccessibilityService) <= 0L) {
                 persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
@@ -168,7 +167,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         ) return
 
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
         val sessionRemaining = SessionClock.remainingMillis(this)
         val dailyLimitsEnabled = sessionPrefs.getBoolean("usage_limits_enabled", false)
         if (sessionRemaining <= 0L && !dailyLimitsEnabled) return
@@ -381,7 +379,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val PREFS_NAME = "focusgate_settings"
-        private const val KEY_END_AT = "session_end_at"
         private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_ALLOWED = "allowed_packages"
         private const val KEY_MODE = "focus_mode"
