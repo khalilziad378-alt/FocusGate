@@ -33,13 +33,14 @@
 - Reboot, force-stop, OEM background restrictions, service revocation, and VPN failure still require device-level validation. Static review cannot prove vendor-specific lifecycle behavior.
 - Follow-up hardening on `cf76da297924bb3a611535cc2f6709033b2258d1` updates boot cleanup to detect interrupted sessions from the session-start marker or active-mode marker even when the wall-clock deadline is already absent. It closes any remaining stats marker, clears session metadata, and resets Commitment usage only when the interrupted active mode was strict.
 - Follow-up hardening on `6609bcc4941330fec78983fc8515d3dab8c9a41e` applies the same persisted-session detection to global runtime pause, preventing an orphaned statistics start marker from being removed without first recording the interrupted session.
+- Follow-up hardening on `9d432221330df9c3fd317d1252f6b8a4ff733e9f` applies persisted-session detection to scheduled profile starts. This also resets stale Commitment usage when replacing an interrupted strict session even if its wall-clock deadline was already cleared.
 - The next strict session also resets the usage store before starting. The boot cleanup change has not yet been exercised by an Android instrumentation test or on-device reboot.
 - The VPN heartbeat confirms that the TUN worker is alive, not that every DNS packet path or encrypted-DNS bypass is blocked. The implementation itself documents that the known resolver endpoint list is not exhaustive.
 - Accessibility readiness is process-local and intentionally fails closed after process death. The UI must continue to communicate unavailable blocking rather than implying protection is active.
 
 ## Validation status
 
-- Static review: completed for the original scope; boot cleanup and global-pause cleanup received follow-up source hardening changes on `cf76da297924bb3a611535cc2f6709033b2258d1` and `6609bcc4941330fec78983fc8515d3dab8c9a41e`.
+- Static review: completed for the original scope; boot cleanup, global-pause cleanup, and scheduled-start cleanup received follow-up source hardening changes on `cf76da297924bb3a611535cc2f6709033b2258d1`, `6609bcc4941330fec78983fc8515d3dab8c9a41e`, and `9d432221330df9c3fd317d1252f6b8a4ff733e9f`.
 - JVM tests: present in the branch; not executed in this environment.
 - Android instrumentation tests: present in the branch; not executed in this environment.
 - GitHub Actions: no workflow run was reported for the reviewed head.
