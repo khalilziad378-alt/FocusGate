@@ -42,15 +42,37 @@
 - The VPN heartbeat confirms that the TUN worker is alive, not that every DNS packet path or encrypted-DNS bypass is blocked. The implementation itself documents that the known resolver endpoint list is not exhaustive.
 - Accessibility readiness is process-local and intentionally fails closed after process death. The UI must continue to communicate unavailable blocking rather than implying protection is active.
 
-## Validation status
+## Validation status — latest head
 
-- Static review: completed for the original scope; boot cleanup, global-pause cleanup, and scheduled-start cleanup received follow-up source hardening changes on `cf76da297924bb3a611535cc2f6709033b2258d1`, `6609bcc4941330fec78983fc8515d3dab8c9a41e`, and `9d432221330df9c3fd317d1252f6b8a4ff733e9f`.
-- JVM tests: present in the branch; no separate JVM test task result is claimed from the recorded workflow runs.
-- Android instrumentation tests: baseline run `50598013094` passed on API 29 and API 35 at commit `f30e7e1fac22f7e79fa60597d322a4f7b3d32a32`.
-- Build and lint: baseline run `50598013096` passed debug APK build, debug/release lint, Kotlin metadata/R8 verification, and unsigned Release APK/AAB rejection checks at the same baseline commit.
-- Latest head validated by GitHub Actions: `80110c3f1a84978a834df5cf68caef3d00707607`. Build/Lint and Release validation run `50603086827` completed successfully. Emulator instrumentation run `50603086811` completed successfully on API 29 and API 35. This includes the newly added `finishCountsAnInterruptedSessionOnlyOnce` instrumentation regression test. The baseline runs are historical and are not used as proof for the latest head.
-- Device validation: outstanding, including API 29 and API 35 physical devices, reboot, force-stop, permission revocation, VPN worker termination, and service reconnect.
+**Validated application head:** `770b29ccaf0ab7feb0ddfe05874d4f15bc185630`  
+**Date:** 2026-12-20
+
+- **JVM unit tests:** `testDebugUnitTest` completed successfully inside both emulator workflow jobs before instrumentation.
+- **Android instrumentation:** 42/42 tests passed on API 29 and 42/42 passed on API 35. Each matrix job reports 0 failures and 0 skipped tests.
+- **Build and lint:** Debug APK build, Debug/Release lint, Release R8 Kotlin metadata verification, and guards rejecting unsigned Release APK/AAB packaging all passed.
+- **CodeQL:** Java/Kotlin and GitHub Actions analysis completed successfully.
+- **OSV-Scanner:** dependency resolution and lockfile generation succeeded. The uploaded SARIF artifact was inspected directly: 0 rules and 0 results. This records the scanner's result for the resolved dependency set at this head; it is not a guarantee against unknown or unscanned vulnerabilities.
+- **CI run references:** Build `50661491513`; emulator tests `50661491312`; CodeQL `50661491354`; OSV `50661491739`.
+- **Device validation:** still outstanding. No test has yet been performed on the Infinix Smart 5 / XOS device.
+
+## Additional hardening completed on this review branch
+
+1. Commitment usage is checkpointed using elapsed time. A lost Accessibility connection is latched for the active Commitment session; a reconnect does not silently restore a session after an unobserved interval. The normal `onInterrupt()` callback is not treated as a disconnect.
+2. The Commitment foreground service fails closed after a bounded Accessibility outage, while an already expired timer is still completed normally rather than being reclassified as an interruption.
+3. Website-blocker readiness is based on a live VPN worker heartbeat, not a persisted active Boolean. Removing the final blocked domain stops a possibly stale service and clears the readiness marker.
+4. The DNS test requires evidence of a local blocked-counter increment in addition to an NXDOMAIN response, avoiding false success when the upstream resolver independently returns NXDOMAIN.
+5. Scheduled profile occurrences are not silently discarded when another session is active or notification delivery is unavailable. Missed reminders are persisted, synchronized, and consumed once. The session and reminder notification channels are checked independently.
+6. NotificationListener readiness now distinguishes permission granted from a live connection with a fresh heartbeat. Disconnect requests a system rebind, the session notification warns when the optional filter is unavailable, and scheduled starts wait briefly for an actual connection or offer a continuation without this optional feature.
+7. Android Q / low-RAM NotificationListener restrictions are detected using the system's `ActivityManager.isLowRamDevice()` classification. The app does not infer this device flag from RAM capacity alone.
+
+## Remaining device-level validation
+
+- On the Infinix Smart 5, record the result of `ActivityManager.isLowRamDevice()` and verify whether Android 10 permits NotificationListener binding on this OEM build.
+- Test Accessibility and NotificationListener disconnection/reconnection, including system settings revocation and app process recreation.
+- Test VPN TUN establishment, blocked and allowed DNS requests, DNS test counter evidence, network switching, VPN revocation, and known encrypted-DNS bypass limitations.
+- Test reboot, force-stop, battery/background restrictions, and scheduled alarm delivery under XOS.
+- Confirm the user-facing warning text accurately reflects each unavailable service.
 
 ## Merge recommendation
 
-Do not merge based on this static review alone. Run the JVM and instrumentation suites, resolve any failures, then perform the listed device lifecycle checks. No merge or release was performed as part of this review.
+Do not merge based only on emulator and CI results. The current branch remains a review candidate until the physical-device lifecycle and VPN checks above are completed. No PR merge or Release package was produced by this review.
