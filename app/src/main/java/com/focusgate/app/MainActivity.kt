@@ -742,7 +742,6 @@ class MainActivity : Activity() {
             setTextColor(primaryText)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) &&
-                FocusServiceReadiness.isNotificationListenerReady(this@MainActivity) &&
                 blockAppsSwitch.isChecked
             setOnCheckedChangeListener { _, checked ->
                 if (checked && !blockAppsSwitch.isChecked) {

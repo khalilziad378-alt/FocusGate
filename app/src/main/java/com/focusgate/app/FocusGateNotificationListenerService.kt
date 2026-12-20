@@ -85,7 +85,9 @@ class FocusGateNotificationListenerService : NotificationListenerService() {
         // still granted. Ask the system to bind it again; readiness remains false
         // until onListenerConnected is actually called.
         try {
-            requestRebind(ComponentName(this, FocusGateNotificationListenerService::class.java))
+            NotificationListenerService.requestRebind(
+                ComponentName(this, FocusGateNotificationListenerService::class.java)
+            )
         } catch (_: Exception) {
             // A disabled listener or system restriction may reject the rebind.
         }

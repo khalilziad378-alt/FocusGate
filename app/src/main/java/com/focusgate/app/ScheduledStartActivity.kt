@@ -422,6 +422,15 @@ class ScheduledStartActivity : Activity() {
                 continuingWithoutNotifications = true
                 requestVpnIfNeeded()
             }
+            .setNeutralButton("فتح إعدادات الإشعارات") { _, _ ->
+                checkingNotificationSettings = true
+                try {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                } catch (_: Exception) {
+                    checkingNotificationSettings = false
+                    finish()
+                }
+            }
             .setNegativeButton("إلغاء") { _, _ -> finish() }
             .setOnCancelListener { finish() }
             .show()
@@ -711,7 +720,8 @@ class ScheduledStartActivity : Activity() {
             .putBoolean(KEY_BLOCK_POMODORO_ENABLED, item.mode == MODE_BLOCKING && item.blockPomodoroEnabled)
             .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS,
                 item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled &&
-                    !continuingWithoutNotifications)
+                    !continuingWithoutNotifications &&
+                    FocusServiceReadiness.isNotificationListenerReady(this))
             .putBoolean(KEY_POMODORO_ENABLED, usePomodoro)
             .putInt(KEY_POMODORO_FOCUS, item.focusMinutes.coerceIn(1, 180))
             .putInt(KEY_POMODORO_BREAK, item.breakMinutes.coerceIn(1, 60))
