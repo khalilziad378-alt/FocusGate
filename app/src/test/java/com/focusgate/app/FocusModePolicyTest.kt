@@ -50,6 +50,12 @@ class FocusModePolicyTest {
     }
 
     @Test
+    fun scheduledStartIsDeferredWhenAnotherSessionIsActive() {
+        assertTrue(FocusModePolicy.canAutoStartScheduledProfile(sessionAlreadyActive = false))
+        assertFalse(FocusModePolicy.canAutoStartScheduledProfile(sessionAlreadyActive = true))
+    }
+
+    @Test
     fun scheduledStartRequiresVisibleReminderAndSessionChannels() {
         assertTrue(
             FocusModePolicy.notificationSurfacesReady(

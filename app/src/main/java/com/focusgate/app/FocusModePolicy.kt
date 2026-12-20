@@ -59,6 +59,9 @@ internal object FocusModePolicy {
      * foreground-session channel to remain visible to the user. A null channel
      * means Android has not created it yet, which is valid before first use.
      */
+    fun canAutoStartScheduledProfile(sessionAlreadyActive: Boolean): Boolean =
+        !sessionAlreadyActive
+
     fun notificationSurfacesReady(
         permissionGranted: Boolean,
         appNotificationsEnabled: Boolean,

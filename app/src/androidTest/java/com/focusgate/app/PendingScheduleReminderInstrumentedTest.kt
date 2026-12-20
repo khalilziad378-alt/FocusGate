@@ -11,6 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -73,6 +75,37 @@ class PendingScheduleReminderInstrumentedTest {
         assertEquals(
             listOf("ملف محذوف أو غير متاح"),
             FocusScheduleManager.consumeMissedReminderNames(isolatedContext)
+        )
+    }
+
+    @Test
+    fun concurrentMissedRemindersDoNotOverwriteEachOther() {
+        val first = JSONObject().put("id", "profile-1").put("name", "جلسة الكيمياء")
+        val second = JSONObject().put("id", "profile-2").put("name", "جلسة الفيزياء")
+        testPreferences.edit()
+            .putString("focus_profiles", JSONArray().put(first).put(second).toString())
+            .commit()
+
+        val gate = CountDownLatch(1)
+        val one = Thread {
+            gate.await()
+            FocusScheduleManager.recordMissedReminder(isolatedContext, "profile-1")
+        }
+        val two = Thread {
+            gate.await()
+            FocusScheduleManager.recordMissedReminder(isolatedContext, "profile-2")
+        }
+        one.start()
+        two.start()
+        gate.countDown()
+        one.join(TimeUnit.SECONDS.toMillis(3))
+        two.join(TimeUnit.SECONDS.toMillis(3))
+
+        assertTrue("First reminder writer should finish", !one.isAlive)
+        assertTrue("Second reminder writer should finish", !two.isAlive)
+        assertEquals(
+            setOf("جلسة الكيمياء", "جلسة الفيزياء"),
+            FocusScheduleManager.consumeMissedReminderNames(isolatedContext).toSet()
         )
     }
 

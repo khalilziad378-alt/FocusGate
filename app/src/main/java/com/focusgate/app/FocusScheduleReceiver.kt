@@ -24,6 +24,7 @@ object FocusScheduleManager {
      * Retains due profiles when Android cannot show a scheduled reminder.
      * The pending item is presented the next time the user opens FocusGate.
      */
+    @Synchronized
     fun recordMissedReminder(context: Context, profileId: String) {
         if (profileId.isBlank()) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -33,6 +34,7 @@ object FocusScheduleManager {
         prefs.edit().putStringSet(KEY_PENDING_REMINDER_IDS, pending).commit()
     }
 
+    @Synchronized
     fun consumeMissedReminderNames(context: Context): List<String> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val pending = prefs.getStringSet(KEY_PENDING_REMINDER_IDS, emptySet())?.toSet()
@@ -344,9 +346,11 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         // Defend against a pause racing the receiver's initial runtime check.
         if (!FocusRuntimeManager.isEnabled(context)) return false
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
-        // A scheduled profile never silently replaces a genuinely active session.
-        // A stale positive wall-clock value must not suppress a scheduled start.
-        if (SessionClock.isActive(context)) return true
+        // Never replace an active session. Return false so the caller posts
+        // a reminder instead of silently discarding this scheduled occurrence.
+        if (!FocusModePolicy.canAutoStartScheduledProfile(SessionClock.isActive(context))) {
+            return false
+        }
         val previousActiveMode = prefs.getString("active_session_mode", null)
         val hasPersistedSession =
             prefs.getLong("session_start_at", 0L) > 0L ||
