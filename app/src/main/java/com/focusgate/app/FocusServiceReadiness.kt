@@ -11,8 +11,10 @@ import android.provider.Settings
  * Centralized, fail-closed readiness checks for services required by a session.
  *
  * The heartbeat is deliberately process-local: services and activities run in the
- * same app process by default. Process death resets this state automatically, so a
- * persisted "connected" Boolean can never make a dead service look ready. Only
+ * same app process by default. Its age uses elapsedRealtime so device deep sleep
+ * is included; uptimeMillis would make a stale heartbeat look fresh after wake.
+ * Process death resets this state automatically, so a persisted "connected" Boolean
+ * can never make a dead service look ready. Only
  * lifecycle transitions are persisted; periodic heartbeats do not write to disk.
  */
 object FocusServiceReadiness {
@@ -42,7 +44,7 @@ object FocusServiceReadiness {
 
     fun isAccessibilityConnected(context: Context): Boolean =
         accessibilityConnectionActive &&
-            isHeartbeatFresh(accessibilityHeartbeatElapsed, SystemClock.uptimeMillis())
+            isHeartbeatFresh(accessibilityHeartbeatElapsed, SystemClock.elapsedRealtime())
 
     fun isAccessibilityReady(context: Context): Boolean =
         FocusRuntimeManager.isEnabled(context) &&
@@ -53,7 +55,7 @@ object FocusServiceReadiness {
         FocusRuntimeManager.isEnabled(context) &&
             VpnService.prepare(context) == null &&
             vpnActive &&
-            isHeartbeatFresh(vpnHeartbeatElapsed, SystemClock.uptimeMillis())
+            isHeartbeatFresh(vpnHeartbeatElapsed, SystemClock.elapsedRealtime())
 
     fun isDeviceAdminActive(context: Context): Boolean {
         val manager = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
@@ -70,7 +72,7 @@ object FocusServiceReadiness {
                 SessionClock.isActive(app)
 
         accessibilityConnectionActive = true
-        accessibilityHeartbeatElapsed = SystemClock.uptimeMillis()
+        accessibilityHeartbeatElapsed = SystemClock.elapsedRealtime()
         val editor = prefs.edit().putBoolean(KEY_ACCESSIBILITY_CONNECTED, true)
         // A persisted connected state with a fresh process means the service
         // disappeared without a lifecycle callback. Do not let a reconnect
@@ -83,7 +85,7 @@ object FocusServiceReadiness {
 
     fun refreshAccessibilityHeartbeat(context: Context) {
         if (!accessibilityConnectionActive) return
-        accessibilityHeartbeatElapsed = SystemClock.uptimeMillis()
+        accessibilityHeartbeatElapsed = SystemClock.elapsedRealtime()
     }
 
     fun markAccessibilityDisconnected(context: Context) {
@@ -111,7 +113,7 @@ object FocusServiceReadiness {
 
     fun markVpnActive(context: Context) {
         vpnActive = true
-        vpnHeartbeatElapsed = SystemClock.uptimeMillis()
+        vpnHeartbeatElapsed = SystemClock.elapsedRealtime()
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_VPN_ACTIVE, true)
             .apply()
@@ -119,7 +121,7 @@ object FocusServiceReadiness {
 
     fun refreshVpnHeartbeat(context: Context) {
         if (!vpnActive) return
-        vpnHeartbeatElapsed = SystemClock.uptimeMillis()
+        vpnHeartbeatElapsed = SystemClock.elapsedRealtime()
     }
 
     fun markVpnStopped(context: Context) {
