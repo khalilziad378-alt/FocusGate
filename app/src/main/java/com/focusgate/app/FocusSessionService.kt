@@ -27,31 +27,6 @@ class FocusSessionService : Service() {
                 stopSelf()
                 return
             }
-            if (remaining <= 0L) {
-                if (advancePomodoroPhase()) {
-                    lastNotificationMinute = -1L
-                    val seconds = SessionClock.remainingMillis(this@FocusSessionService) / 1000L
-                    val nextTime = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
-                    getSystemService(NotificationManager::class.java)
-                        .notify(NOTIFICATION_ID, buildNotification(nextTime))
-                    handler.postDelayed(this, 1_000L)
-                    return
-                }
-                FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
-                FocusStatsManager.finish(this@FocusSessionService, completed = true)
-                if (isStrictSession()) CommitmentUsageStore.reset(this@FocusSessionService)
-                prefs.edit()
-                    .remove("session_start_at")
-                    .remove(KEY_ACTIVE_SESSION_MODE)
-                    .remove("strict_exit_unlock_at")
-                    .apply()
-                val manager = getSystemService(NotificationManager::class.java)
-                manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                SessionClock.clear(this@FocusSessionService)
-                stopSelf()
-                return
-            }
             if (isStrictSession()) {
                 val accessibilityReady =
                     FocusServiceReadiness.isAccessibilityReady(this@FocusSessionService) &&
@@ -78,6 +53,31 @@ class FocusSessionService : Service() {
                 }
             }
             accessibilityUnavailableSinceElapsed = -1L
+            if (remaining <= 0L) {
+                if (advancePomodoroPhase()) {
+                    lastNotificationMinute = -1L
+                    val seconds = SessionClock.remainingMillis(this@FocusSessionService) / 1000L
+                    val nextTime = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
+                    getSystemService(NotificationManager::class.java)
+                        .notify(NOTIFICATION_ID, buildNotification(nextTime))
+                    handler.postDelayed(this, 1_000L)
+                    return
+                }
+                FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
+                FocusStatsManager.finish(this@FocusSessionService, completed = true)
+                if (isStrictSession()) CommitmentUsageStore.reset(this@FocusSessionService)
+                prefs.edit()
+                    .remove("session_start_at")
+                    .remove(KEY_ACTIVE_SESSION_MODE)
+                    .remove("strict_exit_unlock_at")
+                    .apply()
+                val manager = getSystemService(NotificationManager::class.java)
+                manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                SessionClock.clear(this@FocusSessionService)
+                stopSelf()
+                return
+            }
 
             val sessionStartedAt = prefs.getLong("session_start_at", 0L)
             val warningPhase = "${sessionStartedAt}:${prefs.getInt("pomodoro_current_round", 1)}:${prefs.getBoolean("pomodoro_is_break", false)}"
