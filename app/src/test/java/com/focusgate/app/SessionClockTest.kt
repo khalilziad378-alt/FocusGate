@@ -14,8 +14,13 @@ class SessionClockTest {
 
     @Test
     fun legacySessionOrUnavailableBootAtCreationCanUseWallClockFallback() {
-        assertTrue(SessionClockMath.shouldUseWallClockFallback(0L, 5))
+        assertTrue(SessionClockMath.shouldUseWallClockFallback(0L, -1))
         assertTrue(SessionClockMath.shouldUseWallClockFallback(900_000L, -1))
+    }
+
+    @Test
+    fun missingMonotonicDeadlineWithKnownBootFailsClosed() {
+        assertFalse(SessionClockMath.shouldUseWallClockFallback(0L, 5))
     }
 
     @Test
