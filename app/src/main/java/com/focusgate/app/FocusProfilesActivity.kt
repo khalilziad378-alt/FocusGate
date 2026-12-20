@@ -190,8 +190,8 @@ class FocusProfilesActivity : Activity() {
             val started = FocusProfileVpnController.startIfAlreadyAuthorized(this)
             Toast.makeText(
                 this,
-                if (started) "تم تفعيل الملف وتشغيل حظر المواقع."
-                else "تم تفعيل الملف، لكن تعذر تشغيل VPN. راجع شاشة حظر المواقع.",
+                if (started) "تم تفعيل الملف وأُرسل طلب تشغيل VPN. لم تُثبت جاهزية النفق بعد؛ تحقق من شاشة حظر المواقع."
+                else "تم تفعيل الملف، لكن تعذر إرسال طلب تشغيل VPN. راجع شاشة حظر المواقع.",
                 Toast.LENGTH_LONG
             ).show()
             finish()
@@ -208,7 +208,8 @@ class FocusProfilesActivity : Activity() {
             val started = FocusProfileVpnController.startIfAlreadyAuthorized(this)
             Toast.makeText(
                 this,
-                if (started) "تم تفعيل حظر المواقع." else "تعذر تشغيل حظر المواقع؛ راجع إعداداته.",
+                if (started) "تم منح إذن VPN وأُرسل طلب تشغيل النفق. تحقق من جاهزيته في شاشة حظر المواقع."
+                else "تعذر إرسال طلب تشغيل حظر المواقع؛ راجع إعداداته.",
                 Toast.LENGTH_LONG
             ).show()
         } else {
