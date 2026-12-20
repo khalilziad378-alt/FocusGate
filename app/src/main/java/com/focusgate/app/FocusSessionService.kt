@@ -27,7 +27,7 @@ class FocusSessionService : Service() {
                 stopSelf()
                 return
             }
-            if (isStrictSession()) {
+            if (remaining > 0L && isStrictSession()) {
                 val accessibilityReady =
                     FocusServiceReadiness.isAccessibilityReady(this@FocusSessionService) &&
                         !prefs.getBoolean(FocusServiceReadiness.KEY_COMMITMENT_ACCESSIBILITY_LOST, false)
@@ -39,6 +39,7 @@ class FocusSessionService : Service() {
                     val unavailableFor = (nowElapsed - accessibilityUnavailableSinceElapsed).coerceAtLeast(0L)
                     if (FocusModePolicy.shouldAbortCommitmentSession(
                             sessionMode = MODE_STRICT,
+                            sessionRemainingMillis = remaining,
                             accessibilityReady = false,
                             unavailableDurationMillis = unavailableFor,
                             gracePeriodMillis = ACCESSIBILITY_LOSS_GRACE_MS

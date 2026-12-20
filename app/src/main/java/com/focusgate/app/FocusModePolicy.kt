@@ -25,10 +25,12 @@ internal object FocusModePolicy {
 
     fun shouldAbortCommitmentSession(
         sessionMode: String,
+        sessionRemainingMillis: Long,
         accessibilityReady: Boolean,
         unavailableDurationMillis: Long,
         gracePeriodMillis: Long
     ): Boolean = sessionMode == MODE_COMMITMENT &&
+        sessionRemainingMillis > 0L &&
         !accessibilityReady &&
         gracePeriodMillis >= 0L &&
         unavailableDurationMillis >= gracePeriodMillis

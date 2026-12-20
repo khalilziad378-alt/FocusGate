@@ -29,22 +29,35 @@ class FocusModePolicyTest {
     fun commitmentSessionFailsClosedAfterAccessibilityGracePeriod() {
         assertFalse(
             FocusModePolicy.shouldAbortCommitmentSession(
-                FocusModePolicy.MODE_COMMITMENT, false, 5_999L, 6_000L
+                FocusModePolicy.MODE_COMMITMENT, 1L, false, 5_999L, 6_000L
             )
         )
         assertTrue(
             FocusModePolicy.shouldAbortCommitmentSession(
-                FocusModePolicy.MODE_COMMITMENT, false, 6_000L, 6_000L
+                FocusModePolicy.MODE_COMMITMENT, 1L, false, 6_000L, 6_000L
             )
         )
         assertFalse(
             FocusModePolicy.shouldAbortCommitmentSession(
-                FocusModePolicy.MODE_COMMITMENT, true, 20_000L, 6_000L
+                FocusModePolicy.MODE_COMMITMENT, 1L, true, 20_000L, 6_000L
             )
         )
         assertFalse(
             FocusModePolicy.shouldAbortCommitmentSession(
-                FocusModePolicy.MODE_BLOCKING, false, 20_000L, 6_000L
+                FocusModePolicy.MODE_BLOCKING, 1L, false, 20_000L, 6_000L
+            )
+        )
+    }
+
+    @Test
+    fun elapsedCommitmentSessionCompletesEvenIfAccessibilityIsUnavailable() {
+        assertFalse(
+            FocusModePolicy.shouldAbortCommitmentSession(
+                sessionMode = FocusModePolicy.MODE_COMMITMENT,
+                sessionRemainingMillis = 0L,
+                accessibilityReady = false,
+                unavailableDurationMillis = 30_000L,
+                gracePeriodMillis = 6_000L
             )
         )
     }
