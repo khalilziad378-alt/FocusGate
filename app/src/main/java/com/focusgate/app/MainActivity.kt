@@ -1804,12 +1804,12 @@ appsCardView.addView(appsCountLabel)
         renderSession()
 
         if (attempt >= MAX_PHASE_BOUNDARY_RETRIES) {
-            phaseBoundaryCheck = null
             Toast.makeText(
                 this,
-                "لم يستجب مؤقت الجلسة بعد انتهاء المرحلة. يمكنك إيقاف الجلسة أو إعادة فتح التطبيق للمحاولة مجددًا.",
+                "لم يستجب مؤقت الجلسة بعد انتهاء المرحلة؛ أُوقفت الجلسة باعتبارها غير مكتملة.",
                 Toast.LENGTH_LONG
             ).show()
+            abortSessionAfterServiceStartFailure()
             return
         }
 
