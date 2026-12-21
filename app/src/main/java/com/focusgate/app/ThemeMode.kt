@@ -89,9 +89,10 @@ internal object FocusPalette {
     }
 
     fun primaryButtonGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF00CFEA.toInt(), 0xFF7138E8.toInt())
+        // Keep white button labels above WCAG AA contrast across the gradient.
+        intArrayOf(0xFF087D8D.toInt(), 0xFF6638C5.toInt())
     } else {
-        intArrayOf(0xFF087FAF.toInt(), 0xFF5B36E8.toInt())
+        intArrayOf(0xFF06769D.toInt(), 0xFF5B36E8.toInt())
     }
 
     fun chartGradient(dark: Boolean) = if (dark) {
