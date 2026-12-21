@@ -42,6 +42,7 @@ object FocusRuntimeManager {
             prefs.edit()
                 .remove("session_start_at")
                 .remove("active_session_mode")
+                .remove("strict_exit_unlock_at")
                 .putBoolean("session_mute_blocked_notifications", false)
                 .putBoolean("pomodoro_enabled", false)
                 .apply()

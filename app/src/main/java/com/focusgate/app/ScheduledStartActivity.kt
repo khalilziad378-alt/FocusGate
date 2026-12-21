@@ -761,7 +761,13 @@ class ScheduledStartActivity : Activity() {
             finish()
         } catch (_: Exception) {
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove(KEY_SESSION_STARTED_AT).apply()
+            prefs.edit()
+                .remove(KEY_SESSION_STARTED_AT)
+                .remove(KEY_ACTIVE_SESSION_MODE)
+                .remove("strict_exit_unlock_at")
+                .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS, false)
+                .putBoolean(KEY_POMODORO_ENABLED, false)
+                .apply()
             SessionClock.clear(this)
             if (item.mode == MODE_STRICT) CommitmentUsageStore.reset(this)
             startHandled = false
