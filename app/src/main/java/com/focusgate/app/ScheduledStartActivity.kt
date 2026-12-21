@@ -89,7 +89,7 @@ class ScheduledStartActivity : Activity() {
 
         content.addView(TextView(this).apply {
             text = "FOCUSGATE"
-            textSize = 11f
+            textSize = 12f
             setTypeface(null, Typeface.BOLD)
             setTextColor(accent)
             gravity = Gravity.CENTER
@@ -149,7 +149,7 @@ class ScheduledStartActivity : Activity() {
         if (usesPomodoro) {
             hero.addView(TextView(this).apply {
                 text = item.focusMinutes.toString() + " تركيز · " + item.breakMinutes + " راحة · " + item.rounds + " جولات"
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(10), 0, 0)
             })
@@ -173,14 +173,14 @@ class ScheduledStartActivity : Activity() {
         permissions.addView(TextView(this).apply {
             text = if (accessibilityOk) "صلاحية حظر التطبيقات: جاهزة أو غير مطلوبة لهذا الوضع."
             else "تحتاج إلى تفعيل خدمة إمكانية الوصول قبل بدء الحظر."
-            textSize = 11f
+            textSize = 12f
             setTextColor(if (accessibilityOk) secondaryText else FocusPalette.warning(dark))
             setPadding(0, dp(5), 0, 0)
         })
         if (requiresWebsiteBlocking(item)) {
             permissions.addView(TextView(this).apply {
                 text = "حظر المواقع مفعّل لهذا الملف: " + item.blockedDomains.size + " نطاقًا. يحتاج إذن VPN."
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(5), 0, 0)
             })
@@ -190,7 +190,7 @@ class ScheduledStartActivity : Activity() {
             permissions.addView(TextView(this).apply {
                 text = if (adminReady) "حماية مسؤول الجهاز: مفعّلة."
                 else "حماية مسؤول الجهاز: تحتاج تفعيلًا قبل وضع الالتزام."
-                textSize = 11f
+                textSize = 12f
                 setTextColor(if (adminReady) secondaryText else FocusPalette.warning(dark))
                 setPadding(0, dp(5), 0, 0)
             })
@@ -206,7 +206,7 @@ class ScheduledStartActivity : Activity() {
                     !hasAccess -> "تأجيل الإشعارات: يحتاج إذن الوصول."
                     else -> "تأجيل الإشعارات: الإذن ممنوح لكن الخدمة غير متصلة."
                 }
-                textSize = 11f
+                textSize = 12f
                 setTextColor(if (ready) secondaryText else FocusPalette.warning(dark))
                 setPadding(0, dp(5), 0, 0)
             })
@@ -221,7 +221,7 @@ class ScheduledStartActivity : Activity() {
             permissions.addView(TextView(this).apply {
                 text = if (features.isEmpty()) "لا توجد قيود مفعّلة في هذا الملف."
                 else "مكوّنات الحظر: " + features.joinToString(" · ")
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(5), 0, 0)
             })
@@ -255,7 +255,7 @@ class ScheduledStartActivity : Activity() {
         background = rounded(bg, border)
         addView(TextView(this@ScheduledStartActivity).apply {
             text = label
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
         })
         addView(TextView(this@ScheduledStartActivity).apply {
