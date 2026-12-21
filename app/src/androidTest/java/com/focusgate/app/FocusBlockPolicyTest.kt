@@ -636,7 +636,16 @@ class FocusBlockPolicyTest {
             }
             instrumentation.waitForIdleSync()
             assertEquals("study", prefs.getString("focus_mode", "study"))
-            assertNotNull(findText(activity.window.decorView, "🍅 تقنية بومودورو"))
+            assertEquals(
+                "Returning to study should collapse setup again",
+                null,
+                findText(activity.window.decorView, "🍅 تقنية بومودورو")
+            )
+            val studyConfigurationToggle = findText(activity.window.decorView, "إعدادات الوضع والتطبيقات")
+            assertNotNull("Study configuration should remain reachable after switching modes", studyConfigurationToggle)
+            instrumentation.runOnMainSync { studyConfigurationToggle!!.performClick() }
+            instrumentation.waitForIdleSync()
+            assertNotNull("Pomodoro settings should be visible after opening study setup", findText(activity.window.decorView, "🍅 تقنية بومودورو"))
         } finally {
             activity.finish()
             prefs.edit().putString("focus_mode", oldMode)
