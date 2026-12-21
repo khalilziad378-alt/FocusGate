@@ -1,9 +1,9 @@
 # FocusGate Session Lifecycle Review
 
 **Branch:** `fix/session-clock-stop-race`  
-**Reviewed baseline:** `bcd446c1723677e1f111f5b3a1e986e6da99afc7`  
-**Review type:** Static source review only  
-**Date:** 2026-12-20
+**Reviewed baseline:** `edd58fb33fc626991b4f7645c68ecc969d0dea43`  
+**Review type:** Static source review and automated CI verification; physical-device validation is outstanding  
+**Date:** 2026-12-21
 
 ## Scope reviewed
 
@@ -30,6 +30,8 @@
 
 9. A repository-wide scan of the app's Kotlin source found no remaining session-deadline mutation outside `SessionClock`; remaining `session_end_at` references are deadline reads, persisted-marker cleanup checks, or the clock's own key. Both scheduled-start guards use `SessionClock.isActive`. MainActivity's Pomodoro phase reconciliation continues to rely on its persisted deadline marker where appropriate.
 10. Removed unused `session_end_at` reads from the Accessibility service and unused deadline-key constants from the Commitment and Accessibility activities/services; these values were not participating in behavior.
+11. Inconsistent monotonic clock state is distinguished from a genuinely expired deadline. Invalid/rebooted clock state closes the session as interrupted and does not mark a Pomodoro phase as completed.
+12. The service-start failure and Pomodoro boundary retry-exhaustion paths now close statistics before clearing session markers, and the completion path is covered by an idempotency regression test.
 
 ## Platform constraints and remaining risks
 
@@ -38,22 +40,29 @@
 - Follow-up hardening on `cf76da297924bb3a611535cc2f6709033b2258d1` updates boot cleanup to detect interrupted sessions from the session-start marker or active-mode marker even when the wall-clock deadline is already absent. It closes any remaining stats marker, clears session metadata, and resets Commitment usage only when the interrupted active mode was strict.
 - Follow-up hardening on `6609bcc4941330fec78983fc8515d3dab8c9a41e` applies the same persisted-session detection to global runtime pause, preventing an orphaned statistics start marker from being removed without first recording the interrupted session.
 - Follow-up hardening on `9d432221330df9c3fd317d1252f6b8a4ff733e9f` applies persisted-session detection to scheduled profile starts. This also resets stale Commitment usage when replacing an interrupted strict session even if its wall-clock deadline was already cleared.
-- The next strict session also resets the usage store before starting. The boot cleanup change has not yet been exercised by an Android instrumentation test or on-device reboot.
+- The next strict session also resets the usage store before starting. SessionClock's unit/instrumented tests cover reboot and unknown-boot clock states, but the boot receiver's full cleanup path has not been validated by an actual device reboot.
 - The VPN heartbeat confirms that the TUN worker is alive, not that every DNS packet path or encrypted-DNS bypass is blocked. The implementation itself documents that the known resolver endpoint list is not exhaustive.
 - Accessibility readiness is process-local and intentionally fails closed after process death. The UI must continue to communicate unavailable blocking rather than implying protection is active.
 
-## Validation status — latest head
+## Validation status — latest application code
 
-**Validated application head:** `770b29ccaf0ab7feb0ddfe05874d4f15bc185630`  
-**Date:** 2026-12-20
+**Validated application commit:** `cf8a122a4a051c4744f3f1501cc4b770067b8f32`  
+**Date:** 2026-12-21
 
-- **JVM unit tests:** `testDebugUnitTest` completed successfully inside both emulator workflow jobs before instrumentation.
-- **Android instrumentation:** 42/42 tests passed on API 29 and 42/42 passed on API 35. Each matrix job reports 0 failures and 0 skipped tests.
-- **Build and lint:** Debug APK build, Debug/Release lint, Release R8 Kotlin metadata verification, and guards rejecting unsigned Release APK/AAB packaging all passed.
-- **CodeQL:** Java/Kotlin and GitHub Actions analysis completed successfully.
-- **OSV-Scanner:** dependency resolution and lockfile generation succeeded. The uploaded SARIF artifact was inspected directly: 0 rules and 0 results. This records the scanner's result for the resolved dependency set at this head; it is not a guarantee against unknown or unscanned vulnerabilities.
-- **CI run references:** Build `50661491513`; emulator tests `50661491312`; CodeQL `50661491354`; OSV `50661491739`.
-- **Device validation:** still outstanding. No test has yet been performed on the Infinix Smart 5 / XOS device.
+- **JVM unit tests:** `testDebugUnitTest` passed in both Android emulator matrix jobs.
+- **Android instrumentation:** 44/44 tests passed on API 29 and 44/44 passed on API 35. Both jobs reported 0 failures and 0 skipped tests.
+- **Build and lint:** Debug APK build, Debug/Release lint, Release R8 Kotlin metadata verification, and guards rejecting unsigned Release APK/AAB packaging all passed. The Release rejection is intentional when the private signing key is absent; no signed Release artifact was produced.
+- **CodeQL:** Java/Kotlin and GitHub Actions analyses completed successfully.
+- **OSV-Scanner:** dependency resolution/lockfile generation and the scanner completed successfully. The pull-request check reported no new alerts in code changed by this PR; this is not a guarantee against unknown or unscanned vulnerabilities.
+- **CI run references:** Build [50787245552](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50787245552); emulator tests [50787245575](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50787245575); CodeQL [50787245614](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50787245614); OSV [50787246065](https://github.com/khalilziad378-alt/FocusGate/actions/runs/50787246065).
+- **Device validation:** still outstanding. No test has yet been performed on the Infinix Smart 5 / Android 10 / XOS device. Emulator CI is not a substitute for OEM lifecycle testing.
+
+### Additional SessionClock and statistics hardening on this application commit
+
+- `SessionClock.start`, `remainingMillis`, `isActive`, `isExpired`, and `clear` are synchronized within the application process. `clear` writes the wall-clock deadline as zero and removes the monotonic deadline and saved boot marker together.
+- A known saved boot count combined with a missing monotonic deadline, a changed boot count, or an unreadable current boot count fails closed. Such a state is treated as an interrupted session, not successful timer expiry or a Pomodoro phase transition.
+- The service and activity cleanup paths finish statistics before deleting the persisted session-start marker. Service-start failures and exhausted Pomodoro-boundary retries clear the persisted session state instead of leaving a timerless session.
+- Instrumentation tests verify that clearing cannot resurrect the deadline, a new session can start after clear, and both interrupted and completed sessions are counted only once.
 
 ## Additional hardening completed on this review branch
 
