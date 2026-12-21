@@ -1925,7 +1925,9 @@ appsCardView.addView(appsCountLabel)
         phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
         phaseBoundaryCheck = null
         remainingMs = 0L
-        FocusStatsManager.finish(this, completed = strictSession && timerReachedEnd)
+        // A verified elapsed deadline is a completed session in every mode.
+        // Manual stops before the deadline remain interrupted sessions.
+        FocusStatsManager.finish(this, completed = timerReachedEnd)
         prefs.edit()
             .remove(KEY_SESSION_STARTED_AT)
             .remove(KEY_ACTIVE_SESSION_MODE)
@@ -1936,7 +1938,11 @@ appsCardView.addView(appsCountLabel)
         renderSession()
         Toast.makeText(
             this,
-            if (strictSession && timerReachedEnd) "انتهى وقت الالتزام." else "تم إيقاف الجلسة.",
+            when {
+                !timerReachedEnd -> "تم إيقاف الجلسة."
+                strictSession -> "انتهى وقت الالتزام."
+                else -> "انتهى وقت التركيز."
+            },
             Toast.LENGTH_SHORT
         ).show()
     }
