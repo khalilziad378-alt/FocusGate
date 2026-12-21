@@ -43,8 +43,14 @@ internal class FocusWeeklyChartView(
 
     private fun formatAxisDuration(seconds: Long): String {
         val safeSeconds = seconds.coerceAtLeast(0L)
+        if (safeSeconds < 60L) return "${safeSeconds}ث"
         val hours = safeSeconds / 3600L
-        return if (hours > 0L) "${hours}س" else "${safeSeconds / 60L}د"
+        val minutes = (safeSeconds % 3600L) / 60L
+        return when {
+            hours > 0L && minutes > 0L -> "${hours}س${minutes}د"
+            hours > 0L -> "${hours}س"
+            else -> "${safeSeconds / 60L}د"
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
