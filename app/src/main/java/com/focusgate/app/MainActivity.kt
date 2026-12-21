@@ -1707,14 +1707,7 @@ appsCardView.addView(appsCountLabel)
         updateBlockOptionsStatus()
         lastRenderedSessionActive = true
         if (!startSessionService()) {
-            FocusStatsManager.finish(this, completed = false)
-            prefs.edit()
-                .remove(KEY_SESSION_STARTED_AT)
-                .remove(KEY_ACTIVE_SESSION_MODE)
-                .apply()
-            SessionClock.clear(this)
-            if (activeMode == MODE_STRICT) CommitmentUsageStore.reset(this)
-            renderSession()
+            abortSessionAfterServiceStartFailure()
             return
         }
         FocusSoundController.play(this, FocusSoundController.Cue.START)
@@ -1751,14 +1744,36 @@ appsCardView.addView(appsCountLabel)
         phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
         phaseBoundaryCheck = null
         if (!startSessionService()) {
-            FocusStatsManager.finish(this, completed = false)
-            SessionClock.clear(this)
-            timer?.cancel()
-            timer = null
-            renderSession()
+            abortSessionAfterServiceStartFailure()
             return
         }
         startTimer()
+    }
+
+    /**
+     * A failed foreground-service start leaves no component responsible for
+     * ending the persisted session. Close statistics first, then clear every
+     * session marker so Commitment cannot remain blocked without its timer.
+     */
+    private fun abortSessionAfterServiceStartFailure() {
+        val staleMode = prefs.getString(KEY_ACTIVE_SESSION_MODE, null)
+        FocusStatsManager.finish(this, completed = false)
+        if (staleMode == MODE_STRICT) CommitmentUsageStore.reset(this)
+
+        timer?.cancel()
+        timer = null
+        phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
+        phaseBoundaryCheck = null
+        remainingMs = 0L
+
+        prefs.edit()
+            .remove(KEY_SESSION_STARTED_AT)
+            .remove(KEY_ACTIVE_SESSION_MODE)
+            .remove("strict_exit_unlock_at")
+            .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS, false)
+            .apply()
+        SessionClock.clear(this)
+        renderSession()
     }
 
     /**
@@ -1799,11 +1814,7 @@ appsCardView.addView(appsCountLabel)
         }
 
         if (!startSessionService()) {
-            phaseBoundaryCheck = null
-            FocusStatsManager.finish(this, completed = false)
-            prefs.edit().apply()
-            SessionClock.clear(this)
-            renderSession()
+            abortSessionAfterServiceStartFailure()
             return
         }
 
