@@ -137,6 +137,7 @@ internal class FocusCompletionRingView(
     }
 
     private fun dp(value: Float) = value * resources.displayMetrics.density
+    private fun sp(value: Float) = value * resources.displayMetrics.scaledDensity
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -168,7 +169,7 @@ internal class FocusCompletionRingView(
             ((completed.coerceAtLeast(0) * 100f) / total).toInt()
         } else null
         labelPaint.color = FocusPalette.primaryText(dark)
-        labelPaint.textSize = dp(20f)
+        labelPaint.textSize = sp(20f)
         val label = percentage?.let { "$it%" } ?: "—"
         val baseline = cy - (labelPaint.ascent() + labelPaint.descent()) / 2f
         canvas.drawText(label, cx, baseline, labelPaint)
