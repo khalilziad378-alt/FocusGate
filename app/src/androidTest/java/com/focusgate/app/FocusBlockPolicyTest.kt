@@ -580,6 +580,11 @@ class FocusBlockPolicyTest {
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
             instrumentation.waitForIdleSync()
+            assertEquals("Study setup should start collapsed", null, findText(activity.window.decorView, "وضع التركيز"))
+            val configurationToggle = findText(activity.window.decorView, "إعدادات الوضع والتطبيقات")
+            assertNotNull("Configuration controls should remain reachable", configurationToggle)
+            instrumentation.runOnMainSync { configurationToggle!!.performClick() }
+            instrumentation.waitForIdleSync()
             assertNotNull(findText(activity.window.decorView, "وضع التركيز"))
             assertEquals(null, findText(activity.window.decorView, "تفعيل مؤقت بومودورو"))
             assertNotNull(findEditText(activity.window.decorView, "اكتب العدد هنا"))
@@ -663,6 +668,10 @@ class FocusBlockPolicyTest {
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
             instrumentation.waitForIdleSync()
+            val configurationToggle = findText(activity.window.decorView, "إعدادات الوضع والتطبيقات")
+            assertNotNull("Configuration controls should remain reachable", configurationToggle)
+            instrumentation.runOnMainSync { configurationToggle!!.performClick() }
+            instrumentation.waitForIdleSync()
             val toggle = findText(activity.window.decorView, "تفعيل مؤقت بومودورو")
             val regularDuration = findEditText(activity.window.decorView, "اكتب العدد هنا")
             val focusDuration = findEditText(activity.window.decorView, "تركيز")
@@ -725,6 +734,10 @@ class FocusBlockPolicyTest {
         ) as MainActivity
         var profiles: FocusProfilesActivity? = null
         try {
+            instrumentation.waitForIdleSync()
+            val configurationToggle = findText(main.window.decorView, "إعدادات الوضع والتطبيقات")
+            assertNotNull("Configuration controls should remain reachable", configurationToggle)
+            instrumentation.runOnMainSync { configurationToggle!!.performClick() }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertEquals(null, findText(main.window.decorView, "تفعيل مؤقت بومودورو"))
