@@ -33,6 +33,29 @@ internal object SessionClockMath {
         savedBootCount: Int
     ): Boolean = savedBootCount < 0
 
+    /**
+     * True only when the stored deadline can be trusted and has actually elapsed.
+     * An inconsistent or cross-boot monotonic state is inactive, not completed.
+     */
+    fun isDeadlineExpired(
+        wallClockEndAt: Long,
+        deadlineElapsed: Long,
+        nowElapsed: Long,
+        nowWallClock: Long,
+        savedBootCount: Int,
+        currentBootCount: Int
+    ): Boolean {
+        if (wallClockEndAt <= 0L) return false
+        return if (savedBootCount < 0) {
+            nowWallClock >= wallClockEndAt
+        } else {
+            deadlineElapsed > 0L &&
+                currentBootCount >= 0 &&
+                savedBootCount == currentBootCount &&
+                nowElapsed >= deadlineElapsed
+        }
+    }
+
     fun shouldUpdateWallClockMirror(
         savedEndAt: Long,
         newEndAt: Long,
@@ -118,6 +141,24 @@ internal object SessionClock {
     fun isActive(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_END_AT, 0L) > 0L &&
             remainingMillis(context) > 0L
+
+    /**
+     * Distinguishes a real deadline expiration from a clock state that failed closed.
+     * The latter must interrupt the session rather than complete or advance Pomodoro.
+     */
+    @Synchronized
+    fun isExpired(context: Context): Boolean {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return SessionClockMath.isDeadlineExpired(
+            wallClockEndAt = prefs.getLong(KEY_END_AT, 0L),
+            deadlineElapsed = prefs.getLong(KEY_END_ELAPSED, 0L),
+            nowElapsed = SystemClock.elapsedRealtime(),
+            nowWallClock = System.currentTimeMillis(),
+            savedBootCount = prefs.getInt(KEY_BOOT_COUNT, -1),
+            currentBootCount = currentBootCount(app)
+        )
+    }
 
     @Synchronized
     fun clear(context: Context) {

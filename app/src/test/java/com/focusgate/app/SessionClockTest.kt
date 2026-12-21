@@ -49,6 +49,46 @@ class SessionClockTest {
     }
 
     @Test
+    fun sameBootElapsedDeadlineIsRecognizedAsExpired() {
+        assertTrue(
+            SessionClockMath.isDeadlineExpired(
+                wallClockEndAt = 2_000L,
+                deadlineElapsed = 1_000L,
+                nowElapsed = 1_000L,
+                nowWallClock = 1_500L,
+                savedBootCount = 4,
+                currentBootCount = 4
+            )
+        )
+    }
+
+    @Test
+    fun missingMonotonicDeadlineIsNotMistakenForSuccessfulExpiry() {
+        assertFalse(
+            SessionClockMath.isDeadlineExpired(
+                wallClockEndAt = 1L,
+                deadlineElapsed = 0L,
+                nowElapsed = 10_000L,
+                nowWallClock = 20_000L,
+                savedBootCount = 4,
+                currentBootCount = 4
+            )
+        )
+    }
+
+    @Test
+    fun rebootedOrUnknownCurrentBootIsNotMistakenForSuccessfulExpiry() {
+        assertFalse(SessionClockMath.isDeadlineExpired(1L, 1_000L, 2_000L, 3_000L, 4, 5))
+        assertFalse(SessionClockMath.isDeadlineExpired(1L, 1_000L, 2_000L, 3_000L, 4, -1))
+    }
+
+    @Test
+    fun legacyDeadlineUsesWallClockToDetermineExpiry() {
+        assertTrue(SessionClockMath.isDeadlineExpired(2_000L, 5_000L, 1_000L, 2_000L, -1, -1))
+        assertFalse(SessionClockMath.isDeadlineExpired(2_000L, 5_000L, 1_000L, 1_999L, -1, -1))
+    }
+
+    @Test
     fun expiredDeadlineNeverReturnsNegativeTime() {
         assertEquals(
             0L,

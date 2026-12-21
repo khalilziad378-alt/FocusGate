@@ -55,6 +55,10 @@ class FocusSessionService : Service() {
             }
             accessibilityUnavailableSinceElapsed = -1L
             if (remaining <= 0L) {
+                if (!SessionClock.isExpired(this@FocusSessionService)) {
+                    stopSessionForInvalidClock()
+                    return
+                }
                 if (advancePomodoroPhase()) {
                     lastNotificationMinute = -1L
                     val seconds = SessionClock.remainingMillis(this@FocusSessionService) / 1000L
@@ -205,6 +209,21 @@ class FocusSessionService : Service() {
         handler.removeCallbacks(tick)
         handler.post(tick)
         return START_STICKY
+    }
+
+    private fun stopSessionForInvalidClock() {
+        handler.removeCallbacks(tick)
+        FocusStatsManager.finish(this, completed = false)
+        if (isStrictSession()) CommitmentUsageStore.reset(this)
+        prefs.edit()
+            .remove("session_start_at")
+            .remove(KEY_ACTIVE_SESSION_MODE)
+            .remove("strict_exit_unlock_at")
+            .putBoolean("session_mute_blocked_notifications", false)
+            .apply()
+        SessionClock.clear(this)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     private fun stopCommitmentForAccessibilityLoss() {
