@@ -204,7 +204,7 @@ class CommitmentHomeActivity : Activity() {
             isFillViewport = true
             clipToPadding = false
         }
-        gridScroll.addView(grid, ScrollView.LayoutParams(-1, -2))
+        gridScroll.addView(grid, android.view.ViewGroup.LayoutParams(-1, -2))
         root.addView(gridScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(root)
