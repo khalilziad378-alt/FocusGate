@@ -390,21 +390,26 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        fun quickAction(label: String, action: () -> Unit) = Button(this).apply {
+        fun quickAction(label: String, iconRes: Int, action: () -> Unit) = Button(this).apply {
             styleButton(this, false)
             text = label
-            textSize = 11f
+            textSize = 10f
+            gravity = Gravity.CENTER
+            val icon = getDrawable(iconRes)?.mutate()?.apply { setTint(accent) }
+            setCompoundDrawablesWithIntrinsicBounds(null, icon, null, null)
+            compoundDrawablePadding = dp(1)
+            setPadding(dp(4), dp(3), dp(4), dp(3))
             setOnClickListener { action() }
         }
-        quickRow.addView(quickAction("◈ الملفات", {
+        quickRow.addView(quickAction("الملفات", R.drawable.ic_quick_profiles, {
             startActivity(Intent(this@MainActivity, FocusProfilesActivity::class.java))
-        }), LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        quickRow.addView(quickAction("◎ المواقع", {
+        }), LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(5) })
+        quickRow.addView(quickAction("المواقع", R.drawable.ic_quick_websites, {
             startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
-        }), LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        quickRow.addView(quickAction("↗ الإحصائيات", {
+        }), LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(5) })
+        quickRow.addView(quickAction("الإحصائيات", R.drawable.ic_quick_stats, {
             startActivity(Intent(this@MainActivity, FocusStatsActivity::class.java))
-        }), LinearLayout.LayoutParams(0, dp(46), 1f))
+        }), LinearLayout.LayoutParams(0, dp(52), 1f))
         quickActions.addView(quickRow)
         root.addView(quickActions, matchHeight(-2))
 
