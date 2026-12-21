@@ -151,7 +151,7 @@ class CommitmentHomeActivity : Activity() {
 
         root.addView(TextView(this).apply {
             text = "واتساب والتطبيقات الإضافية: ساعة استخدام متراكمة لكل تطبيق طوال الجلسة. الهاتف والرسائل والمكالمات والطوارئ غير محدودة بهذا المؤقت."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondary)
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(5))
