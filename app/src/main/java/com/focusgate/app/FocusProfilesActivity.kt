@@ -399,7 +399,7 @@ class FocusProfilesActivity : Activity() {
                     } else {
                         "مكوّنات الحظر: " + enabledFeatures.joinToString(" · ")
                     }
-                    textSize = 11f
+                    textSize = 12f
                     setTextColor(secondaryText)
                     setPadding(0, dp(8), 0, dp(2))
                 })
@@ -409,7 +409,7 @@ class FocusProfilesActivity : Activity() {
                 card.addView(TextView(this).apply {
                     text = profile.rounds.toString() + " جولات · الإجمالي " +
                         (profile.focusMinutes * profile.rounds + profile.breakMinutes * (profile.rounds - 1)) + " دقيقة"
-                    textSize = 11f
+                    textSize = 12f
                     setTextColor(secondaryText)
                     setPadding(0, dp(7), 0, 0)
                 })
@@ -461,7 +461,7 @@ class FocusProfilesActivity : Activity() {
         })
         addView(TextView(this@FocusProfilesActivity).apply {
             text = label
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
         })
     }
@@ -472,7 +472,7 @@ class FocusProfilesActivity : Activity() {
         background = rounded(bg, border)
         addView(TextView(this@FocusProfilesActivity).apply {
             text = label
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
         })
         addView(TextView(this@FocusProfilesActivity).apply {
@@ -486,7 +486,7 @@ class FocusProfilesActivity : Activity() {
 
     private fun pill(label: String, tint: Int = accent) = TextView(this).apply {
         text = label
-        textSize = 10f
+        textSize = 11f
         setTypeface(null, Typeface.BOLD)
         setTextColor(tint)
         setPadding(dp(9), dp(5), dp(9), dp(5))
