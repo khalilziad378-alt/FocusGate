@@ -38,6 +38,24 @@ class FocusModePolicyTest {
     }
 
     @Test
+    fun invalidClockDoesNotHideCommitmentUiButRealExpiryDoes() {
+        val invalidClock = FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+            sessionMode = FocusModePolicy.MODE_COMMITMENT,
+            sessionStartedAt = 10_000L,
+            sessionRemainingMillis = 0L,
+            deadlineExpired = false
+        )
+        val expiredClock = FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+            sessionMode = FocusModePolicy.MODE_COMMITMENT,
+            sessionStartedAt = 10_000L,
+            sessionRemainingMillis = 0L,
+            deadlineExpired = true
+        )
+        assertTrue(invalidClock)
+        assertFalse(expiredClock)
+    }
+
+    @Test
     fun commitmentDoesNotRemainBlockedAfterRealDeadlineExpiry() {
         assertFalse(
             FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(

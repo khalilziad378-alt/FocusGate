@@ -1472,12 +1472,18 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun isStrictSessionActive(): Boolean {
-        if (!SessionClock.isActive(this)) return false
         val sessionMode = prefs.getString(
             KEY_ACTIVE_SESSION_MODE,
             prefs.getString(KEY_MODE, MODE_STUDY)
         ) ?: MODE_STUDY
-        return sessionMode == MODE_STRICT
+        if (sessionMode != MODE_STRICT) return false
+        val remaining = SessionClock.remainingMillis(this)
+        return remaining > 0L || FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+            sessionMode = sessionMode,
+            sessionStartedAt = prefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+            sessionRemainingMillis = remaining,
+            deadlineExpired = SessionClock.isExpired(this)
+        )
     }
 
     /**
@@ -1890,8 +1896,12 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun stopSession() {
-        val strictSession = isStrictSessionActive()
-        val timerReachedEnd = SessionClock.remainingMillis(this) <= 0L
+        // The visible strict-session flag may already be false at the exact
+        // deadline; use persisted session identity to classify its completion.
+        val strictSession =
+            prefs.getString(KEY_ACTIVE_SESSION_MODE, null) == MODE_STRICT &&
+                prefs.getLong(KEY_SESSION_STARTED_AT, 0L) > 0L
+        val timerReachedEnd = SessionClock.isExpired(this)
         if (strictSession && !timerReachedEnd) {
             showStrictEndDialog()
             return

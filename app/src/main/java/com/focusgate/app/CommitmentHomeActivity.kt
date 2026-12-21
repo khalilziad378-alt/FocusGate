@@ -43,6 +43,8 @@ class CommitmentHomeActivity : Activity() {
             ).coerceAtLeast(1) * 1000L
             timerRing.progress = (remaining.toFloat() / planned.toFloat()).coerceIn(0f, 1f)
             phaseText.text = when {
+                remaining <= 0L && !SessionClock.isExpired(this@CommitmentHomeActivity) ->
+                    "بيانات المؤقت غير مكتملة؛ جارٍ إنهاء الجلسة بأمان"
                 remaining <= 0L -> "انتهى الوقت"
                 !FocusServiceReadiness.isAccessibilityReady(this@CommitmentHomeActivity) ->
                     "خدمة الحظر غير متصلة؛ ستتوقف الجلسة"
@@ -82,7 +84,14 @@ class CommitmentHomeActivity : Activity() {
 
     private fun isCommitmentActive(): Boolean {
         val mode = prefs.getString(KEY_ACTIVE_MODE, prefs.getString(KEY_MODE, MODE_STUDY)) ?: MODE_STUDY
-        return mode == MODE_STRICT && SessionClock.isActive(this)
+        if (mode != MODE_STRICT) return false
+        val remaining = SessionClock.remainingMillis(this)
+        return remaining > 0L || FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+            sessionMode = mode,
+            sessionStartedAt = prefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+            sessionRemainingMillis = remaining,
+            deadlineExpired = SessionClock.isExpired(this)
+        )
     }
 
     private fun buildScreen() {
