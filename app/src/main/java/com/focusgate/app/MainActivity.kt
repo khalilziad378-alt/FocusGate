@@ -1898,9 +1898,12 @@ appsCardView.addView(appsCountLabel)
     private fun stopSession() {
         // The visible strict-session flag may already be false at the exact
         // deadline; use persisted session identity to classify its completion.
-        val strictSession =
-            prefs.getString(KEY_ACTIVE_SESSION_MODE, null) == MODE_STRICT &&
-                prefs.getLong(KEY_SESSION_STARTED_AT, 0L) > 0L
+        val persistedSessionMode = prefs.getString(
+            KEY_ACTIVE_SESSION_MODE,
+            prefs.getString(KEY_MODE, MODE_STUDY)
+        ) ?: MODE_STUDY
+        val strictSession = persistedSessionMode == MODE_STRICT &&
+            prefs.getLong(KEY_SESSION_STARTED_AT, 0L) > 0L
         val timerReachedEnd = SessionClock.isExpired(this)
         if (strictSession && !timerReachedEnd) {
             showStrictEndDialog()
