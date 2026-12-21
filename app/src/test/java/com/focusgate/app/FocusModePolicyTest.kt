@@ -26,6 +26,46 @@ class FocusModePolicyTest {
     }
 
     @Test
+    fun commitmentRemainsBlockedWhileInvalidClockIsBeingCleanedUp() {
+        assertTrue(
+            FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+                sessionMode = FocusModePolicy.MODE_COMMITMENT,
+                sessionStartedAt = 10_000L,
+                sessionRemainingMillis = 0L,
+                deadlineExpired = false
+            )
+        )
+    }
+
+    @Test
+    fun commitmentDoesNotRemainBlockedAfterRealDeadlineExpiry() {
+        assertFalse(
+            FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+                sessionMode = FocusModePolicy.MODE_COMMITMENT,
+                sessionStartedAt = 10_000L,
+                sessionRemainingMillis = 0L,
+                deadlineExpired = true
+            )
+        )
+        assertFalse(
+            FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+                sessionMode = FocusModePolicy.MODE_COMMITMENT,
+                sessionStartedAt = 0L,
+                sessionRemainingMillis = 0L,
+                deadlineExpired = false
+            )
+        )
+        assertFalse(
+            FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+                sessionMode = FocusModePolicy.MODE_BLOCKING,
+                sessionStartedAt = 10_000L,
+                sessionRemainingMillis = 0L,
+                deadlineExpired = false
+            )
+        )
+    }
+
+    @Test
     fun commitmentSessionFailsClosedAfterAccessibilityGracePeriod() {
         assertFalse(
             FocusModePolicy.shouldAbortCommitmentSession(

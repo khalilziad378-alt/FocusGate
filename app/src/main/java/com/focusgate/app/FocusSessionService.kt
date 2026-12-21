@@ -196,7 +196,12 @@ class FocusSessionService : Service() {
             // atomically with the interrupted-session counters; deleting it first
             // would make finish() treat this as an already-closed session.
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove("session_start_at").apply()
+            prefs.edit()
+                .remove("session_start_at")
+                .remove(KEY_ACTIVE_SESSION_MODE)
+                .remove("strict_exit_unlock_at")
+                .putBoolean("session_mute_blocked_notifications", false)
+                .apply()
             SessionClock.clear(this)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()

@@ -1721,7 +1721,15 @@ appsCardView.addView(appsCountLabel)
         if (end <= 0L) {
             phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
             phaseBoundaryCheck = null
+            val staleSessionMode = prefs.getString(KEY_ACTIVE_SESSION_MODE, null)
             FocusStatsManager.finish(this, completed = false)
+            if (staleSessionMode == MODE_STRICT) CommitmentUsageStore.reset(this)
+            prefs.edit()
+                .remove(KEY_SESSION_STARTED_AT)
+                .remove(KEY_ACTIVE_SESSION_MODE)
+                .remove("strict_exit_unlock_at")
+                .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS, false)
+                .apply()
             SessionClock.clear(this)
             timer?.cancel()
             timer = null
