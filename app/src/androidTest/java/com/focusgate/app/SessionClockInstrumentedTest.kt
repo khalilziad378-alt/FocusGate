@@ -79,6 +79,30 @@ class SessionClockInstrumentedTest {
     }
 
     @Test
+    fun finishCountsACompletedSessionExactlyOnce() {
+        val startedAt = System.currentTimeMillis() - 10_000L
+        FocusStatsManager.start(statsContext, startedAt)
+
+        FocusStatsManager.finish(
+            statsContext,
+            completed = true,
+            finishedAt = startedAt + 9_000L
+        )
+        FocusStatsManager.finish(
+            statsContext,
+            completed = false,
+            finishedAt = startedAt + 10_000L
+        )
+
+        val stats = FocusStatsManager.read(statsContext)
+        assertEquals(1, stats.sessionsStarted)
+        assertEquals(1, stats.sessionsCompleted)
+        assertEquals(0, stats.sessionsStoppedEarly)
+        assertEquals(9L, stats.totalElapsedSeconds)
+        assertFalse(statsPrefs.contains("session_start_at"))
+    }
+
+    @Test
     fun finishRecordsInterruptedSessionWhenDeadlineWasAlreadyCleared() {
         val startedAt = System.currentTimeMillis() - 10_000L
         // A partial cleanup may clear the deadline before the service finishes.
