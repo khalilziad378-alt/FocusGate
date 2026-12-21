@@ -393,7 +393,7 @@ class MainActivity : Activity() {
         fun quickAction(label: String, iconRes: Int, action: () -> Unit) = Button(this).apply {
             styleButton(this, false)
             text = label
-            textSize = 10f
+            textSize = 11f
             gravity = Gravity.CENTER
             val icon = getDrawable(iconRes)?.mutate()?.apply { setTint(accent) }
             setCompoundDrawablesWithIntrinsicBounds(null, icon, null, null)
@@ -443,7 +443,7 @@ class MainActivity : Activity() {
         commitmentSlotsPanel.addView(sectionLabel("التطبيقات الإضافية المسموحة"))
         commitmentSlotsPanel.addView(TextView(this).apply {
             text = "اختر حتى ثلاثة تطبيقات إضافية. اترك أي خانة فارغة، ويمكن تغيير الاختيارات قبل بدء الجلسة فقط."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(2), 0, dp(8))
         })
@@ -471,7 +471,7 @@ class MainActivity : Activity() {
         })
         pomodoroPanel.addView(TextView(this).apply {
             text = "حدد التركيز والراحة وعدد الجولات."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, 0, 0, dp(8))
         })
@@ -594,7 +594,7 @@ class MainActivity : Activity() {
         pomoOptions.addView(pomoRow)
 
         val pomoSummary = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(7), 0, dp(2))
         }
@@ -602,7 +602,7 @@ class MainActivity : Activity() {
 
         pomoOptions.addView(TextView(this).apply {
             text = "اختيارات سريعة"
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(4))
         })
@@ -684,7 +684,7 @@ class MainActivity : Activity() {
         blockOptionsPanel.addView(sectionLabel("مكوّنات جلسة الحظر"))
         blockOptionsPanel.addView(TextView(this).apply {
             text = "اختر قيود الجلسة، وأضف بومودورو عند الحاجة."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(3), 0, dp(9))
         })
@@ -697,7 +697,7 @@ class MainActivity : Activity() {
             row.addView(control)
             row.addView(TextView(this).apply {
                 text = description
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, 0, 0, dp(2))
             })
@@ -812,7 +812,7 @@ class MainActivity : Activity() {
         )
 
         blockOptionsStatus = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(5))
         }
@@ -825,7 +825,7 @@ class MainActivity : Activity() {
         fun blockToolButton(title: String, action: () -> Unit) = Button(this).apply {
             styleButton(this, false)
             text = title
-            textSize = 10f
+            textSize = 11f
             minWidth = 0
             setOnClickListener { action() }
         }
@@ -869,7 +869,7 @@ class MainActivity : Activity() {
         }
         appsCardView.addView(appListModeSpinner, matchHeight(48))
         appListDescription = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(8))
         }
@@ -939,7 +939,7 @@ appsCardView.addView(appsCountLabel)
         root.addView(appsCardView, matchHeight(-2))
         root.addView(TextView(this).apply {
             text = "تُطلب أذونات Android عند تفعيل كل ميزة."
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
