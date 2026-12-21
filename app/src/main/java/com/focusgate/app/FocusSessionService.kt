@@ -23,8 +23,10 @@ class FocusSessionService : Service() {
             val endAt = prefs.getLong("session_end_at", 0L)
             val remaining = SessionClock.remainingMillis(this@FocusSessionService)
             if (endAt <= 0L) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                // Missing deadline means this is not a live session. Run the
+                // same idempotent cleanup as other invalid-clock states so a
+                // stale Commitment marker cannot keep Accessibility blocking.
+                stopSessionForInvalidClock()
                 return
             }
             if (remaining > 0L && isStrictSession()) {
