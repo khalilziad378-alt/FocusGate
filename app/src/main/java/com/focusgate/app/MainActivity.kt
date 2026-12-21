@@ -43,6 +43,9 @@ class MainActivity : Activity() {
     private lateinit var pomodoroPanel: LinearLayout
     private lateinit var timerSettingsPanel: LinearLayout
     private lateinit var quickActionsPanel: LinearLayout
+    private lateinit var configurationPanel: LinearLayout
+    private lateinit var configurationToggleButton: Button
+    private var configurationExpanded = false
     private lateinit var commitmentSlotsPanel: LinearLayout
     private lateinit var commitmentSlotButtons: List<Button>
     private lateinit var timerRing: FocusTimerRingView
@@ -363,7 +366,7 @@ class MainActivity : Activity() {
         sessionCard.addView(countLabel)
         timerRing = FocusTimerRingView(this)
         val timerFrame = FrameLayout(this).apply {
-            addView(timerRing, FrameLayout.LayoutParams(dp(218), dp(218), Gravity.CENTER))
+            addView(timerRing, FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER))
             sessionLabel = TextView(this@MainActivity).apply {
                 textSize = 29f
                 setTypeface(null, Typeface.BOLD)
@@ -374,7 +377,7 @@ class MainActivity : Activity() {
             }
             addView(sessionLabel, FrameLayout.LayoutParams(dp(178), dp(126), Gravity.CENTER))
         }
-        sessionCard.addView(timerFrame, matchHeight(220))
+        sessionCard.addView(timerFrame, matchHeight(196))
         sessionButton = Button(this).apply {
             styleButton(this, true)
             textSize = 15f
@@ -393,7 +396,7 @@ class MainActivity : Activity() {
         fun quickAction(label: String, iconRes: Int, action: () -> Unit) = Button(this).apply {
             styleButton(this, false)
             text = label
-            textSize = 11f
+            textSize = 12f
             gravity = Gravity.CENTER
             val icon = getDrawable(iconRes)?.mutate()?.apply { setTint(accent) }
             setCompoundDrawablesWithIntrinsicBounds(null, icon, null, null)
@@ -413,6 +416,22 @@ class MainActivity : Activity() {
         quickActions.addView(quickRow)
         root.addView(quickActions, matchHeight(-2))
 
+        configurationToggleButton = Button(this).apply {
+            styleButton(this, false)
+            textSize = 13f
+            minHeight = dp(48)
+            setOnClickListener {
+                configurationExpanded = !configurationExpanded
+                updateConfigurationVisibility()
+            }
+        }
+        root.addView(configurationToggleButton, matchHeight(48))
+
+        configurationPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        root.addView(configurationPanel, matchHeight(-2))
+
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
@@ -422,7 +441,7 @@ class MainActivity : Activity() {
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
                 text = label
-                textSize = 11f
+                textSize = 12f
                 minWidth = 0
                 minimumHeight = dp(56)
                 setPadding(dp(3), dp(4), dp(3), dp(4))
@@ -843,11 +862,11 @@ class MainActivity : Activity() {
         updateModeInfo()
         updateBlockOptionsStatus()
 
-        root.addView(setup, matchHeight(-2))
-        root.addView(commitmentSlotsPanel, matchHeight(-2))
-        root.addView(blockOptionsPanel, matchHeight(-2))
-        root.addView(pomodoroPanel, matchHeight(-2))
-        root.addView(timerSettings, matchHeight(-2))
+        configurationPanel.addView(setup, matchHeight(-2))
+        configurationPanel.addView(commitmentSlotsPanel, matchHeight(-2))
+        configurationPanel.addView(blockOptionsPanel, matchHeight(-2))
+        configurationPanel.addView(pomodoroPanel, matchHeight(-2))
+        configurationPanel.addView(timerSettings, matchHeight(-2))
 
         appsCardView = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -936,14 +955,15 @@ appsCardView.addView(appsCountLabel)
         }
         updateAppListModeInfo()
 
-        root.addView(appsCardView, matchHeight(-2))
-        root.addView(TextView(this).apply {
+        configurationPanel.addView(appsCardView, matchHeight(-2))
+        configurationPanel.addView(TextView(this).apply {
             text = "تُطلب أذونات Android عند تفعيل كل ميزة."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(8), 0, dp(12))
         })
+        updateConfigurationVisibility()
         val pageScroll = ScrollView(this).apply {
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -1126,6 +1146,17 @@ appsCardView.addView(appsCountLabel)
         heroCard.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
             cornerRadius = dp(24).toFloat()
         }
+    }
+
+    private fun updateConfigurationVisibility() {
+        if (!::configurationPanel.isInitialized || !::configurationToggleButton.isInitialized) return
+        configurationPanel.visibility = if (configurationExpanded) View.VISIBLE else View.GONE
+        configurationToggleButton.text = if (configurationExpanded) {
+            "إخفاء إعدادات الوضع والتطبيقات"
+        } else {
+            "إعدادات الوضع والتطبيقات"
+        }
+        configurationToggleButton.contentDescription = configurationToggleButton.text
     }
 
     private fun updateModeInfo() {
@@ -1396,6 +1427,8 @@ appsCardView.addView(appsCountLabel)
         if (mode !in setOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)) return
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
         activeMode = mode
+        configurationExpanded = mode != MODE_STUDY
+        updateConfigurationVisibility()
         if (::pomodoroCheck.isInitialized) {
             pomodoroCheck.isChecked = mode == MODE_STUDY ||
                 (mode == MODE_DETERMINED && ::blockPomodoroSwitch.isInitialized && blockPomodoroSwitch.isChecked)
@@ -1711,6 +1744,8 @@ appsCardView.addView(appsCountLabel)
             return
         }
         FocusSoundController.play(this, FocusSoundController.Cue.START)
+        configurationExpanded = false
+        updateConfigurationVisibility()
         startTimer()
         if (activeMode == MODE_STRICT) openCommitmentHome()
     }
