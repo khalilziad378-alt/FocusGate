@@ -79,6 +79,28 @@ class SessionClockInstrumentedTest {
     }
 
     @Test
+    fun finishRecordsInterruptedSessionWhenDeadlineWasAlreadyCleared() {
+        val startedAt = System.currentTimeMillis() - 10_000L
+        // A partial cleanup may clear the deadline before the service finishes.
+        // The persisted statistics start marker must still be sufficient to close it.
+        statsPrefs.edit().remove("session_end_at").commit()
+
+        FocusStatsManager.start(statsContext, startedAt)
+        FocusStatsManager.finish(
+            statsContext,
+            completed = false,
+            finishedAt = startedAt + 8_000L
+        )
+
+        val stats = FocusStatsManager.read(statsContext)
+        assertEquals(1, stats.sessionsStarted)
+        assertEquals(0, stats.sessionsCompleted)
+        assertEquals(1, stats.sessionsStoppedEarly)
+        assertEquals(8L, stats.totalElapsedSeconds)
+        assertFalse(statsPrefs.contains("session_start_at"))
+    }
+
+    @Test
     fun clearRemovesWallAndMonotonicDeadlinesAndCannotResurrectSession() {
         prefs.edit()
             .putLong("session_end_at", System.currentTimeMillis() + 120_000L)
