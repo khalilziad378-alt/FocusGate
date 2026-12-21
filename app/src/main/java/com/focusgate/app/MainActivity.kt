@@ -37,7 +37,7 @@ class MainActivity : Activity() {
     private lateinit var sessionButton: Button
     private lateinit var modeChoiceButtons: List<Button>
     private lateinit var heroCard: FrameLayout
-    private lateinit var heroArt: ImageView
+    private lateinit var heroArt: FocusHeroArtworkView
     private lateinit var heroCaption: TextView
     private lateinit var durationUnitButtons: List<Button>
     private lateinit var pomodoroPanel: LinearLayout
@@ -95,6 +95,7 @@ class MainActivity : Activity() {
         prefs.edit().putBoolean(KEY_DARK, dark).apply()
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
         activeMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
+        configurationExpanded = activeMode != MODE_STUDY && !SessionClock.isActive(this)
         selectedDurationUnit = prefs.getString(KEY_DURATION_UNIT, "minutes")
             ?.takeIf { it in setOf("seconds", "minutes", "hours") } ?: "minutes"
         loadedSettingsSnapshot = settingsSnapshot()
@@ -125,6 +126,9 @@ class MainActivity : Activity() {
                 savedAllowed != selectedPackages || currentSnapshot != loadedSettingsSnapshot
             dark = savedDark
             ThemeMode.applyWindow(this, dark)
+            if (savedMode != activeMode) {
+                configurationExpanded = savedMode != MODE_STUDY && !SessionClock.isActive(this)
+            }
             activeMode = savedMode
             if (mustRebuild) {
                 selectedPackages.clear()
@@ -322,7 +326,9 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(1), 0, dp(11))
         })
-        heroArt = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        heroArt = FocusHeroArtworkView(this).apply {
+            contentDescription = "رسم توضيحي لوضع التركيز"
+        }
         heroCaption = TextView(this).apply {
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
@@ -1121,27 +1127,28 @@ appsCardView.addView(appsCountLabel)
 
     private fun updateModeHero() {
         if (!::heroCard.isInitialized) return
-        val art: Int
         val colors: IntArray
         val caption: String
         when (activeMode) {
             MODE_DETERMINED -> {
-                art = R.drawable.art_mode_block
                 colors = intArrayOf(0xFF0A8BAA.toInt(), 0xFF6B36E8.toInt())
                 caption = "درع الحظر\nيبعد المشتتات"
             }
             MODE_STRICT -> {
-                art = R.drawable.art_mode_commit
                 colors = intArrayOf(0xFF101B3A.toInt(), 0xFF6938D9.toInt())
                 caption = "التزام كامل\nحتى ينتهي الوقت"
             }
             else -> {
-                art = R.drawable.art_mode_study
                 colors = intArrayOf(0xFF00AFCB.toInt(), 0xFF6D35E8.toInt())
                 caption = "جلسة بومودورو\nتركيز ثم راحة"
             }
         }
-        heroArt.setImageResource(art)
+        heroArt.mode = activeMode
+        heroArt.contentDescription = when (activeMode) {
+            MODE_DETERMINED -> "درع ثلاثي الأبعاد يرمز إلى الحظر"
+            MODE_STRICT -> "قفل ثلاثي الأبعاد يرمز إلى وضع الالتزام"
+            else -> "مؤقت ثلاثي الأبعاد يرمز إلى بومودورو"
+        }
         heroCaption.text = caption
         heroCard.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
             cornerRadius = dp(24).toFloat()
