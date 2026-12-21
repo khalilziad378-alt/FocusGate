@@ -149,7 +149,7 @@ class SettingsActivity : Activity() {
         var changingRuntimeSwitch = false
         val runtimeHelp = TextView(this).apply {
             text = "عند الإيقاف تنتهي الجلسة ويتوقف VPN والأصوات والمواعيد، ولا تبدأ جلسات جديدة حتى تعيد تشغيل الخدمات. إعداداتك تبقى محفوظة."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(4))
         }
@@ -205,7 +205,7 @@ class SettingsActivity : Activity() {
         val soundCard = card()
         val soundStatus = TextView(this).apply {
             text = "يمكنك تشغيل كل صوت أو إيقافه واختيار ملف صوتي من الهاتف."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
         }
@@ -218,7 +218,7 @@ class SettingsActivity : Activity() {
         soundCard.addView(soundSwitch)
         soundCard.addView(TextView(this).apply {
             text = "يمكنك التحكم في كل حدث بصورة مستقلة. اختر ملفًا محليًا، وسيُستخدم أول 8 ثوانٍ كحد أقصى. الملفات تبقى على الهاتف ولا تُرفع إلى الإنترنت."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(9))
         })
@@ -265,7 +265,7 @@ class SettingsActivity : Activity() {
                 ?: "الصوت الافتراضي المرفق"
             val fileLabel = TextView(this).apply {
                 text = "ملف الصوت: $selectedName"
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, dp(2), 0, dp(6))
             }
@@ -285,7 +285,7 @@ class SettingsActivity : Activity() {
             }
             cuePanel.addView(TextView(this).apply {
                 text = "النغمة المدمجة"
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, dp(2), 0, dp(3))
             })
@@ -311,14 +311,14 @@ class SettingsActivity : Activity() {
                 } else {
                     "تغيير الصوت"
                 }
-                textSize = 10f
+                textSize = 11f
                 minWidth = 0
                 setOnClickListener { openSoundPicker(cue) }
             }
             val previewButton = Button(this).apply {
                 styleButton(this, false)
                 text = "تجربة"
-                textSize = 10f
+                textSize = 11f
                 minWidth = 0
                 setOnClickListener { clickedView ->
                     if (!soundSwitch.isChecked || !cueSwitch.isChecked) {
@@ -340,7 +340,7 @@ class SettingsActivity : Activity() {
             val resetButton = Button(this).apply {
                 styleButton(this, false)
                 text = "الافتراضي"
-                textSize = 10f
+                textSize = 11f
                 minWidth = 0
                 setOnClickListener {
                     val uriText = FocusSoundController.customSoundUri(this@SettingsActivity, cue)
@@ -454,7 +454,7 @@ class SettingsActivity : Activity() {
             } else {
                 "ميزة اختيارية تحتاج إذن «الوصول إلى الإشعارات» من Android. لا تحتاج إذن عدم الإزعاج. بعد منح الإذن، ارجع وفعّل المفتاح."
             }
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(8))
         })
@@ -529,7 +529,7 @@ class SettingsActivity : Activity() {
         })
         privacy.addView(TextView(this).apply {
             text = "الإحصائيات وملفات التركيز محفوظة محليًا. يمكنك إيقاف جلسة الحظر أو تعطيل صلاحيات FocusGate من إعدادات Android في أي وقت. التطبيق لا يمنع إزالة تثبيته."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
         })
@@ -537,7 +537,7 @@ class SettingsActivity : Activity() {
 
         content.addView(TextView(this).apply {
             text = appVersionLabel()
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(10))
@@ -700,14 +700,14 @@ class SettingsActivity : Activity() {
             })
             addView(TextView(this@SettingsActivity).apply {
                 text = description
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(3), 0, dp(7))
             })
             addView(Button(this@SettingsActivity).apply {
                 styleButton(this, false)
                 text = actionLabel
-                textSize = 11f
+                textSize = 12f
                 setOnClickListener { action() }
             })
         }
