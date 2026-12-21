@@ -110,12 +110,12 @@ class WebsiteBlockerActivity : Activity() {
         statusCard.addView(statusTop)
         statusCard.addView(TextView(this).apply {
             text = "يعمل الحظر عبر VPN محلي على طلبات DNS القياسية، وليس على محتوى صفحات الويب."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(6), 0, dp(5))
         })
         diagnosticLabel = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, 0, 0, dp(10))
         }
@@ -141,7 +141,7 @@ class WebsiteBlockerActivity : Activity() {
         })
         entryCard.addView(TextView(this).apply {
             text = "اكتب النطاق الأساسي مثل example.com؛ سيشمل الحظر نطاقاته الفرعية."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
         })
@@ -179,7 +179,7 @@ class WebsiteBlockerActivity : Activity() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         listHeader.addView(TextView(this).apply {
             text = "يمكنك حذف أي نطاق لاحقًا"
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
         })
         listCard.addView(listHeader)
@@ -199,20 +199,20 @@ class WebsiteBlockerActivity : Activity() {
         })
         privacyCard.addView(TextView(this).apply {
             text = "تُرسل استعلامات DNS العادية غير المحظورة إلى Cloudflare (1.1.1.1). ويُسقط النفق الاتصالات المباشرة إلى عناوين ثابتة لخوادم DNS عامة شائعة من Cloudflare وGoogle وQuad9 وAdGuard وOpenDNS وCleanBrowsing، بما يشمل بعض اتصالات DoT وDoH. لا يقرأ التطبيق محتوى الصفحات ولا يسجل أسماء النطاقات المطلوبة. هذه القائمة ليست شاملة؛ قد تتجاوزها خوادم مخصصة أو غير مدرجة أو VPN أو اتصال مباشر بعنوان IP."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
         })
         privacyCard.addView(TextView(this).apply {
             text = "لأفضل تغطية، أوقف DNS الخاص في Android وخيار Secure DNS داخل المتصفح قبل الجلسة. ملاحظة: عناوين خوادم DNS نفسها تُوجَّه إلى النفق ويُسقط اتصالها؛ قد تتعطل خدمة أخرى تستخدم عنوان IP نفسه. لا يستطيع هذا الأسلوب ضمان منع كل DoH أو كل اتصال مشفّر."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(6))
         })
         privacyCard.addView(Button(this).apply {
             styleButton(this, false)
             text = "فتح إعدادات الشبكة وDNS الخاص"
-            textSize = 11f
+            textSize = 12f
             setOnClickListener {
                 try {
                     startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
@@ -463,7 +463,7 @@ class WebsiteBlockerActivity : Activity() {
             })
             empty.addView(TextView(this).apply {
                 text = "أضف أول نطاق لتبدأ إدارة المواقع المشتتة."
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(4), 0, 0)
             })
@@ -487,7 +487,7 @@ class WebsiteBlockerActivity : Activity() {
             })
             details.addView(TextView(this@WebsiteBlockerActivity).apply {
                 text = "يشمل النطاقات الفرعية"
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, dp(2), 0, 0)
             })
