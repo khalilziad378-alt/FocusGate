@@ -349,6 +349,7 @@ class CommitmentHomeActivity : Activity() {
 
     companion object {
         private const val KEY_ACTIVE_MODE = "active_session_mode"
+        private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_MODE = "focus_mode"
         private const val MODE_STUDY = "study"
         private const val MODE_STRICT = "strict"
