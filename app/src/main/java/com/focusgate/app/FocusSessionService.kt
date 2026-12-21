@@ -188,8 +188,11 @@ class FocusSessionService : Service() {
             // A sticky service restart can arrive without an active session.
             startForeground(NOTIFICATION_ID, buildNotification("00:00"))
             if (isStrictSession()) CommitmentUsageStore.reset(this)
-            prefs.edit().remove("session_start_at").apply()
+            // Close stats while the start marker still exists. finish() removes it
+            // atomically with the interrupted-session counters; deleting it first
+            // would make finish() treat this as an already-closed session.
             FocusStatsManager.finish(this, completed = false)
+            prefs.edit().remove("session_start_at").apply()
             SessionClock.clear(this)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
