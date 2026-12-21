@@ -274,14 +274,16 @@ class ScheduledStartActivity : Activity() {
     }
 
     private fun styleButton(button: Button, primary: Boolean) {
-        button.apply {
-            isAllCaps = false
-            textSize = 13f
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = rounded(if (primary) FocusPalette.primaryButton(dark) else surface, if (primary) FocusPalette.primaryButton(dark) else border)
-            stateListAnimator = null
-            setPadding(dp(12), dp(7), dp(12), dp(7))
-        }
+        FocusUiComponents.styleButton(
+            this,
+            button,
+            dark,
+            primary,
+            horizontalPaddingDp = 12,
+            verticalPaddingDp = 7,
+            cornerRadiusDp = 15
+        )
+        button.textSize = 13f
     }
 
     private fun showStartPrompt() {
