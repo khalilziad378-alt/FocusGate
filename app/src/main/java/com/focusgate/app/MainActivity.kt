@@ -924,7 +924,7 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(8))
         }
-appsCardView.addView(appsCountLabel)
+        appsCardView.addView(appsCountLabel)
         appSearch = EditText(this).apply {
             hint = "ابحث عن تطبيق..."
             textSize = 13f
@@ -1315,7 +1315,12 @@ appsCardView.addView(appsCountLabel)
         val essentialPackages = EssentialAppPackages.resolve(this)
         for (info in apps) {
             val pkg = info.packageName
-            val icon = appIconCache.get(pkg) ?: info.resolveInfo.loadIcon(packageManager).also { appIconCache.put(pkg, it) }
+            val icon = appIconCache.get(pkg) ?: try {
+                info.resolveInfo.loadIcon(packageManager).also { appIconCache.put(pkg, it) }
+            } catch (error: Exception) {
+                android.util.Log.w("FocusGate", "تعذر تحميل أيقونة $pkg", error)
+                packageManager.defaultActivityIcon
+            }
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1414,7 +1419,9 @@ appsCardView.addView(appsCountLabel)
             return
         }
 
-        val currentLabel = choices.firstOrNull { it.packageName == currentPackage }?.label
+        val currentLabel = currentPackage?.let { selected ->
+            allLaunchableApps.firstOrNull { it.packageName == selected }?.label ?: "التطبيق غير مثبت"
+        }
         val pickerContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(4), dp(18), dp(4))
