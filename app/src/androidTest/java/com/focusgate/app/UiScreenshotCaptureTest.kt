@@ -37,6 +37,9 @@ class UiScreenshotCaptureTest {
         val oldMode = prefs.getString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM)
         val oldLegacyDark = prefs.getBoolean("dark_theme", true)
         val oldFocusMode = prefs.getString("focus_mode", "study")
+        val oldProfiles = prefs.getString("focus_profiles", null)
+        val oldSelectedProfile = prefs.getString("selected_profile_id", null)
+        var profileFixtureInstalled = false
         val oldDailyStats = prefs.all.filterKeys { it.startsWith("stats_daily_") }
         prefs.edit().apply {
             oldDailyStats.keys.forEach { remove(it) }
@@ -57,6 +60,25 @@ class UiScreenshotCaptureTest {
                 prefs.edit().putString(ThemeMode.KEY_APPEARANCE_MODE, mode).commit()
                 for (screen in screens) {
                     prefs.edit().putString("focus_mode", screen.mode).commit()
+                    if (screen.name == "profiles") {
+                        prefs.edit().putString("focus_profiles", "[]").commit()
+                        FocusProfileStore.save(
+                            context,
+                            FocusProfile(
+                                id = "ui-screenshot-profile",
+                                name = "جلسة تجريبية",
+                                mode = "determined",
+                                durationMinutes = 30,
+                                allowedPackages = emptySet(),
+                                blockedDomains = emptySet(),
+                                pomodoroEnabled = false,
+                                focusMinutes = 25,
+                                breakMinutes = 5,
+                                rounds = 4
+                            )
+                        )
+                        profileFixtureInstalled = true
+                    }
                     val activity = launch(instrumentation, context, screen.activity)
                     try {
                         instrumentation.waitForIdleSync()
@@ -89,6 +111,16 @@ class UiScreenshotCaptureTest {
                                 ?: throw AssertionError("Statistics must show its Arabic/English explanation")
                             assertTrue(mixedText.text.toString().any { it in '\u0600'..'\u06FF' })
                             assertEquals(View.LAYOUT_DIRECTION_RTL, mixedText.layoutDirection)
+                        }
+                        if (screen.name == "profiles") {
+                            assertNotNull(
+                                "Profile cards should expose the profile editing action",
+                                findTextContaining(decor, "تعديل")
+                            )
+                            assertNotNull(
+                                "Profile cards should expose schedule management",
+                                findTextContaining(decor, "الجدول")
+                            )
                         }
                         assertTouchTargets(activity)
 
@@ -140,6 +172,8 @@ class UiScreenshotCaptureTest {
                 putString(ThemeMode.KEY_APPEARANCE_MODE, oldMode ?: ThemeMode.SYSTEM)
                 putBoolean("dark_theme", oldLegacyDark)
                 putString("focus_mode", oldFocusMode ?: "study")
+                if (oldProfiles == null) remove("focus_profiles") else putString("focus_profiles", oldProfiles)
+                if (oldSelectedProfile == null) remove("selected_profile_id") else putString("selected_profile_id", oldSelectedProfile)
                 oldDailyStats.forEach { (key, value) ->
                     when (value) {
                         is Int -> putInt(key, value)
@@ -148,6 +182,7 @@ class UiScreenshotCaptureTest {
                     }
                 }
             }.commit()
+            if (profileFixtureInstalled) FocusScheduleManager.scheduleNext(context)
             instrumentation.waitForIdleSync()
         }
     }

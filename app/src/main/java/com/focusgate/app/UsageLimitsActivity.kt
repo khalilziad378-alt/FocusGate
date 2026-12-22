@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -29,6 +30,7 @@ class UsageLimitsActivity : Activity() {
     private val accent get() = FocusPalette.accent(dark)
     private val border get() = FocusPalette.border(dark)
     private lateinit var status: TextView
+    private lateinit var accessButton: Button
     private lateinit var enabledCheck: CheckBox
     private lateinit var list: LinearLayout
     private lateinit var summaryLabel: TextView
@@ -97,12 +99,13 @@ class UsageLimitsActivity : Activity() {
             background = rounded(FocusPalette.accentSurface(dark), border)
         }
         accessCard.addView(status)
-        accessCard.addView(button("فتح صلاحية إحصائيات الاستخدام", false) {
+        accessButton = button("فتح صلاحية إحصائيات الاستخدام", false) {
             try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
             catch (_: Exception) {
                 Toast.makeText(this, "تعذر فتح إعدادات إحصائيات الاستخدام.", Toast.LENGTH_LONG).show()
             }
-        })
+        }
+        accessCard.addView(accessButton)
         enabledCheck = CheckBox(this).apply {
             text = "تفعيل حدود الاستخدام"
             textSize = 14f
@@ -188,13 +191,23 @@ class UsageLimitsActivity : Activity() {
         val limits = UsageLimitManager.all(this).associateBy { it.packageName }
         summaryLabel.text = "${selected.size} تطبيقات مختارة"
         if (selected.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = "لم تضف تطبيقات بعد. اضغط «إضافة تطبيق» للبدء."
-                textSize = 12f
+            val emptyState = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(14), dp(12), dp(14))
+                background = rounded(FocusPalette.accentSurface(dark), border)
+            }
+            emptyState.addView(ImageView(this).apply {
+                setImageResource(android.R.drawable.ic_menu_add)
+                imageTintList = android.content.res.ColorStateList.valueOf(FocusPalette.accentText(dark))
+                contentDescription = null
+            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(10) })
+            emptyState.addView(TextView(this).apply {
+                text = "لم تضف تطبيقات بعد. استخدم «إضافة تطبيق» لاختيار ما تريد متابعته."
+                textSize = 13f
                 setTextColor(secondaryText)
-                gravity = Gravity.CENTER
-                setPadding(dp(12), dp(22), dp(12), dp(22))
             })
+            list.addView(emptyState)
             return
         }
         selected.forEach { packageName ->
@@ -209,12 +222,28 @@ class UsageLimitsActivity : Activity() {
                     setStroke(dp(1), border)
                 }
             }
-            row.addView(TextView(this).apply {
+            val appHeader = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val appIcon = try {
+                packageManager.getApplicationIcon(packageName)
+            } catch (_: PackageManager.NameNotFoundException) {
+                packageManager.defaultActivityIcon
+            }
+            appHeader.addView(ImageView(this).apply {
+                setImageDrawable(appIcon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = null
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
+            appHeader.addView(TextView(this).apply {
                 text = label
                 textSize = 14f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
+                setPadding(dp(10), 0, 0, 0)
             })
+            row.addView(appHeader)
             row.addView(TextView(this).apply {
                 text = if (current.minutesPerDay > 0 || current.launchesPerDay > 0)
                     "مرات الفتح اليوم: ${UsageLimitManager.launchesToday(this@UsageLimitsActivity, packageName)}"
@@ -230,8 +259,18 @@ class UsageLimitsActivity : Activity() {
             }
             val minutes = numberField("دقائق يوميًا", current.minutesPerDay)
             val launches = numberField("مرات الفتح يوميًا", current.launchesPerDay)
-            fields.addView(minutes, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
-            fields.addView(launches, LinearLayout.LayoutParams(0, dp(48), 1f))
+            fun limitField(label: String, field: EditText) = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(this@UsageLimitsActivity).apply {
+                    text = label
+                    textSize = 11f
+                    setTextColor(secondaryText)
+                    setPadding(dp(2), 0, dp(2), dp(4))
+                })
+                addView(field, LinearLayout.LayoutParams(-1, dp(48)))
+            }
+            fields.addView(limitField("حد الوقت اليومي", minutes), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+            fields.addView(limitField("حد مرات الفتح", launches), LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(fields)
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(button("حفظ", true) {
@@ -289,10 +328,15 @@ class UsageLimitsActivity : Activity() {
         if (!::status.isInitialized) return
         val granted = UsageLimitManager.isUsageAccessGranted(this)
         status.text = when {
-            granted -> "إحصائيات الاستخدام متاحة."
+            granted -> "صلاحية إحصائيات الاستخدام متاحة لحدود الوقت."
             else -> "صلاحية الاستخدام غير ممنوحة؛ حد مرات الفتح فقط يمكنه العمل."
         }
         status.setTextColor(if (granted) FocusPalette.success(dark) else FocusPalette.warning(dark))
+        status.background = rounded(
+            if (granted) FocusPalette.accentSurface(dark) else FocusPalette.softCoral(dark),
+            border
+        )
+        accessButton.visibility = if (granted) android.view.View.GONE else android.view.View.VISIBLE
         enabledCheck.isChecked = prefs.getBoolean("usage_limits_enabled", false)
     }
 

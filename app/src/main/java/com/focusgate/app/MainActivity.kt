@@ -733,16 +733,23 @@ class MainActivity : Activity() {
 
         // Blocking mode is a configurable bundle. Pomodoro can run on top of
         // the same restriction session rather than replacing the blocking mode.
-        blockOptionsPanel = card()
-        blockOptionsPanel.addView(sectionLabel("مكوّنات جلسة الحظر"))
-        blockOptionsPanel.addView(TextView(this).apply {
+        blockOptionsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val blockSummaryCard = card()
+        blockSummaryCard.addView(sectionLabel("ملخص الحظر"))
+        blockSummaryCard.addView(TextView(this).apply {
             text = "اختر قيود الجلسة، وأضف بومودورو عند الحاجة."
             textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(3), 0, dp(9))
         })
+        val blockAppsCard = card().apply { addView(sectionLabel("التطبيقات")) }
+        val blockSitesCard = card().apply { addView(sectionLabel("المواقع")) }
+        val blockNotificationsCard = card().apply { addView(sectionLabel("الإشعارات")) }
+        val blockPomodoroCard = card().apply { addView(sectionLabel("بومودورو الاختياري")) }
 
-        fun addBlockSwitch(control: Switch, description: String) {
+        fun addBlockSwitch(target: LinearLayout, control: Switch, description: String) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(5), 0, dp(5))
@@ -754,7 +761,7 @@ class MainActivity : Activity() {
                 setTextColor(secondaryText)
                 setPadding(0, 0, 0, dp(2))
             })
-            blockOptionsPanel.addView(row)
+            target.addView(row)
         }
 
         blockAppsSwitch = Switch(this).apply {
@@ -775,8 +782,9 @@ class MainActivity : Activity() {
             }
         }
         addBlockSwitch(
+            blockAppsCard,
             blockAppsSwitch,
-            "قائمة التطبيقات تحتاج إذن إمكانية الوصول."
+            "تحتاج خدمة إمكانية الوصول. اختر التطبيقات في قسم القائمة أدناه."
         )
 
         blockSitesSwitch = Switch(this).apply {
@@ -792,6 +800,7 @@ class MainActivity : Activity() {
             }
         }
         addBlockSwitch(
+            blockSitesCard,
             blockSitesSwitch,
             "يستخدم قائمة النطاقات عبر VPN. الحظر لا يشمل مسارات صفحات الويب."
         )
@@ -845,6 +854,7 @@ class MainActivity : Activity() {
             }
         }
         addBlockSwitch(
+            blockNotificationsCard,
             blockNotificationsSwitch,
             "يؤجل إشعارات التطبيقات المحظورة حتى نهاية الجلسة."
         )
@@ -864,8 +874,9 @@ class MainActivity : Activity() {
             }
         }
         addBlockSwitch(
+            blockPomodoroCard,
             blockPomodoroSwitch,
-            "تتبدل فترات التركيز والراحة مع استمرار الحظر."
+            "تتبدل فترات التركيز والراحة، وتظل قيود الحظر مستمرة أثناء الراحة."
         )
 
         blockOptionsStatus = TextView(this).apply {
@@ -873,7 +884,7 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(5))
         }
-        blockOptionsPanel.addView(blockOptionsStatus)
+        blockSummaryCard.addView(blockOptionsStatus)
 
         val blockToolsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -892,7 +903,12 @@ class MainActivity : Activity() {
         blockToolsRow.addView(blockToolButton("حدود الاستخدام") {
             startActivity(Intent(this@MainActivity, UsageLimitsActivity::class.java))
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        blockOptionsPanel.addView(blockToolsRow)
+        blockSitesCard.addView(blockToolsRow)
+        blockOptionsPanel.addView(blockSummaryCard)
+        blockOptionsPanel.addView(blockAppsCard)
+        blockOptionsPanel.addView(blockSitesCard)
+        blockOptionsPanel.addView(blockNotificationsCard)
+        blockOptionsPanel.addView(blockPomodoroCard)
 
         pomodoroCheck.isChecked = activeMode == MODE_STUDY ||
             (activeMode == MODE_DETERMINED && blockPomodoroSwitch.isChecked)
@@ -1114,15 +1130,26 @@ class MainActivity : Activity() {
         if (!::blockOptionsStatus.isInitialized) return
         val domains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.size ?: 0
         val vpnActive = FocusServiceReadiness.isVpnReady(this)
+        val runtimeEnabled = FocusRuntimeManager.isEnabled(this)
+        val accessibilityEnabled = isAccessibilityBlockingEnabled()
+        val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(this)
         val pieces = mutableListOf<String>()
-        pieces.add(if (blockAppsSwitch.isChecked) "التطبيقات: مفعّل" else "التطبيقات: متوقف")
         pieces.add(
             when {
-                !blockSitesSwitch.isChecked && vpnActive -> "المواقع: خدمة مستقلة نشطة خارج إعداد هذه الجلسة"
-                !blockSitesSwitch.isChecked -> "المواقع: غير مطلوبة لهذه الجلسة"
-                domains == 0 -> "المواقع: أضف نطاقاً أولاً"
-                !vpnActive -> "المواقع: شغّل VPN"
-                else -> "المواقع: جاهزة ($domains)"
+                !blockAppsSwitch.isChecked -> "التطبيقات: متوقفة · ${selectedPackages.size} محددة"
+                !runtimeEnabled -> "التطبيقات: خدمات FocusGate متوقفة · ${selectedPackages.size} محددة"
+                !accessibilityEnabled -> "التطبيقات: إذن إمكانية الوصول غير ممنوح · ${selectedPackages.size} محددة"
+                !accessibilityReady -> "التطبيقات: الخدمة غير متصلة · ${selectedPackages.size} محددة"
+                else -> "التطبيقات: جاهزة · ${selectedPackages.size} محددة"
+            }
+        )
+        pieces.add(
+            when {
+                !blockSitesSwitch.isChecked && vpnActive -> "المواقع: $domains نطاقًا · خدمة مستقلة نشطة خارج إعداد هذه الجلسة"
+                !blockSitesSwitch.isChecked -> "المواقع: $domains نطاقًا · غير مطلوبة لهذه الجلسة"
+                domains == 0 -> "المواقع: لا توجد نطاقات محفوظة"
+                !vpnActive -> "المواقع: $domains نطاقًا · نفق VPN غير جاهز"
+                else -> "المواقع: $domains نطاقًا · VPN جاهز"
             }
         )
         val notificationFilterRequested =
@@ -1142,8 +1169,9 @@ class MainActivity : Activity() {
         blockOptionsStatus.text = pieces.joinToString("\n")
         val sitesNeedSetup = blockSitesSwitch.isChecked && (domains == 0 || !vpnActive)
         val notificationsNeedSetup = notificationFilterRequested && !notificationFilterReady
+        val appsNeedSetup = blockAppsSwitch.isChecked && (!runtimeEnabled || !accessibilityEnabled || !accessibilityReady)
         blockOptionsStatus.setTextColor(
-            if (sitesNeedSetup || notificationsNeedSetup) FocusPalette.warning(dark) else secondaryText
+            if (sitesNeedSetup || notificationsNeedSetup || appsNeedSetup) FocusPalette.warning(dark) else secondaryText
         )
         val editable = prefs.getLong(KEY_END_AT, 0L) <= 0L
         blockAppsSwitch.isEnabled = editable
@@ -1158,15 +1186,23 @@ class MainActivity : Activity() {
     private fun updateModeHero() {
         if (!::heroCard.isInitialized) return
         val caption: String
+        val backgroundColor: Int
+        val textColor: Int
         when (activeMode) {
             MODE_DETERMINED -> {
                 caption = "حظر المشتتات · تطبيقات ومواقع"
+                backgroundColor = FocusPalette.softCoral(dark)
+                textColor = FocusPalette.coral(dark)
             }
             MODE_STRICT -> {
                 caption = "الالتزام · أساسياتك طوال المدة"
+                backgroundColor = FocusPalette.elevatedSurface(dark)
+                textColor = FocusPalette.accentText(dark)
             }
             else -> {
                 caption = "بومودورو · تركيز وراحة بجولات"
+                backgroundColor = FocusPalette.accentSurface(dark)
+                textColor = FocusPalette.accentText(dark)
             }
         }
         heroArt.mode = activeMode
@@ -1176,9 +1212,9 @@ class MainActivity : Activity() {
             else -> "رسم توضيحي لمؤقت يرمز إلى بومودورو"
         }
         heroCaption.text = caption
-        heroCaption.setTextColor(primaryText)
+        heroCaption.setTextColor(textColor)
         heroCard.background = GradientDrawable().apply {
-            setColor(FocusPalette.accentSurface(dark))
+            setColor(backgroundColor)
             cornerRadius = dp(20).toFloat()
             setStroke(dp(1), line)
         }
@@ -1395,6 +1431,7 @@ class MainActivity : Activity() {
                     }
                     if (canEditSelection()) prefs.edit().putStringSet(KEY_ALLOWED, selectedPackages.toSet()).apply()
                     updateCount()
+                    updateBlockOptionsStatus()
                 }
             }
             row.addView(check)
@@ -1696,6 +1733,7 @@ class MainActivity : Activity() {
             .putStringSet(KEY_ALLOWED, selectedPackages.toSet())
             .putString(KEY_APP_LIST_MODE, if (isBlockListMode()) MODE_BLOCK_LIST else MODE_ALLOW_LIST)
             .apply()
+        updateBlockOptionsStatus()
         Toast.makeText(this, "تم حفظ قائمة التطبيقات", Toast.LENGTH_SHORT).show()
     }
 
