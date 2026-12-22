@@ -595,7 +595,7 @@ class FocusBlockPolicyTest {
             assertNotNull("Pomodoro focus input should be visible", findEditText(activity.window.decorView, "تركيز"))
             assertNotNull("Pomodoro break input should be visible", findEditText(activity.window.decorView, "راحة"))
             assertNotNull("Pomodoro rounds input should be visible", findEditText(activity.window.decorView, "جولات"))
-            assertNotNull("Study mode selector should be visible", findText(activity.window.decorView, "مذاكرة"))
+            assertNotNull("Pomodoro mode selector should be visible", findText(activity.window.decorView, "بومودورو"))
             assertNotNull("Block mode selector should be visible", findText(activity.window.decorView, "حظر"))
             assertNotNull("Commitment mode selector should be visible", findText(activity.window.decorView, "التزام"))
 
