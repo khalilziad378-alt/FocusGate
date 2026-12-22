@@ -107,7 +107,7 @@ internal object FocusPalette {
         if (dark) 0xFF72D7A8.toInt() else 0xFF267A59.toInt()
 
     fun warning(dark: Boolean) =
-        if (dark) 0xFFF1BE79.toInt() else 0xFFA96828.toInt()
+        if (dark) 0xFFF1BE79.toInt() else 0xFFA56628.toInt()
 
     fun danger(dark: Boolean) =
         if (dark) 0xFFF18491.toInt() else 0xFFB6424E.toInt()
