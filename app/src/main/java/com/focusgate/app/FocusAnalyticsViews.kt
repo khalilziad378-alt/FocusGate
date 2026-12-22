@@ -20,6 +20,10 @@ internal class FocusWeeklyChartView(
         style = Paint.Style.STROKE
         strokeWidth = dp(1f)
     }
+    private val axisLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.RIGHT
+        textSize = sp(11f)
+    }
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
@@ -35,12 +39,27 @@ internal class FocusWeeklyChartView(
     }
 
     private fun dp(value: Float) = value * resources.displayMetrics.density
+    private fun sp(value: Float) = value * resources.displayMetrics.scaledDensity
+
+    private fun formatAxisDuration(seconds: Long): String {
+        val safeSeconds = seconds.coerceAtLeast(0L)
+        if (safeSeconds < 60L) return "${safeSeconds}ث"
+        val hours = safeSeconds / 3600L
+        val minutes = (safeSeconds % 3600L) / 60L
+        return when {
+            hours > 0L && minutes > 0L -> "${hours}س${minutes}د"
+            hours > 0L -> "${hours}س"
+            else -> "${safeSeconds / 60L}د"
+        }
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (items.isEmpty() || width <= 0 || height <= 0) return
 
-        val left = dp(8f)
+        // Reserve a narrow gutter for explicit duration ticks; the bars remain
+        // evenly spaced and the labels scale with Android's accessibility font size.
+        val left = dp(46f)
         val right = width - dp(8f)
         val top = dp(8f)
         val bottom = height - dp(10f)
@@ -48,9 +67,13 @@ internal class FocusWeeklyChartView(
         val maxSeconds = max(1L, items.maxOfOrNull { it.elapsedSeconds } ?: 0L)
 
         gridPaint.color = if (dark) 0x334D7776 else 0x558C9B93
+        axisLabelPaint.color = FocusPalette.secondaryText(dark)
         for (line in 0..3) {
             val y = top + chartHeight * line / 3f
             canvas.drawLine(left, y, right, y, gridPaint)
+            val tickSeconds = (maxSeconds.toDouble() * (3 - line) / 3.0).toLong()
+            val baseline = y - (axisLabelPaint.ascent() + axisLabelPaint.descent()) / 2f
+            canvas.drawText(formatAxisDuration(tickSeconds), left - dp(6f), baseline, axisLabelPaint)
         }
 
         val slotWidth = (right - left) / items.size
@@ -114,6 +137,7 @@ internal class FocusCompletionRingView(
     }
 
     private fun dp(value: Float) = value * resources.displayMetrics.density
+    private fun sp(value: Float) = value * resources.displayMetrics.scaledDensity
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -145,7 +169,7 @@ internal class FocusCompletionRingView(
             ((completed.coerceAtLeast(0) * 100f) / total).toInt()
         } else null
         labelPaint.color = FocusPalette.primaryText(dark)
-        labelPaint.textSize = dp(20f)
+        labelPaint.textSize = sp(20f)
         val label = percentage?.let { "$it%" } ?: "—"
         val baseline = cy - (labelPaint.ascent() + labelPaint.descent()) / 2f
         canvas.drawText(label, cx, baseline, labelPaint)

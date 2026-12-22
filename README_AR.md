@@ -32,29 +32,27 @@
 
 راجع [مواصفات المنتج العربية](docs/PRODUCT_SPEC_AR.md) و[خطة الاختبارات](docs/TEST_PLAN_AR.md) و[دليل تسليم التجربة](docs/TEST_HANDOFF_AR.md).
 
-## البناء عبر GitHub Actions
+## البناء محليًا وعبر GitHub Actions
 
-سلسلة البناء الحالية في فرع التطوير:
-- Android Gradle Plugin **9.3.2**.
-- Gradle **9.5.0**.
-- Kotlin Gradle Plugin **2.4.20** مع Kotlin المدمج في AGP 9.
-- Java **17** وAndroid Build Tools **36.0.0**، مع compile/target SDK 35.
+إعدادات البناء الحالية في هذا الفرع:
+- Gradle Wrapper **9.7.0**، مع تحقق SHA-256 للتوزيعة.
+- Android Gradle Plugin **9.3.1**.
+- Kotlin Gradle Plugin **2.4.21**.
+- Java **17** وAndroid SDK **35**، مع Build Tools **36.0.0**.
 
-1. افتح تبويب Actions في المستودع.
-2. افتح آخر تشغيل باسم **Build FocusGate APK** على فرع التطوير.
-3. بعد نجاحه، افتح Artifacts وحمّل `FocusGate-debug`.
+بعد تثبيت JDK 17 وAndroid SDK:
+- Linux/macOS: `./gradlew --no-daemon assembleDebug`.
+- Windows: `gradlew.bat --no-daemon assembleDebug`.
+- اختبارات الوحدة: `./gradlew --no-daemon testDebugUnitTest`.
+- اختبارات المحاكي بعد تشغيله: `./gradlew --no-daemon connectedDebugAndroidTest`.
 
-آخر تحقق كامل على الرأس `4b19008b7f7a424d23d4d8b0701c12f20e6586dc` بتاريخ 18 ديسمبر 2026:
-- Build Debug و`lintDebug` و`lintRelease` نجحت.
-- فحص R8 أكد قراءة Kotlin metadata بلا تحذير التوافق السابق.
-- اختبار CI أكد رفض `assembleRelease` و`bundleRelease` دون مفتاح الإصدار الخاص.
-- اختبارات الوحدة نجحت.
-- اختبارات Android Instrumentation نجحت على **API 29 وAPI 35**: 33/33 لكل مستوى، مع صفر فشل وأخطاء وتخطٍ.
-- CodeQL نجح في مساري Push وPull Request، لمساري Kotlin/Java وGitHub Actions.
-- Artifact Debug الناتج: 3,460,286 بايت، SHA-256: `e101e064e96b75797a3144712663b31b30bbba3068c983f5448e4dadf7c98295`. هذا ملف Debug للتجربة وليس Release موقّعًا.
+تستخدم Workflows أمر `./gradlew` نفسه بدل الاعتماد على Gradle مثبت عالميًا. فحص الاعتماديات يحل ملفات Gradle lockfiles أثناء CI ويرسلها إلى OSV Scanner؛ لم تُعتمد lockfiles بعد داخل المستودع نفسه.
+
+آخر تحقق كامل موثق على الرأس `4bd3be5c1eec84c0ed273e013216e05b84b0e1e9`: البناء وفحوص CodeQL وOSV نجحت، واختبارات المحاكي نجحت **44/44 على API 29 و44/44 على API 35**. هذا التحقق يخص ذلك الرأس فقط، ولا يثبت نجاح أي تعديلات لاحقة.
+
+الرأس الذي يحتوي على إضافة Gradle Wrapper `710fa2fae551a637ff04b93526f12e7310042e35` فشل CI بسبب خطأ في صياغة `distributionUrl`. تم تصحيح العنوان في التعديل التالي؛ نتائج CI الجديدة مطلوبة قبل اعتماد الفرع.
 
 **المستودع Public:** لا ترفع كلمات مرور أو مفاتيح توقيع خاصة أو بيانات شخصية. ملف Debug للتجربة وليس إصدارًا موقّعًا للتوزيع.
-
 ## ملاحظات الإصدار والتوقيع
 
 - الإصدار الحالي هو **0.3.0** (`versionCode 3`).

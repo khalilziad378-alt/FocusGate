@@ -5,11 +5,17 @@ on:
   pull_request:
     branches:
       - main
+      - feature/focus-modes-product-spec
     paths:
       - "app/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle.properties"
+      - "gradlew"
+      - "gradlew.bat"
+      - "gradle/wrapper/**"
+      - "**/gradle.lockfile"
+      - "buildscript-gradle.lockfile"
       - ".github/workflows/emulator-test.yml"
   push:
     branches:
@@ -70,10 +76,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            gradle --no-daemon testDebugUnitTest
-            gradle --no-daemon installDebug
+            ./gradlew --no-daemon testDebugUnitTest
+            ./gradlew --no-daemon installDebug
             adb shell pm grant com.focusgate.app android.permission.POST_NOTIFICATIONS || true
-            gradle --no-daemon connectedDebugAndroidTest
+            ./gradlew --no-daemon connectedDebugAndroidTest
 
       - name: Upload emulator test results
         if: always()

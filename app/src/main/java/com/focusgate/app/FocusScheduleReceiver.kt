@@ -18,6 +18,34 @@ import java.util.Calendar
 object FocusScheduleManager {
     private const val PREFS = "focusgate_settings"
     private const val KEY_SCHEDULED_IDS = "scheduled_profile_alarm_ids"
+    private const val KEY_PENDING_REMINDER_IDS = "pending_schedule_reminder_ids"
+
+    /**
+     * Retains due profiles when Android cannot show a scheduled reminder.
+     * The pending item is presented the next time the user opens FocusGate.
+     */
+    @Synchronized
+    fun recordMissedReminder(context: Context, profileId: String) {
+        if (profileId.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val pending = prefs.getStringSet(KEY_PENDING_REMINDER_IDS, emptySet())?.toMutableSet()
+            ?: mutableSetOf()
+        pending.add(profileId)
+        prefs.edit().putStringSet(KEY_PENDING_REMINDER_IDS, pending).commit()
+    }
+
+    @Synchronized
+    fun consumeMissedReminderNames(context: Context): List<String> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val pending = prefs.getStringSet(KEY_PENDING_REMINDER_IDS, emptySet())?.toSet()
+            ?: emptySet()
+        if (pending.isEmpty()) return emptyList()
+
+        val namesById = FocusProfileStore.all(context).associate { it.id to it.name }
+        val names = pending.map { id -> namesById[id] ?: "ملف محذوف أو غير متاح" }
+        prefs.edit().remove(KEY_PENDING_REMINDER_IDS).commit()
+        return names.distinct()
+    }
 
     fun scheduleNext(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -179,9 +207,12 @@ class FocusScheduleReceiver : BroadcastReceiver() {
                     (profile.blockedDomains.isNotEmpty() &&
                         FocusServiceReadiness.isVpnReady(context))
                 val notificationBlockingReady = !requiresNotificationBlocking(profile) ||
-                    hasNotificationListenerAccess(context)
+                    FocusServiceReadiness.isNotificationListenerReady(context)
+                // Do not silently start a scheduled session when Android will hide
+                // the foreground notification from the user.
+                val notificationSurfaceReady = canNotifyUser(context, FocusSessionService.CHANNEL_ID)
                 if (exactAlarmAllowed && appBlockingReady && deviceAdminReady &&
-                    websiteBlockingReady && notificationBlockingReady
+                    websiteBlockingReady && notificationBlockingReady && notificationSurfaceReady
                 ) {
                     if (!startProfile(context, profile)) {
                         val pendingResult = goAsync()
@@ -228,19 +259,34 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             ComponentName(context, FocusGateNotificationListenerService::class.java)
         )
 
+    private fun canNotifyUser(context: Context, channelId: String): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val permissionGranted = Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val channel = if (Build.VERSION.SDK_INT >= 26) {
+            manager.getNotificationChannel(channelId)
+        } else {
+            null
+        }
+        return FocusModePolicy.notificationChannelReady(
+            permissionGranted = permissionGranted,
+            appNotificationsEnabled = manager.areNotificationsEnabled(),
+            channelImportance = channel?.importance,
+            importanceNone = NotificationManager.IMPORTANCE_NONE
+        )
+    }
+
     private fun postScheduledReminder(
         context: Context,
         profile: FocusProfile,
         pendingResult: BroadcastReceiver.PendingResult
     ) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!canNotifyUser(context, SCHEDULE_CHANNEL)) {
+            FocusScheduleManager.recordMissedReminder(context, profile.id)
             pendingResult.finish()
             return
         }
-
-        val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
                 NotificationChannel(
@@ -294,9 +340,32 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         // Defend against a pause racing the receiver's initial runtime check.
         if (!FocusRuntimeManager.isEnabled(context)) return false
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
-        val existingEnd = prefs.getLong("session_end_at", 0L)
-        // A scheduled profile never silently replaces a session the user started.
-        if (existingEnd > 0L) return true
+        // Never replace an active session. Return false so the caller posts
+        // a reminder instead of silently discarding this scheduled occurrence.
+        if (!FocusModePolicy.canAutoStartScheduledProfile(SessionClock.isActive(context))) {
+            return false
+        }
+        val previousActiveMode = prefs.getString("active_session_mode", null)
+        val hasPersistedSession =
+            prefs.getLong("session_start_at", 0L) > 0L ||
+            prefs.getLong("session_end_at", 0L) > 0L ||
+            previousActiveMode != null
+        if (hasPersistedSession) {
+            // A cleared or expired deadline does not prove that every other
+            // session marker was cleaned. Close orphaned state before replacing it.
+            FocusStatsManager.finish(context, completed = false)
+            if (previousActiveMode == "strict") {
+                CommitmentUsageStore.reset(context)
+            }
+            prefs.edit()
+                .remove("session_start_at")
+                .remove("active_session_mode")
+                .remove("strict_exit_unlock_at")
+                .putBoolean("session_mute_blocked_notifications", false)
+                .putBoolean("pomodoro_enabled", false)
+                .apply()
+            SessionClock.clear(context)
+        }
 
         FocusProfileStore.apply(context, profile)
         val websitesRequired = requiresWebsiteBlocking(profile)
@@ -317,21 +386,22 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         }
         if (profile.mode == "strict") CommitmentUsageStore.reset(context)
         val sessionStartedAt = System.currentTimeMillis()
-        val endAt = sessionStartedAt + durationSeconds * 1_000L
         FocusStatsManager.start(context)
         prefs.edit()
             .putString("active_session_mode", profile.mode)
             .putBoolean("block_apps_enabled", requiresAppBlocking(profile))
             .putBoolean("block_websites_in_session", websitesRequired)
             .putBoolean("block_pomodoro_enabled", profile.mode == "determined" && profile.blockPomodoroEnabled)
+            // Preserve the profile's requested feature in session state.
+            // The preflight gate checks live readiness; if it disconnects in the
+            // small gap before start, the foreground notification must still warn.
             .putBoolean("session_mute_blocked_notifications",
-                requiresNotificationBlocking(profile) && hasNotificationListenerAccess(context))
+                requiresNotificationBlocking(profile))
             .putBoolean("pomodoro_enabled", pomodoro)
             .putInt("pomodoro_focus_minutes", profile.focusMinutes.coerceIn(1, 180))
             .putInt("pomodoro_break_minutes", profile.breakMinutes.coerceIn(1, 60))
             .putInt("pomodoro_rounds", profile.rounds.coerceIn(1, 12))
             .putLong("session_start_at", sessionStartedAt)
-            .putLong("session_end_at", endAt)
             .putInt("session_duration_seconds", durationSeconds)
             .putInt("session_duration_minutes", (durationSeconds + 59) / 60)
             .putInt("pomodoro_current_round", 1)
@@ -351,9 +421,11 @@ class FocusScheduleReceiver : BroadcastReceiver() {
         } catch (_: Exception) {
             FocusStatsManager.finish(context, completed = false)
             prefs.edit()
-                .remove("session_end_at")
                 .remove("session_start_at")
                 .remove("active_session_mode")
+                .remove("strict_exit_unlock_at")
+                .putBoolean("session_mute_blocked_notifications", false)
+                .putBoolean("pomodoro_enabled", false)
                 .apply()
             SessionClock.clear(context)
             if (profile.mode == "strict") CommitmentUsageStore.reset(context)

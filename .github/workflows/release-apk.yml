@@ -78,7 +78,7 @@ jobs:
           FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
           FOCUSGATE_KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
           FOCUSGATE_KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease lintRelease
+        run: ./gradlew --no-daemon assembleRelease lintRelease
 
       - name: Upload signed Release APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

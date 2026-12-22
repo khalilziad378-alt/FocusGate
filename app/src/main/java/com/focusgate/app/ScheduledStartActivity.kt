@@ -32,6 +32,7 @@ class ScheduledStartActivity : Activity() {
     private var startHandled = false
     private val vpnStartupHandler = Handler(Looper.getMainLooper())
     private var accessibilityStartupCheck: Runnable? = null
+    private var notificationStartupCheck: Runnable? = null
     private var vpnStartupCheck: Runnable? = null
     private var dark = true
     private val bg get() = FocusPalette.background(dark)
@@ -63,6 +64,8 @@ class ScheduledStartActivity : Activity() {
     override fun onDestroy() {
         accessibilityStartupCheck?.let(vpnStartupHandler::removeCallbacks)
         accessibilityStartupCheck = null
+        notificationStartupCheck?.let(vpnStartupHandler::removeCallbacks)
+        notificationStartupCheck = null
         vpnStartupCheck?.let(vpnStartupHandler::removeCallbacks)
         vpnStartupCheck = null
         super.onDestroy()
@@ -86,7 +89,7 @@ class ScheduledStartActivity : Activity() {
 
         content.addView(TextView(this).apply {
             text = "FOCUSGATE"
-            textSize = 11f
+            textSize = 12f
             setTypeface(null, Typeface.BOLD)
             setTextColor(accent)
             gravity = Gravity.CENTER
@@ -146,7 +149,7 @@ class ScheduledStartActivity : Activity() {
         if (usesPomodoro) {
             hero.addView(TextView(this).apply {
                 text = item.focusMinutes.toString() + " تركيز · " + item.breakMinutes + " راحة · " + item.rounds + " جولات"
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(10), 0, 0)
             })
@@ -170,14 +173,14 @@ class ScheduledStartActivity : Activity() {
         permissions.addView(TextView(this).apply {
             text = if (accessibilityOk) "صلاحية حظر التطبيقات: جاهزة أو غير مطلوبة لهذا الوضع."
             else "تحتاج إلى تفعيل خدمة إمكانية الوصول قبل بدء الحظر."
-            textSize = 11f
+            textSize = 12f
             setTextColor(if (accessibilityOk) secondaryText else FocusPalette.warning(dark))
             setPadding(0, dp(5), 0, 0)
         })
         if (requiresWebsiteBlocking(item)) {
             permissions.addView(TextView(this).apply {
                 text = "حظر المواقع مفعّل لهذا الملف: " + item.blockedDomains.size + " نطاقًا. يحتاج إذن VPN."
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(5), 0, 0)
             })
@@ -187,17 +190,23 @@ class ScheduledStartActivity : Activity() {
             permissions.addView(TextView(this).apply {
                 text = if (adminReady) "حماية مسؤول الجهاز: مفعّلة."
                 else "حماية مسؤول الجهاز: تحتاج تفعيلًا قبل وضع الالتزام."
-                textSize = 11f
+                textSize = 12f
                 setTextColor(if (adminReady) secondaryText else FocusPalette.warning(dark))
                 setPadding(0, dp(5), 0, 0)
             })
         }
         if (item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled) {
-            val ready = hasNotificationListenerAccess()
+            val ready = FocusServiceReadiness.isNotificationListenerReady(this)
+            val hasAccess = hasNotificationListenerAccess()
+            val supported = FocusServiceReadiness.isNotificationListenerSupported(this)
             permissions.addView(TextView(this).apply {
-                text = if (ready) "تأجيل الإشعارات: الإذن متاح."
-                else "تأجيل الإشعارات: يحتاج إذن الوصول إلى الإشعارات."
-                textSize = 11f
+                text = when {
+                    !supported -> "تأجيل الإشعارات: غير مدعوم على جهاز منخفض الذاكرة بهذا الإصدار."
+                    ready -> "تأجيل الإشعارات: الخدمة متصلة."
+                    !hasAccess -> "تأجيل الإشعارات: يحتاج إذن الوصول."
+                    else -> "تأجيل الإشعارات: الإذن ممنوح لكن الخدمة غير متصلة."
+                }
+                textSize = 12f
                 setTextColor(if (ready) secondaryText else FocusPalette.warning(dark))
                 setPadding(0, dp(5), 0, 0)
             })
@@ -212,7 +221,7 @@ class ScheduledStartActivity : Activity() {
             permissions.addView(TextView(this).apply {
                 text = if (features.isEmpty()) "لا توجد قيود مفعّلة في هذا الملف."
                 else "مكوّنات الحظر: " + features.joinToString(" · ")
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(5), 0, 0)
             })
@@ -246,7 +255,7 @@ class ScheduledStartActivity : Activity() {
         background = rounded(bg, border)
         addView(TextView(this@ScheduledStartActivity).apply {
             text = label
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
         })
         addView(TextView(this@ScheduledStartActivity).apply {
@@ -265,19 +274,23 @@ class ScheduledStartActivity : Activity() {
     }
 
     private fun styleButton(button: Button, primary: Boolean) {
-        button.apply {
-            isAllCaps = false
-            textSize = 13f
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = rounded(if (primary) FocusPalette.primaryButton(dark) else surface, if (primary) FocusPalette.primaryButton(dark) else border)
-            stateListAnimator = null
-            setPadding(dp(12), dp(7), dp(12), dp(7))
-        }
+        FocusUiComponents.styleButton(
+            this,
+            button,
+            dark,
+            primary,
+            horizontalPaddingDp = 12,
+            verticalPaddingDp = 7,
+            cornerRadiusDp = 15
+        )
+        button.textSize = 13f
     }
 
     private fun showStartPrompt() {
         val item = profile ?: return finish()
-        if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
+        // The persisted wall-clock mirror can be stale after a cleared or expired session.
+        // Only a valid SessionClock deadline represents a currently active session.
+        if (SessionClock.isActive(this)) {
             AlertDialog.Builder(this)
                 .setTitle("هناك جلسة نشطة بالفعل")
                 .setMessage("لن يستبدل FocusGate الجلسة الحالية بالملف المجدول «" + item.name + "».")
@@ -319,9 +332,21 @@ class ScheduledStartActivity : Activity() {
 
     private fun requestNotificationAccessIfNeeded(item: FocusProfile) {
         if (item.mode != MODE_BLOCKING || !item.blockAppsEnabled || !item.blockNotificationsEnabled ||
-            continuingWithoutNotifications || hasNotificationListenerAccess()
+            continuingWithoutNotifications
         ) {
             requestVpnIfNeeded()
+            return
+        }
+        if (!FocusServiceReadiness.isNotificationListenerSupported(this)) {
+            showNotificationFallbackDialog()
+            return
+        }
+        if (FocusServiceReadiness.isNotificationListenerReady(this)) {
+            requestVpnIfNeeded()
+            return
+        }
+        if (hasNotificationListenerAccess()) {
+            waitForNotificationListenerStartup()
             return
         }
         AlertDialog.Builder(this)
@@ -352,21 +377,74 @@ class ScheduledStartActivity : Activity() {
             waitForAccessibilityStartup()
         } else if (checkingNotificationSettings) {
             checkingNotificationSettings = false
-            if (hasNotificationListenerAccess()) {
-                requestVpnIfNeeded()
-            } else {
+            if (!hasNotificationListenerAccess()) {
                 showNotificationFallbackDialog()
+            } else {
+                waitForNotificationListenerStartup()
             }
         }
     }
 
+    private fun waitForNotificationListenerStartup() {
+        if (!ensureRuntimeEnabled()) return
+        notificationStartupCheck?.let(vpnStartupHandler::removeCallbacks)
+        var attempts = 0
+        val check = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed) {
+                    notificationStartupCheck = null
+                    return
+                }
+                if (!ensureRuntimeEnabled()) {
+                    notificationStartupCheck = null
+                    return
+                }
+                if (FocusServiceReadiness.isNotificationListenerReady(this@ScheduledStartActivity)) {
+                    notificationStartupCheck = null
+                    requestVpnIfNeeded()
+                    return
+                }
+                attempts += 1
+                if (attempts >= 20) {
+                    notificationStartupCheck = null
+                    showNotificationFallbackDialog()
+                } else {
+                    vpnStartupHandler.postDelayed(this, 250L)
+                }
+            }
+        }
+        notificationStartupCheck = check
+        vpnStartupHandler.post(check)
+    }
+
     private fun showNotificationFallbackDialog() {
+        val message = when {
+            !FocusServiceReadiness.isNotificationListenerSupported(this) ->
+                "يصنّف Android هذا الجهاز منخفض الذاكرة، ولا يتيح ربط Notification Listener على Android 10. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد."
+            !hasNotificationListenerAccess() ->
+                "لم يتم منح إذن الوصول إلى الإشعارات. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد."
+            else ->
+                "الإذن ممنوح، لكن خدمة تأجيل الإشعارات لم تتصل خلال المهلة. يمكنك إعادة تفعيلها من إعدادات Android، أو متابعة الجلسة دون هذه الميزة."
+        }
         AlertDialog.Builder(this)
             .setTitle("تأجيل الإشعارات غير متاح")
-            .setMessage("لم يتم منح إذن الوصول إلى الإشعارات. يمكنك متابعة الجلسة دون تأجيل الإشعارات أو إلغاء الموعد.")
+            .setMessage(message)
             .setPositiveButton("المتابعة دون الإشعارات") { _, _ ->
                 continuingWithoutNotifications = true
                 requestVpnIfNeeded()
+            }
+            .apply {
+                if (FocusServiceReadiness.isNotificationListenerSupported(this@ScheduledStartActivity)) {
+                    setNeutralButton("فتح إعدادات الإشعارات") { _, _ ->
+                        checkingNotificationSettings = true
+                        try {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        } catch (_: Exception) {
+                            checkingNotificationSettings = false
+                            finish()
+                        }
+                    }
+                }
             }
             .setNegativeButton("إلغاء") { _, _ -> finish() }
             .setOnCancelListener { finish() }
@@ -619,13 +697,14 @@ class ScheduledStartActivity : Activity() {
             return
         }
         if (item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled &&
-            !continuingWithoutNotifications && !hasNotificationListenerAccess()
+            !continuingWithoutNotifications && !FocusServiceReadiness.isNotificationListenerReady(this)
         ) {
             showNotificationFallbackDialog()
             return
         }
 
-        if (prefs.getLong(KEY_END_AT, 0L) > 0L) {
+        // Do not let a stale wall-clock mirror block a scheduled start.
+        if (SessionClock.isActive(this)) {
             Toast.makeText(this, "هناك جلسة أخرى نشطة بالفعل.", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -647,6 +726,8 @@ class ScheduledStartActivity : Activity() {
         val usePomodoro = usesPomodoro(item)
         if (item.mode == MODE_STRICT) CommitmentUsageStore.reset(this)
         val sessionStartedAt = System.currentTimeMillis()
+        // Finish any prior stats record before writing the new session_start_at.
+        FocusStatsManager.start(this, sessionStartedAt)
         prefs.edit()
             .putString(KEY_ACTIVE_SESSION_MODE, item.mode)
             .putBoolean(KEY_BLOCK_APPS_ENABLED, requiresAppBlocking(item))
@@ -654,7 +735,8 @@ class ScheduledStartActivity : Activity() {
             .putBoolean(KEY_BLOCK_POMODORO_ENABLED, item.mode == MODE_BLOCKING && item.blockPomodoroEnabled)
             .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS,
                 item.mode == MODE_BLOCKING && item.blockAppsEnabled && item.blockNotificationsEnabled &&
-                    !continuingWithoutNotifications)
+                    !continuingWithoutNotifications &&
+                    FocusServiceReadiness.isNotificationListenerReady(this))
             .putBoolean(KEY_POMODORO_ENABLED, usePomodoro)
             .putInt(KEY_POMODORO_FOCUS, item.focusMinutes.coerceIn(1, 180))
             .putInt(KEY_POMODORO_BREAK, item.breakMinutes.coerceIn(1, 60))
@@ -664,10 +746,8 @@ class ScheduledStartActivity : Activity() {
             .putInt(KEY_DURATION, (durationSeconds + 59) / 60)
             .putInt(KEY_DURATION_SECONDS, durationSeconds)
             .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
-            .putLong(KEY_END_AT, sessionStartedAt + durationSeconds * 1_000L)
             .apply()
         SessionClock.start(this, durationSeconds * 1_000L, sessionStartedAt)
-        FocusStatsManager.start(this)
 
         val service = Intent(this, FocusSessionService::class.java)
         try {
@@ -681,7 +761,13 @@ class ScheduledStartActivity : Activity() {
             finish()
         } catch (_: Exception) {
             FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove(KEY_END_AT).remove(KEY_SESSION_STARTED_AT).apply()
+            prefs.edit()
+                .remove(KEY_SESSION_STARTED_AT)
+                .remove(KEY_ACTIVE_SESSION_MODE)
+                .remove("strict_exit_unlock_at")
+                .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS, false)
+                .putBoolean(KEY_POMODORO_ENABLED, false)
+                .apply()
             SessionClock.clear(this)
             if (item.mode == MODE_STRICT) CommitmentUsageStore.reset(this)
             startHandled = false
@@ -707,10 +793,7 @@ class ScheduledStartActivity : Activity() {
     }
 
     private fun hasNotificationListenerAccess(): Boolean =
-        getSystemService(android.app.NotificationManager::class.java)
-            .isNotificationListenerAccessGranted(
-                ComponentName(this, FocusGateNotificationListenerService::class.java)
-            )
+        FocusServiceReadiness.isNotificationListenerAccessGranted(this)
 
     private fun scheduledDurationSeconds(item: FocusProfile): Int = if (usesPomodoro(item)) {
         item.focusMinutes.coerceIn(1, 180) * 60
@@ -726,7 +809,6 @@ class ScheduledStartActivity : Activity() {
         private const val MODE_STUDY = "study"
         private const val MODE_BLOCKING = "determined"
         private const val MODE_STRICT = "strict"
-        private const val KEY_END_AT = "session_end_at"
         private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_ACTIVE_SESSION_MODE = "active_session_mode"
         private const val KEY_BLOCK_APPS_ENABLED = "block_apps_enabled"

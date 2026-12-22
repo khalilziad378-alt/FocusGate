@@ -128,7 +128,7 @@ class UsageLimitsActivity : Activity() {
         listHeader.addView(button("+ إضافة تطبيق", true) { showAppPicker() })
         listCard.addView(listHeader)
         summaryLabel = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(8))
         }
@@ -138,7 +138,7 @@ class UsageLimitsActivity : Activity() {
         content.addView(listCard)
         content.addView(TextView(this).apply {
             text = "حد الوقت يحتاج صلاحية إحصائيات الاستخدام؛ وحد مرات الفتح يحتاج خدمة إمكانية الوصول."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(dp(3), dp(2), dp(3), dp(12))
         })
@@ -220,7 +220,7 @@ class UsageLimitsActivity : Activity() {
                 text = if (current.minutesPerDay > 0 || current.launchesPerDay > 0)
                     "مرات الفتح اليوم: ${UsageLimitManager.launchesToday(this@UsageLimitsActivity, packageName)}"
                 else "لا يوجد حد محفوظ بعد."
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, dp(3), 0, 0)
             })

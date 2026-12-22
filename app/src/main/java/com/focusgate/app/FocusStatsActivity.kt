@@ -128,7 +128,7 @@ class FocusStatsActivity : Activity() {
         })
         weeklyCard.addView(TextView(this).apply {
             text = "مدة الجلسات المسجلة حسب يوم بدايتها"
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(3), 0, dp(3))
         })
@@ -144,7 +144,7 @@ class FocusStatsActivity : Activity() {
             dailyStats.forEachIndexed { index, day ->
                 weekLabels.addView(TextView(this).apply {
                     text = day.dayLabel
-                    textSize = 9f
+                    textSize = 10f
                     gravity = Gravity.CENTER
                     setTextColor(if (index == dailyStats.lastIndex) accent else secondaryText)
                 }, LinearLayout.LayoutParams(0, dp(22), 1f))
@@ -153,7 +153,7 @@ class FocusStatsActivity : Activity() {
         } else {
             weeklyCard.addView(TextView(this).apply {
                 text = "ستظهر بيانات النشاط هنا بعد انتهاء أول جلسة."
-                textSize = 11f
+                textSize = 12f
                 gravity = Gravity.CENTER
                 setTextColor(secondaryText)
                 setPadding(0, dp(24), 0, dp(24))
@@ -188,7 +188,7 @@ class FocusStatsActivity : Activity() {
         })
         completionLegend.addView(TextView(this).apply {
             text = "معدل الإكمال من $finalizedSessions جلسة انتهت"
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(2), 0, dp(8))
         })
@@ -227,7 +227,7 @@ class FocusStatsActivity : Activity() {
         })
         note.addView(TextView(this).apply {
             text = "الإحصائيات محلية على جهازك. مدة الجلسة تشمل فترات الاستراحة في Pomodoro؛ لذلك فهي مدة الجلسة الكاملة وليست صافي وقت الدراسة. تُنسب الجلسة إلى يوم بدايتها حتى لو انتهت بعد منتصف الليل."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(6), 0, 0)
         })
@@ -257,7 +257,7 @@ class FocusStatsActivity : Activity() {
         })
         addView(TextView(this@FocusStatsActivity).apply {
             text = label
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
         })
     }

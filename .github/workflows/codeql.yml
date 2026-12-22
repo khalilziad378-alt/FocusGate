@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/focus-modes-product-spec
   schedule:
     - cron: "23 2 * * 1"
 
@@ -70,7 +71,7 @@ jobs:
 
       - name: Build application and compile test sources for Kotlin analysis
         if: matrix.language == 'java-kotlin'
-        run: gradle --no-daemon assembleDebug assembleDebugAndroidTest testDebugUnitTest
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest testDebugUnitTest
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3 (verified)

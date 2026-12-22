@@ -8,6 +8,11 @@ import android.os.Build
 object FocusProfileVpnController {
     fun consentIntent(context: Context): Intent? = VpnService.prepare(context)
 
+    /**
+     * Returns true when Android accepts the service-start request.
+     * This does not prove that the TUN was established; callers must use
+     * FocusServiceReadiness.isVpnReady() before claiming website filtering is active.
+     */
     fun startIfAlreadyAuthorized(context: Context): Boolean {
         // A stale scheduled reminder or activity must not restart VPN after the
         // user has explicitly paused all FocusGate services.

@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/focus-modes-product-spec
   schedule:
     - cron: "41 3 * * 1"
 
@@ -51,9 +52,9 @@ jobs:
 
       - name: Resolve root, buildscript, app, and test dependencies
         run: |
-          gradle --no-daemon dependencies --write-locks
-          gradle --no-daemon buildEnvironment --write-locks
-          gradle --no-daemon :app:dependencies --write-locks
+          ./gradlew --no-daemon dependencies --write-locks
+          ./gradlew --no-daemon buildEnvironment --write-locks
+          ./gradlew --no-daemon :app:dependencies --write-locks
 
       - name: Verify lockfiles were generated
         run: |

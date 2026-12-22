@@ -1,6 +1,7 @@
 package com.focusgate.app
 
 import android.content.Context
+import android.content.SharedPreferences
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -54,9 +55,27 @@ object FocusStatsManager {
         completed: Boolean,
         finishedAt: Long = System.currentTimeMillis()
     ) {
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (finishIntoEditor(context, completed, finishedAt, editor)) {
+            editor.apply()
+        }
+    }
+
+    /**
+     * Adds the session-finalization statistics to a caller-owned editor without
+     * committing it. Global stop uses this to persist statistics and all session
+     * tombstones in the same durable preferences transaction.
+     */
+    @Synchronized
+    internal fun finishIntoEditor(
+        context: Context,
+        completed: Boolean,
+        finishedAt: Long,
+        editor: SharedPreferences.Editor
+    ): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val startedAt = prefs.getLong(KEY_START_AT, 0L)
-        if (startedAt <= 0L) return
+        if (startedAt <= 0L) return false
 
         // A stale service must not make a session appear to last beyond its
         // planned end time if Android recreates the activity much later.
@@ -72,8 +91,8 @@ object FocusStatsManager {
         val sameDay = todayKey == today
         val dailySecondsKey = DAILY_SECONDS_PREFIX + today
         val dailySessionsKey = DAILY_SESSIONS_PREFIX + today
-        val editor = prefs.edit()
-            .remove(KEY_START_AT)
+
+        editor.remove(KEY_START_AT)
             .putLong(KEY_TOTAL_SECONDS, prefs.getLong(KEY_TOTAL_SECONDS, 0L) + elapsedSeconds)
             .putInt(
                 KEY_COMPLETED,
@@ -94,7 +113,7 @@ object FocusStatsManager {
             )
             .putLong(dailySecondsKey, prefs.getLong(dailySecondsKey, 0L) + elapsedSeconds)
             .putInt(dailySessionsKey, prefs.getInt(dailySessionsKey, 0) + 1)
-        editor.apply()
+        return true
     }
 
     fun read(context: Context): FocusStats {

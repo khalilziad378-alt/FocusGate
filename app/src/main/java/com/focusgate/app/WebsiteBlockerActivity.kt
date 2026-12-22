@@ -110,12 +110,12 @@ class WebsiteBlockerActivity : Activity() {
         statusCard.addView(statusTop)
         statusCard.addView(TextView(this).apply {
             text = "يعمل الحظر عبر VPN محلي على طلبات DNS القياسية، وليس على محتوى صفحات الويب."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(6), 0, dp(5))
         })
         diagnosticLabel = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, 0, 0, dp(10))
         }
@@ -141,7 +141,7 @@ class WebsiteBlockerActivity : Activity() {
         })
         entryCard.addView(TextView(this).apply {
             text = "اكتب النطاق الأساسي مثل example.com؛ سيشمل الحظر نطاقاته الفرعية."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
         })
@@ -179,7 +179,7 @@ class WebsiteBlockerActivity : Activity() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         listHeader.addView(TextView(this).apply {
             text = "يمكنك حذف أي نطاق لاحقًا"
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
         })
         listCard.addView(listHeader)
@@ -199,20 +199,20 @@ class WebsiteBlockerActivity : Activity() {
         })
         privacyCard.addView(TextView(this).apply {
             text = "تُرسل استعلامات DNS العادية غير المحظورة إلى Cloudflare (1.1.1.1). ويُسقط النفق الاتصالات المباشرة إلى عناوين ثابتة لخوادم DNS عامة شائعة من Cloudflare وGoogle وQuad9 وAdGuard وOpenDNS وCleanBrowsing، بما يشمل بعض اتصالات DoT وDoH. لا يقرأ التطبيق محتوى الصفحات ولا يسجل أسماء النطاقات المطلوبة. هذه القائمة ليست شاملة؛ قد تتجاوزها خوادم مخصصة أو غير مدرجة أو VPN أو اتصال مباشر بعنوان IP."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
         })
         privacyCard.addView(TextView(this).apply {
             text = "لأفضل تغطية، أوقف DNS الخاص في Android وخيار Secure DNS داخل المتصفح قبل الجلسة. ملاحظة: عناوين خوادم DNS نفسها تُوجَّه إلى النفق ويُسقط اتصالها؛ قد تتعطل خدمة أخرى تستخدم عنوان IP نفسه. لا يستطيع هذا الأسلوب ضمان منع كل DoH أو كل اتصال مشفّر."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(6))
         })
         privacyCard.addView(Button(this).apply {
             styleButton(this, false)
             text = "فتح إعدادات الشبكة وDNS الخاص"
-            textSize = 11f
+            textSize = 12f
             setOnClickListener {
                 try {
                     startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
@@ -256,8 +256,11 @@ class WebsiteBlockerActivity : Activity() {
         val domains = getDomains().toMutableSet()
         domains.remove(domain)
         prefs.edit().putStringSet(KEY_BLOCKED_DOMAINS, domains).apply()
-        if (domains.isEmpty() && prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
-            startService(Intent(this, VpnDnsBlockService::class.java).setAction(VpnDnsBlockService.ACTION_STOP))
+        if (domains.isEmpty()) {
+            // Stop a stale or disconnected VPN service as well as a ready one.
+            // Readiness is an enforcement signal, not a lifecycle ownership flag.
+            stopService(Intent(this, VpnDnsBlockService::class.java))
+            FocusServiceReadiness.markVpnStopped(this)
             statusLabel.postDelayed({ refreshList() }, 350)
         } else {
             refreshList()
@@ -272,8 +275,8 @@ class WebsiteBlockerActivity : Activity() {
             Toast.makeText(this, "شغّل خدمات FocusGate أولًا.", Toast.LENGTH_LONG).show()
             return
         }
-        if (!prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
-            Toast.makeText(this, "فعّل VPN قبل الاختبار.", Toast.LENGTH_LONG).show()
+        if (!FocusServiceReadiness.isVpnReady(this)) {
+            Toast.makeText(this, "خدمة VPN غير متصلة حاليًا. فعّل النفق وانتظر تأكيد جاهزيته قبل الاختبار.", Toast.LENGTH_LONG).show()
             return
         }
         val domain = getDomains().sorted().firstOrNull()
@@ -282,6 +285,7 @@ class WebsiteBlockerActivity : Activity() {
             return
         }
         Toast.makeText(this, "جارٍ اختبار $domain عبر نفق FocusGate…", Toast.LENGTH_SHORT).show()
+        val blockedCountBefore = prefs.getInt(KEY_DNS_BLOCKED, 0)
         Thread({
             val message = try {
                 val transactionId = System.nanoTime().toInt() and 0xFFFF
@@ -325,7 +329,19 @@ class WebsiteBlockerActivity : Activity() {
                         if (responseId != transactionId || !isResponse) {
                             "وصل رد DNS، لكن تعذر التحقق من هويته."
                         } else when (responseCode) {
-                            3 -> "نجح الاختبار: النفق منع $domain."
+                            3 -> {
+                                val blockedCountAfter = prefs.getInt(KEY_DNS_BLOCKED, 0)
+                                if (DnsBlockProbePolicy.confirmsLocalBlock(
+                                        responseCode,
+                                        blockedCountBefore,
+                                        blockedCountAfter
+                                    )
+                                ) {
+                                    "نجح الاختبار: أكد عدّاد النفق أن FocusGate حظر الطلب."
+                                } else {
+                                    "وصل NXDOMAIN، لكن لم يزد عدّاد الحظر؛ قد يكون النطاق غير موجود أصلًا، ولم نثبت أن FocusGate منعه."
+                                }
+                            }
                             0 -> "وصل الطلب، لكن $domain لم يُحظر. راجع النطاق المحفوظ."
                             else -> "وصل رد DNS برمز $responseCode؛ لم نثبت نجاح الحظر."
                         }
@@ -344,7 +360,7 @@ class WebsiteBlockerActivity : Activity() {
     }
 
     private fun toggleVpn() {
-        if (prefs.getBoolean(KEY_VPN_ACTIVE, false)) {
+        if (FocusServiceReadiness.isVpnReady(this)) {
             startService(Intent(this, VpnDnsBlockService::class.java).setAction(VpnDnsBlockService.ACTION_STOP))
             statusLabel.postDelayed({ refreshList() }, 350)
             return
@@ -401,7 +417,7 @@ class WebsiteBlockerActivity : Activity() {
     private fun refreshList() {
         if (!::listContainer.isInitialized) return
         val domains = getDomains().sorted()
-        val active = prefs.getBoolean(KEY_VPN_ACTIVE, false)
+        val active = FocusServiceReadiness.isVpnReady(this)
         val seen = prefs.getInt(KEY_DNS_QUERIES, 0)
         val blocked = prefs.getInt(KEY_DNS_BLOCKED, 0)
         statusLabel.text = when {
@@ -447,7 +463,7 @@ class WebsiteBlockerActivity : Activity() {
             })
             empty.addView(TextView(this).apply {
                 text = "أضف أول نطاق لتبدأ إدارة المواقع المشتتة."
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(4), 0, 0)
             })
@@ -471,7 +487,7 @@ class WebsiteBlockerActivity : Activity() {
             })
             details.addView(TextView(this@WebsiteBlockerActivity).apply {
                 text = "يشمل النطاقات الفرعية"
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, dp(2), 0, 0)
             })
@@ -515,7 +531,6 @@ class WebsiteBlockerActivity : Activity() {
     companion object {
         private const val PREFS_NAME = "focusgate_settings"
         private const val KEY_BLOCKED_DOMAINS = "blocked_sites"
-        private const val KEY_VPN_ACTIVE = "site_vpn_active"
         private const val KEY_DNS_QUERIES = "site_dns_queries"
         private const val KEY_DNS_BLOCKED = "site_dns_blocked"
         private const val REQUEST_VPN_PERMISSION = 5200

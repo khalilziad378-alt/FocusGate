@@ -14,6 +14,7 @@ import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
 import android.widget.Toast
 
 /**
@@ -41,7 +42,14 @@ class CommitmentHomeActivity : Activity() {
                 prefs.getInt(KEY_DURATION, 25) * 60
             ).coerceAtLeast(1) * 1000L
             timerRing.progress = (remaining.toFloat() / planned.toFloat()).coerceIn(0f, 1f)
-            phaseText.text = if (remaining > 0L) "الالتزام مستمر · حد زمني للتطبيقات المحددة" else "انتهى الوقت"
+            phaseText.text = when {
+                remaining <= 0L && !SessionClock.isExpired(this@CommitmentHomeActivity) ->
+                    "بيانات المؤقت غير مكتملة؛ جارٍ إنهاء الجلسة بأمان"
+                remaining <= 0L -> "انتهى الوقت"
+                !FocusServiceReadiness.isAccessibilityReady(this@CommitmentHomeActivity) ->
+                    "خدمة الحظر غير متصلة؛ ستتوقف الجلسة"
+                else -> "الالتزام مستمر · حد زمني للتطبيقات المحددة"
+            }
             handler.postDelayed(this, 1000L)
         }
     }
@@ -76,7 +84,14 @@ class CommitmentHomeActivity : Activity() {
 
     private fun isCommitmentActive(): Boolean {
         val mode = prefs.getString(KEY_ACTIVE_MODE, prefs.getString(KEY_MODE, MODE_STUDY)) ?: MODE_STUDY
-        return mode == MODE_STRICT && SessionClock.isActive(this)
+        if (mode != MODE_STRICT) return false
+        val remaining = SessionClock.remainingMillis(this)
+        return remaining > 0L || FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+            sessionMode = mode,
+            sessionStartedAt = prefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+            sessionRemainingMillis = remaining,
+            deadlineExpired = SessionClock.isExpired(this)
+        )
     }
 
     private fun buildScreen() {
@@ -145,7 +160,7 @@ class CommitmentHomeActivity : Activity() {
 
         root.addView(TextView(this).apply {
             text = "واتساب والتطبيقات الإضافية: ساعة استخدام متراكمة لكل تطبيق طوال الجلسة. الهاتف والرسائل والمكالمات والطوارئ غير محدودة بهذا المؤقت."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondary)
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(5))
@@ -192,8 +207,14 @@ class CommitmentHomeActivity : Activity() {
             }
         }
 
-        root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
-
+        // Keep the timer and session status visible while allowing the app grid
+        // to scroll on short screens and with larger accessibility font scales.
+        val gridScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
+        gridScroll.addView(grid, android.view.ViewGroup.LayoutParams(-1, -2))
+        root.addView(gridScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(root)
         // The system status bar and notification shade are intentionally not hidden.
@@ -327,8 +348,8 @@ class CommitmentHomeActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val KEY_END_AT = "session_end_at"
         private const val KEY_ACTIVE_MODE = "active_session_mode"
+        private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_MODE = "focus_mode"
         private const val MODE_STUDY = "study"
         private const val MODE_STRICT = "strict"

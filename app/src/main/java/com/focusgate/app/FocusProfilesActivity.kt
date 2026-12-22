@@ -190,8 +190,8 @@ class FocusProfilesActivity : Activity() {
             val started = FocusProfileVpnController.startIfAlreadyAuthorized(this)
             Toast.makeText(
                 this,
-                if (started) "تم تفعيل الملف وتشغيل حظر المواقع."
-                else "تم تفعيل الملف، لكن تعذر تشغيل VPN. راجع شاشة حظر المواقع.",
+                if (started) "تم تفعيل الملف وأُرسل طلب تشغيل VPN. لم تُثبت جاهزية النفق بعد؛ تحقق من شاشة حظر المواقع."
+                else "تم تفعيل الملف، لكن تعذر إرسال طلب تشغيل VPN. راجع شاشة حظر المواقع.",
                 Toast.LENGTH_LONG
             ).show()
             finish()
@@ -208,7 +208,8 @@ class FocusProfilesActivity : Activity() {
             val started = FocusProfileVpnController.startIfAlreadyAuthorized(this)
             Toast.makeText(
                 this,
-                if (started) "تم تفعيل حظر المواقع." else "تعذر تشغيل حظر المواقع؛ راجع إعداداته.",
+                if (started) "تم منح إذن VPN وأُرسل طلب تشغيل النفق. تحقق من جاهزيته في شاشة حظر المواقع."
+                else "تعذر إرسال طلب تشغيل حظر المواقع؛ راجع إعداداته.",
                 Toast.LENGTH_LONG
             ).show()
         } else {
@@ -398,7 +399,7 @@ class FocusProfilesActivity : Activity() {
                     } else {
                         "مكوّنات الحظر: " + enabledFeatures.joinToString(" · ")
                     }
-                    textSize = 11f
+                    textSize = 12f
                     setTextColor(secondaryText)
                     setPadding(0, dp(8), 0, dp(2))
                 })
@@ -408,7 +409,7 @@ class FocusProfilesActivity : Activity() {
                 card.addView(TextView(this).apply {
                     text = profile.rounds.toString() + " جولات · الإجمالي " +
                         (profile.focusMinutes * profile.rounds + profile.breakMinutes * (profile.rounds - 1)) + " دقيقة"
-                    textSize = 11f
+                    textSize = 12f
                     setTextColor(secondaryText)
                     setPadding(0, dp(7), 0, 0)
                 })
@@ -460,7 +461,7 @@ class FocusProfilesActivity : Activity() {
         })
         addView(TextView(this@FocusProfilesActivity).apply {
             text = label
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
         })
     }
@@ -471,7 +472,7 @@ class FocusProfilesActivity : Activity() {
         background = rounded(bg, border)
         addView(TextView(this@FocusProfilesActivity).apply {
             text = label
-            textSize = 10f
+            textSize = 11f
             setTextColor(secondaryText)
         })
         addView(TextView(this@FocusProfilesActivity).apply {
@@ -485,7 +486,7 @@ class FocusProfilesActivity : Activity() {
 
     private fun pill(label: String, tint: Int = accent) = TextView(this).apply {
         text = label
-        textSize = 10f
+        textSize = 11f
         setTypeface(null, Typeface.BOLD)
         setTextColor(tint)
         setPadding(dp(9), dp(5), dp(9), dp(5))

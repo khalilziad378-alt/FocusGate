@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/focus-modes-product-spec
   push:
     branches:
       - main
@@ -49,13 +50,13 @@ jobs:
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;36.0.0"
 
       - name: Build debug APK and lint debug and release variants
-        run: gradle --no-daemon assembleDebug lintDebug lintRelease
+        run: ./gradlew --no-daemon assembleDebug lintDebug lintRelease
 
       - name: Verify Release R8 supports Kotlin metadata
         shell: bash
         run: |
           set -o pipefail
-          output="$(gradle --no-daemon :app:minifyReleaseWithR8 2>&1)" || {
+          output="$(./gradlew --no-daemon :app:minifyReleaseWithR8 2>&1)" || {
             printf '%s\\n' "$output"
             exit 1
           }
@@ -74,7 +75,7 @@ jobs:
             local output
             local status=0
 
-            output="$(gradle --no-daemon "$task" 2>&1)" || status=$?
+            output="$(./gradlew --no-daemon "$task" 2>&1)" || status=$?
             printf '%s\n' "$output"
 
             if [ "$status" -eq 0 ]; then

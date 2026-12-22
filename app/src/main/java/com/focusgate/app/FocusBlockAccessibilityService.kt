@@ -44,7 +44,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     private val commitmentUsageTicker = object : Runnable {
         override fun run() {
             val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            val activeEndAt = sessionPrefs.getLong(KEY_END_AT, 0L)
             val activeMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, MODE_STUDY) ?: MODE_STUDY
             if (activeMode != MODE_STRICT || SessionClock.remainingMillis(this@FocusBlockAccessibilityService) <= 0L) {
                 persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
@@ -168,16 +167,22 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         ) return
 
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val endAt = sessionPrefs.getLong(KEY_END_AT, 0L)
         val sessionRemaining = SessionClock.remainingMillis(this)
         val dailyLimitsEnabled = sessionPrefs.getBoolean("usage_limits_enabled", false)
-        if (sessionRemaining <= 0L && !dailyLimitsEnabled) return
         val mode = sessionPrefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
         val sessionMode = sessionPrefs.getString(KEY_ACTIVE_SESSION_MODE, mode) ?: mode
-        val sessionActive = FocusModePolicy.shouldBlockApps(
+        val invalidCommitmentClock = FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
             sessionMode = sessionMode,
-            sessionEndAt = System.currentTimeMillis() + sessionRemaining,
-            now = System.currentTimeMillis(),
+            sessionStartedAt = sessionPrefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+            sessionRemainingMillis = sessionRemaining,
+            deadlineExpired = SessionClock.isExpired(this)
+        )
+        if (sessionRemaining <= 0L && !dailyLimitsEnabled && !invalidCommitmentClock) return
+        val nowWallClock = System.currentTimeMillis()
+        val sessionActive = invalidCommitmentClock || FocusModePolicy.shouldBlockApps(
+            sessionMode = sessionMode,
+            sessionEndAt = nowWallClock + sessionRemaining,
+            now = nowWallClock,
             blockAppsEnabled = sessionPrefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true)
         )
 
@@ -188,9 +193,13 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         }
 
         val safetyExempt = isSafetyExempt(foregroundPackage)
-        val commitmentTimeLimitBlocked = if (sessionActive && sessionMode == MODE_STRICT) {
+        val commitmentTimeLimitBlocked = if (
+            sessionActive && sessionMode == MODE_STRICT && !invalidCommitmentClock
+        ) {
             handleCommitmentAppUsage(foregroundPackage)
         } else {
+            // Preserve any last checkpoint, but do not accrue time while the
+            // session clock is inconsistent and the foreground service is closing it.
             persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
             handler.removeCallbacks(commitmentUsageTicker)
             commitmentLimitPackages = null
@@ -344,9 +353,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        persistCommitmentUsage(commitmentUsageTracker.stop(SystemClock.elapsedRealtime()))
-        handler.removeCallbacks(commitmentUsageTicker)
-        // No spoken or audible feedback is produced by this service.
+        // Android interrupts Accessibility feedback here; this does not mean
+        // the service has disconnected. Keep foreground-time accounting alive.
+        // A real disconnect is handled by onDestroy().
     }
 
     override fun onDestroy() {
@@ -381,7 +390,6 @@ class FocusBlockAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val PREFS_NAME = "focusgate_settings"
-        private const val KEY_END_AT = "session_end_at"
         private const val KEY_SESSION_STARTED_AT = "session_start_at"
         private const val KEY_ALLOWED = "allowed_packages"
         private const val KEY_MODE = "focus_mode"

@@ -37,12 +37,15 @@ class MainActivity : Activity() {
     private lateinit var sessionButton: Button
     private lateinit var modeChoiceButtons: List<Button>
     private lateinit var heroCard: FrameLayout
-    private lateinit var heroArt: ImageView
+    private lateinit var heroArt: FocusHeroArtworkView
     private lateinit var heroCaption: TextView
     private lateinit var durationUnitButtons: List<Button>
     private lateinit var pomodoroPanel: LinearLayout
     private lateinit var timerSettingsPanel: LinearLayout
     private lateinit var quickActionsPanel: LinearLayout
+    private lateinit var configurationPanel: LinearLayout
+    private lateinit var configurationToggleButton: Button
+    private var configurationExpanded = false
     private lateinit var commitmentSlotsPanel: LinearLayout
     private lateinit var commitmentSlotButtons: List<Button>
     private lateinit var timerRing: FocusTimerRingView
@@ -92,6 +95,7 @@ class MainActivity : Activity() {
         prefs.edit().putBoolean(KEY_DARK, dark).apply()
         selectedPackages.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet())
         activeMode = prefs.getString(KEY_MODE, MODE_STUDY) ?: MODE_STUDY
+        configurationExpanded = activeMode != MODE_STUDY && !SessionClock.isActive(this)
         selectedDurationUnit = prefs.getString(KEY_DURATION_UNIT, "minutes")
             ?.takeIf { it in setOf("seconds", "minutes", "hours") } ?: "minutes"
         loadedSettingsSnapshot = settingsSnapshot()
@@ -122,6 +126,9 @@ class MainActivity : Activity() {
                 savedAllowed != selectedPackages || currentSnapshot != loadedSettingsSnapshot
             dark = savedDark
             ThemeMode.applyWindow(this, dark)
+            if (savedMode != activeMode) {
+                configurationExpanded = savedMode != MODE_STUDY && !SessionClock.isActive(this)
+            }
             activeMode = savedMode
             if (mustRebuild) {
                 selectedPackages.clear()
@@ -132,6 +139,7 @@ class MainActivity : Activity() {
             }
             restoreSession()
             updateBlockPermissionUi()
+            showMissedScheduleReminders()
             handleStrictExitIntent()
         }
     }
@@ -142,6 +150,25 @@ class MainActivity : Activity() {
             setIntent(intent)
             handleStrictExitIntent()
         }
+    }
+
+    private fun showMissedScheduleReminders() {
+        if (isStrictSessionActive()) return
+        val missedNames = FocusScheduleManager.consumeMissedReminderNames(this)
+        if (missedNames.isEmpty()) return
+
+        AlertDialog.Builder(this)
+            .setTitle("فات موعد تركيز دون إشعار")
+            .setMessage(
+                "لم يتمكن Android من عرض تذكير الموعد لأن إشعارات FocusGate غير متاحة. " +
+                    "المواعيد: " + missedNames.joinToString("، ") +
+                    ". راجع إعدادات الإشعارات والملفات المجدولة."
+            )
+            .setPositiveButton("إدارة الملفات") { _, _ ->
+                startActivity(Intent(this, FocusProfilesActivity::class.java))
+            }
+            .setNegativeButton("حسنًا", null)
+            .show()
     }
 
     private fun handleStrictExitIntent() {
@@ -239,7 +266,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         header.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_focusgate)
+            setImageResource(R.mipmap.ic_focusgate)
             contentDescription = "شعار FocusGate"
             scaleType = ImageView.ScaleType.FIT_CENTER
         }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(8) })
@@ -299,7 +326,9 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(1), 0, dp(11))
         })
-        heroArt = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        heroArt = FocusHeroArtworkView(this).apply {
+            contentDescription = "رسم توضيحي لوضع التركيز"
+        }
         heroCaption = TextView(this).apply {
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
@@ -343,7 +372,7 @@ class MainActivity : Activity() {
         sessionCard.addView(countLabel)
         timerRing = FocusTimerRingView(this)
         val timerFrame = FrameLayout(this).apply {
-            addView(timerRing, FrameLayout.LayoutParams(dp(218), dp(218), Gravity.CENTER))
+            addView(timerRing, FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER))
             sessionLabel = TextView(this@MainActivity).apply {
                 textSize = 29f
                 setTypeface(null, Typeface.BOLD)
@@ -354,7 +383,7 @@ class MainActivity : Activity() {
             }
             addView(sessionLabel, FrameLayout.LayoutParams(dp(178), dp(126), Gravity.CENTER))
         }
-        sessionCard.addView(timerFrame, matchHeight(220))
+        sessionCard.addView(timerFrame, matchHeight(196))
         sessionButton = Button(this).apply {
             styleButton(this, true)
             textSize = 15f
@@ -370,23 +399,44 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        fun quickAction(label: String, action: () -> Unit) = Button(this).apply {
+        fun quickAction(label: String, iconRes: Int, action: () -> Unit) = Button(this).apply {
             styleButton(this, false)
             text = label
-            textSize = 11f
+            textSize = 12f
+            gravity = Gravity.CENTER
+            val icon = getDrawable(iconRes)?.mutate()?.apply { setTint(accent) }
+            setCompoundDrawablesWithIntrinsicBounds(null, icon, null, null)
+            compoundDrawablePadding = dp(1)
+            setPadding(dp(4), dp(3), dp(4), dp(3))
             setOnClickListener { action() }
         }
-        quickRow.addView(quickAction("◈ الملفات", {
+        quickRow.addView(quickAction("الملفات", R.drawable.ic_quick_profiles, {
             startActivity(Intent(this@MainActivity, FocusProfilesActivity::class.java))
-        }), LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        quickRow.addView(quickAction("◎ المواقع", {
+        }), LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(5) })
+        quickRow.addView(quickAction("المواقع", R.drawable.ic_quick_websites, {
             startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
-        }), LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-        quickRow.addView(quickAction("↗ الإحصائيات", {
+        }), LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(5) })
+        quickRow.addView(quickAction("الإحصائيات", R.drawable.ic_quick_stats, {
             startActivity(Intent(this@MainActivity, FocusStatsActivity::class.java))
-        }), LinearLayout.LayoutParams(0, dp(46), 1f))
+        }), LinearLayout.LayoutParams(0, dp(52), 1f))
         quickActions.addView(quickRow)
         root.addView(quickActions, matchHeight(-2))
+
+        configurationToggleButton = Button(this).apply {
+            styleButton(this, false)
+            textSize = 13f
+            minHeight = dp(48)
+            setOnClickListener {
+                configurationExpanded = !configurationExpanded
+                updateConfigurationVisibility()
+            }
+        }
+        root.addView(configurationToggleButton, matchHeight(48))
+
+        configurationPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        root.addView(configurationPanel, matchHeight(-2))
 
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
@@ -397,7 +447,7 @@ class MainActivity : Activity() {
             Button(this).apply {
                 styleButton(this, index == modeIndex(activeMode))
                 text = label
-                textSize = 11f
+                textSize = 12f
                 minWidth = 0
                 minimumHeight = dp(56)
                 setPadding(dp(3), dp(4), dp(3), dp(4))
@@ -418,7 +468,7 @@ class MainActivity : Activity() {
         commitmentSlotsPanel.addView(sectionLabel("التطبيقات الإضافية المسموحة"))
         commitmentSlotsPanel.addView(TextView(this).apply {
             text = "اختر حتى ثلاثة تطبيقات إضافية. اترك أي خانة فارغة، ويمكن تغيير الاختيارات قبل بدء الجلسة فقط."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(2), 0, dp(8))
         })
@@ -446,7 +496,7 @@ class MainActivity : Activity() {
         })
         pomodoroPanel.addView(TextView(this).apply {
             text = "حدد التركيز والراحة وعدد الجولات."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, 0, 0, dp(8))
         })
@@ -569,7 +619,7 @@ class MainActivity : Activity() {
         pomoOptions.addView(pomoRow)
 
         val pomoSummary = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(7), 0, dp(2))
         }
@@ -577,7 +627,7 @@ class MainActivity : Activity() {
 
         pomoOptions.addView(TextView(this).apply {
             text = "اختيارات سريعة"
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(4))
         })
@@ -659,7 +709,7 @@ class MainActivity : Activity() {
         blockOptionsPanel.addView(sectionLabel("مكوّنات جلسة الحظر"))
         blockOptionsPanel.addView(TextView(this).apply {
             text = "اختر قيود الجلسة، وأضف بومودورو عند الحاجة."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(3), 0, dp(9))
         })
@@ -672,7 +722,7 @@ class MainActivity : Activity() {
             row.addView(control)
             row.addView(TextView(this).apply {
                 text = description
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, 0, 0, dp(2))
             })
@@ -722,7 +772,7 @@ class MainActivity : Activity() {
             setTextColor(primaryText)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) &&
-                hasNotificationListenerAccess() && blockAppsSwitch.isChecked
+                blockAppsSwitch.isChecked
             setOnCheckedChangeListener { _, checked ->
                 if (checked && !blockAppsSwitch.isChecked) {
                     blockNotificationsSwitch.isChecked = false
@@ -731,17 +781,31 @@ class MainActivity : Activity() {
                         "فعّل حظر التطبيقات أولاً؛ تأجيل الإشعارات يتبع التطبيقات المحظورة في الجلسة.",
                         Toast.LENGTH_LONG
                     ).show()
-                } else if (checked && !hasNotificationListenerAccess()) {
+                } else if (checked && !FocusServiceReadiness.isNotificationListenerReady(this@MainActivity)) {
                     blockNotificationsSwitch.isChecked = false
-                    Toast.makeText(
-                        this@MainActivity,
-                        "امنح إذن الوصول إلى الإشعارات أولاً، ثم فعّل الخيار.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    try {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    } catch (_: Exception) {
-                        Toast.makeText(this@MainActivity, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                    if (!FocusServiceReadiness.isNotificationListenerSupported(this@MainActivity)) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Android لا يدعم تأجيل الإشعارات على الأجهزة المصنفة منخفضة الذاكرة في هذا الإصدار.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else if (!hasNotificationListenerAccess()) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "امنح إذن الوصول إلى الإشعارات أولاً، ثم فعّل الخيار.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        try {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        } catch (_: Exception) {
+                            Toast.makeText(this@MainActivity, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "الإذن ممنوح، لكن خدمة تأجيل الإشعارات غير متصلة بعد. أعد المحاولة بعد اتصالها.",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 } else {
                     prefs.edit().putBoolean(KEY_FILTER_NOTIFICATIONS, checked).apply()
@@ -773,7 +837,7 @@ class MainActivity : Activity() {
         )
 
         blockOptionsStatus = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(5))
         }
@@ -786,7 +850,7 @@ class MainActivity : Activity() {
         fun blockToolButton(title: String, action: () -> Unit) = Button(this).apply {
             styleButton(this, false)
             text = title
-            textSize = 10f
+            textSize = 11f
             minWidth = 0
             setOnClickListener { action() }
         }
@@ -804,11 +868,11 @@ class MainActivity : Activity() {
         updateModeInfo()
         updateBlockOptionsStatus()
 
-        root.addView(setup, matchHeight(-2))
-        root.addView(commitmentSlotsPanel, matchHeight(-2))
-        root.addView(blockOptionsPanel, matchHeight(-2))
-        root.addView(pomodoroPanel, matchHeight(-2))
-        root.addView(timerSettings, matchHeight(-2))
+        configurationPanel.addView(setup, matchHeight(-2))
+        configurationPanel.addView(commitmentSlotsPanel, matchHeight(-2))
+        configurationPanel.addView(blockOptionsPanel, matchHeight(-2))
+        configurationPanel.addView(pomodoroPanel, matchHeight(-2))
+        configurationPanel.addView(timerSettings, matchHeight(-2))
 
         appsCardView = card()
         val appHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -830,7 +894,7 @@ class MainActivity : Activity() {
         }
         appsCardView.addView(appListModeSpinner, matchHeight(48))
         appListDescription = TextView(this).apply {
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(8))
         }
@@ -897,14 +961,15 @@ appsCardView.addView(appsCountLabel)
         }
         updateAppListModeInfo()
 
-        root.addView(appsCardView, matchHeight(-2))
-        root.addView(TextView(this).apply {
+        configurationPanel.addView(appsCardView, matchHeight(-2))
+        configurationPanel.addView(TextView(this).apply {
             text = "تُطلب أذونات Android عند تفعيل كل ميزة."
-            textSize = 10f
+            textSize = 12f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(8), 0, dp(12))
         })
+        updateConfigurationVisibility()
         val pageScroll = ScrollView(this).apply {
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -1030,11 +1095,26 @@ appsCardView.addView(appsCountLabel)
                 else -> "المواقع: جاهزة ($domains)"
             }
         )
-        pieces.add(if (blockNotificationsSwitch.isChecked) "الإشعارات: مفعّلة" else "الإشعارات: متوقفة")
+        val notificationFilterRequested =
+            prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) && blockAppsSwitch.isChecked
+        val notificationFilterReady = FocusServiceReadiness.isNotificationListenerReady(this)
+        pieces.add(
+            when {
+                !notificationFilterRequested -> "الإشعارات: متوقفة"
+                !FocusServiceReadiness.isNotificationListenerSupported(this) ->
+                    "الإشعارات: غير مدعومة على جهاز منخفض الذاكرة"
+                notificationFilterReady -> "الإشعارات: جاهزة"
+                !hasNotificationListenerAccess() -> "الإشعارات: إذن الوصول غير متاح"
+                else -> "الإشعارات: الخدمة غير متصلة"
+            }
+        )
         pieces.add(if (blockPomodoroSwitch.isChecked) "بومودورو: مفعّل" else "بومودورو: متوقف")
         blockOptionsStatus.text = pieces.joinToString("\n")
         val sitesNeedSetup = blockSitesSwitch.isChecked && (domains == 0 || !vpnActive)
-        blockOptionsStatus.setTextColor(if (sitesNeedSetup) FocusPalette.warning(dark) else secondaryText)
+        val notificationsNeedSetup = notificationFilterRequested && !notificationFilterReady
+        blockOptionsStatus.setTextColor(
+            if (sitesNeedSetup || notificationsNeedSetup) FocusPalette.warning(dark) else secondaryText
+        )
         val editable = prefs.getLong(KEY_END_AT, 0L) <= 0L
         blockAppsSwitch.isEnabled = editable
         blockSitesSwitch.isEnabled = editable
@@ -1043,38 +1123,47 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun hasNotificationListenerAccess(): Boolean =
-        getSystemService(android.app.NotificationManager::class.java)
-            .isNotificationListenerAccessGranted(
-                ComponentName(this, FocusGateNotificationListenerService::class.java)
-            )
+        FocusServiceReadiness.isNotificationListenerAccessGranted(this)
 
     private fun updateModeHero() {
         if (!::heroCard.isInitialized) return
-        val art: Int
         val colors: IntArray
         val caption: String
         when (activeMode) {
             MODE_DETERMINED -> {
-                art = R.drawable.art_mode_block
                 colors = intArrayOf(0xFF0A8BAA.toInt(), 0xFF6B36E8.toInt())
                 caption = "درع الحظر\nيبعد المشتتات"
             }
             MODE_STRICT -> {
-                art = R.drawable.art_mode_commit
                 colors = intArrayOf(0xFF101B3A.toInt(), 0xFF6938D9.toInt())
                 caption = "التزام كامل\nحتى ينتهي الوقت"
             }
             else -> {
-                art = R.drawable.art_mode_study
                 colors = intArrayOf(0xFF00AFCB.toInt(), 0xFF6D35E8.toInt())
                 caption = "جلسة بومودورو\nتركيز ثم راحة"
             }
         }
-        heroArt.setImageResource(art)
+        heroArt.mode = activeMode
+        heroArt.contentDescription = when (activeMode) {
+            MODE_DETERMINED -> "درع ثلاثي الأبعاد يرمز إلى الحظر"
+            MODE_STRICT -> "قفل ثلاثي الأبعاد يرمز إلى وضع الالتزام"
+            else -> "مؤقت ثلاثي الأبعاد يرمز إلى بومودورو"
+        }
         heroCaption.text = caption
         heroCard.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
             cornerRadius = dp(24).toFloat()
         }
+    }
+
+    private fun updateConfigurationVisibility() {
+        if (!::configurationPanel.isInitialized || !::configurationToggleButton.isInitialized) return
+        configurationPanel.visibility = if (configurationExpanded) View.VISIBLE else View.GONE
+        configurationToggleButton.text = if (configurationExpanded) {
+            "إخفاء إعدادات الوضع والتطبيقات"
+        } else {
+            "إعدادات الوضع والتطبيقات"
+        }
+        configurationToggleButton.contentDescription = configurationToggleButton.text
     }
 
     private fun updateModeInfo() {
@@ -1345,6 +1434,8 @@ appsCardView.addView(appsCountLabel)
         if (mode !in setOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)) return
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
         activeMode = mode
+        configurationExpanded = mode != MODE_STUDY
+        updateConfigurationVisibility()
         if (::pomodoroCheck.isInitialized) {
             pomodoroCheck.isChecked = mode == MODE_STUDY ||
                 (mode == MODE_DETERMINED && ::blockPomodoroSwitch.isInitialized && blockPomodoroSwitch.isChecked)
@@ -1421,12 +1512,18 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun isStrictSessionActive(): Boolean {
-        if (!SessionClock.isActive(this)) return false
         val sessionMode = prefs.getString(
             KEY_ACTIVE_SESSION_MODE,
             prefs.getString(KEY_MODE, MODE_STUDY)
         ) ?: MODE_STUDY
-        return sessionMode == MODE_STRICT
+        if (sessionMode != MODE_STRICT) return false
+        val remaining = SessionClock.remainingMillis(this)
+        return remaining > 0L || FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+            sessionMode = sessionMode,
+            sessionStartedAt = prefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+            sessionRemainingMillis = remaining,
+            deadlineExpired = SessionClock.isExpired(this)
+        )
     }
 
     /**
@@ -1556,16 +1653,35 @@ appsCardView.addView(appsCountLabel)
             }
         }
         if (activeMode == MODE_DETERMINED && blockNotificationsSwitch.isChecked &&
-            !hasNotificationListenerAccess()
+            !FocusServiceReadiness.isNotificationListenerReady(this)
         ) {
+            val permissionGranted = hasNotificationListenerAccess()
+            val platformSupported = FocusServiceReadiness.isNotificationListenerSupported(this)
             AlertDialog.Builder(this)
-                .setTitle("إذن الإشعارات مطلوب")
-                .setMessage("فعّل إذن الوصول إلى الإشعارات من Android ثم ارجع لتشغيل جلسة الحظر.")
-                .setPositiveButton("فتح الإعدادات") { _, _ ->
-                    try {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    } catch (_: Exception) {
-                        Toast.makeText(this, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                .setTitle(
+                    when {
+                        !platformSupported -> "ميزة تأجيل الإشعارات غير مدعومة"
+                        permissionGranted -> "خدمة تأجيل الإشعارات غير متصلة"
+                        else -> "إذن الإشعارات مطلوب"
+                    }
+                )
+                .setMessage(
+                    when {
+                        !platformSupported ->
+                            "يصنّف Android هذا الجهاز منخفض الذاكرة، ولا يتيح ربط Notification Listener على Android 10. أوقف خيار تأجيل الإشعارات ثم أعد بدء الجلسة."
+                        permissionGranted ->
+                            "إذن الوصول ممنوح، لكن خدمة FocusGate لم تؤكد اتصالها. أعد تفعيلها من إعدادات الإشعارات ثم ارجع."
+                        else ->
+                            "فعّل إذن الوصول إلى الإشعارات من Android ثم ارجع لتشغيل جلسة الحظر."
+                    }
+                )
+                .setPositiveButton(if (platformSupported) "فتح الإعدادات" else "حسنًا") { _, _ ->
+                    if (platformSupported) {
+                        try {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "تعذر فتح إعدادات الإشعارات.", Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
                 .setNegativeButton("إلغاء", null)
@@ -1625,25 +1741,18 @@ appsCardView.addView(appsCountLabel)
         remainingMs = durationSeconds * 1000L
         FocusStatsManager.start(this)
         prefs.edit()
-             .putLong(KEY_END_AT, sessionStartedAt + remainingMs)
             .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
             .apply()
         SessionClock.start(this, remainingMs, sessionStartedAt)
         updateBlockOptionsStatus()
         lastRenderedSessionActive = true
         if (!startSessionService()) {
-            FocusStatsManager.finish(this, completed = false)
-            prefs.edit()
-                .remove(KEY_END_AT)
-                .remove(KEY_SESSION_STARTED_AT)
-                .remove(KEY_ACTIVE_SESSION_MODE)
-                .apply()
-            SessionClock.clear(this)
-            if (activeMode == MODE_STRICT) CommitmentUsageStore.reset(this)
-            renderSession()
+            abortSessionAfterServiceStartFailure()
             return
         }
         FocusSoundController.play(this, FocusSoundController.Cue.START)
+        configurationExpanded = false
+        updateConfigurationVisibility()
         startTimer()
         if (activeMode == MODE_STRICT) openCommitmentHome()
     }
@@ -1653,7 +1762,15 @@ appsCardView.addView(appsCountLabel)
         if (end <= 0L) {
             phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
             phaseBoundaryCheck = null
+            val staleSessionMode = prefs.getString(KEY_ACTIVE_SESSION_MODE, null)
             FocusStatsManager.finish(this, completed = false)
+            if (staleSessionMode == MODE_STRICT) CommitmentUsageStore.reset(this)
+            prefs.edit()
+                .remove(KEY_SESSION_STARTED_AT)
+                .remove(KEY_ACTIVE_SESSION_MODE)
+                .remove("strict_exit_unlock_at")
+                .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS, false)
+                .apply()
             SessionClock.clear(this)
             timer?.cancel()
             timer = null
@@ -1669,15 +1786,36 @@ appsCardView.addView(appsCountLabel)
         phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
         phaseBoundaryCheck = null
         if (!startSessionService()) {
-            FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove(KEY_END_AT).apply()
-            SessionClock.clear(this)
-            timer?.cancel()
-            timer = null
-            renderSession()
+            abortSessionAfterServiceStartFailure()
             return
         }
         startTimer()
+    }
+
+    /**
+     * A failed foreground-service start leaves no component responsible for
+     * ending the persisted session. Close statistics first, then clear every
+     * session marker so Commitment cannot remain blocked without its timer.
+     */
+    private fun abortSessionAfterServiceStartFailure() {
+        val staleMode = prefs.getString(KEY_ACTIVE_SESSION_MODE, null)
+        FocusStatsManager.finish(this, completed = false)
+        if (staleMode == MODE_STRICT) CommitmentUsageStore.reset(this)
+
+        timer?.cancel()
+        timer = null
+        phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
+        phaseBoundaryCheck = null
+        remainingMs = 0L
+
+        prefs.edit()
+            .remove(KEY_SESSION_STARTED_AT)
+            .remove(KEY_ACTIVE_SESSION_MODE)
+            .remove("strict_exit_unlock_at")
+            .putBoolean(KEY_SESSION_FILTER_NOTIFICATIONS, false)
+            .apply()
+        SessionClock.clear(this)
+        renderSession()
     }
 
     /**
@@ -1708,21 +1846,17 @@ appsCardView.addView(appsCountLabel)
         renderSession()
 
         if (attempt >= MAX_PHASE_BOUNDARY_RETRIES) {
-            phaseBoundaryCheck = null
             Toast.makeText(
                 this,
-                "لم يستجب مؤقت الجلسة بعد انتهاء المرحلة. يمكنك إيقاف الجلسة أو إعادة فتح التطبيق للمحاولة مجددًا.",
+                "لم يستجب مؤقت الجلسة بعد انتهاء المرحلة؛ أُوقفت الجلسة باعتبارها غير مكتملة.",
                 Toast.LENGTH_LONG
             ).show()
+            abortSessionAfterServiceStartFailure()
             return
         }
 
         if (!startSessionService()) {
-            phaseBoundaryCheck = null
-            FocusStatsManager.finish(this, completed = false)
-            prefs.edit().remove(KEY_END_AT).apply()
-            SessionClock.clear(this)
-            renderSession()
+            abortSessionAfterServiceStartFailure()
             return
         }
 
@@ -1815,8 +1949,15 @@ appsCardView.addView(appsCountLabel)
     }
 
     private fun stopSession() {
-        val strictSession = isStrictSessionActive()
-        val timerReachedEnd = SessionClock.remainingMillis(this) <= 0L
+        // The visible strict-session flag may already be false at the exact
+        // deadline; use persisted session identity to classify its completion.
+        val persistedSessionMode = prefs.getString(
+            KEY_ACTIVE_SESSION_MODE,
+            prefs.getString(KEY_MODE, MODE_STUDY)
+        ) ?: MODE_STUDY
+        val strictSession = persistedSessionMode == MODE_STRICT &&
+            prefs.getLong(KEY_SESSION_STARTED_AT, 0L) > 0L
+        val timerReachedEnd = SessionClock.isExpired(this)
         if (strictSession && !timerReachedEnd) {
             showStrictEndDialog()
             return
@@ -1826,9 +1967,10 @@ appsCardView.addView(appsCountLabel)
         phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
         phaseBoundaryCheck = null
         remainingMs = 0L
-        FocusStatsManager.finish(this, completed = strictSession && timerReachedEnd)
+        // A verified elapsed deadline is a completed session in every mode.
+        // Manual stops before the deadline remain interrupted sessions.
+        FocusStatsManager.finish(this, completed = timerReachedEnd)
         prefs.edit()
-            .remove(KEY_END_AT)
             .remove(KEY_SESSION_STARTED_AT)
             .remove(KEY_ACTIVE_SESSION_MODE)
             .apply()
@@ -1838,7 +1980,11 @@ appsCardView.addView(appsCountLabel)
         renderSession()
         Toast.makeText(
             this,
-            if (strictSession && timerReachedEnd) "انتهى وقت الالتزام." else "تم إيقاف الجلسة.",
+            when {
+                !timerReachedEnd -> "تم إيقاف الجلسة."
+                strictSession -> "انتهى وقت الالتزام."
+                else -> "انتهى وقت التركيز."
+            },
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -1976,7 +2122,8 @@ appsCardView.addView(appsCountLabel)
             prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false).toString(),
             prefs.getBoolean("focus_sounds_enabled", true).toString(),
             (prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet()) ?: emptySet()).sorted().joinToString(","),
-            FocusServiceReadiness.isVpnReady(this).toString()
+            FocusServiceReadiness.isVpnReady(this).toString(),
+            FocusServiceReadiness.isNotificationListenerReady(this).toString()
         ).joinToString("|")
     }
 

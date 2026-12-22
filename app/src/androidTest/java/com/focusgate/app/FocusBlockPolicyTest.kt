@@ -7,6 +7,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.Button
 import android.widget.EditText
 import android.widget.Spinner
 import android.content.Intent
@@ -579,6 +580,11 @@ class FocusBlockPolicyTest {
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
             instrumentation.waitForIdleSync()
+            assertEquals("Study setup should start collapsed", null, findText(activity.window.decorView, "وضع التركيز"))
+            val configurationToggle = findText(activity.window.decorView, "إعدادات الوضع والتطبيقات")
+            assertNotNull("Configuration controls should remain reachable", configurationToggle)
+            instrumentation.runOnMainSync { configurationToggle!!.performClick() }
+            instrumentation.waitForIdleSync()
             assertNotNull(findText(activity.window.decorView, "وضع التركيز"))
             assertEquals(null, findText(activity.window.decorView, "تفعيل مؤقت بومودورو"))
             assertNotNull(findEditText(activity.window.decorView, "اكتب العدد هنا"))
@@ -630,7 +636,16 @@ class FocusBlockPolicyTest {
             }
             instrumentation.waitForIdleSync()
             assertEquals("study", prefs.getString("focus_mode", "study"))
-            assertNotNull(findText(activity.window.decorView, "🍅 تقنية بومودورو"))
+            assertEquals(
+                "Returning to study should collapse setup again",
+                null,
+                findText(activity.window.decorView, "🍅 تقنية بومودورو")
+            )
+            val studyConfigurationToggle = findText(activity.window.decorView, "إعدادات الوضع والتطبيقات")
+            assertNotNull("Study configuration should remain reachable after switching modes", studyConfigurationToggle)
+            instrumentation.runOnMainSync { studyConfigurationToggle!!.performClick() }
+            instrumentation.waitForIdleSync()
+            assertNotNull("Pomodoro settings should be visible after opening study setup", findText(activity.window.decorView, "🍅 تقنية بومودورو"))
         } finally {
             activity.finish()
             prefs.edit().putString("focus_mode", oldMode)
@@ -661,6 +676,10 @@ class FocusBlockPolicyTest {
         prefs.edit().putString("focus_mode", "study").putBoolean("pomodoro_enabled", false).remove("session_end_at").commit()
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
+            instrumentation.waitForIdleSync()
+            val configurationToggle = findText(activity.window.decorView, "إعدادات الوضع والتطبيقات")
+            assertNotNull("Configuration controls should remain reachable", configurationToggle)
+            instrumentation.runOnMainSync { configurationToggle!!.performClick() }
             instrumentation.waitForIdleSync()
             val toggle = findText(activity.window.decorView, "تفعيل مؤقت بومودورو")
             val regularDuration = findEditText(activity.window.decorView, "اكتب العدد هنا")
@@ -724,6 +743,10 @@ class FocusBlockPolicyTest {
         ) as MainActivity
         var profiles: FocusProfilesActivity? = null
         try {
+            instrumentation.waitForIdleSync()
+            val configurationToggle = findText(main.window.decorView, "إعدادات الوضع والتطبيقات")
+            assertNotNull("Configuration controls should remain reachable", configurationToggle)
+            instrumentation.runOnMainSync { configurationToggle!!.performClick() }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertEquals(null, findText(main.window.decorView, "تفعيل مؤقت بومودورو"))
@@ -816,13 +839,16 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun websiteBlockerScreenRendersEntryListAndInactiveVpnState() {
+    fun websiteBlockerIgnoresStalePersistedVpnActiveFlag() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val oldActive = prefs.getBoolean("site_vpn_active", false)
         val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
-        prefs.edit().putBoolean("site_vpn_active", false).putStringSet("blocked_sites", emptySet()).commit()
+        // Simulate an old process that died without clearing its persisted marker.
+        // No live TUN or worker heartbeat exists in this instrumentation test.
+        FocusServiceReadiness.markVpnStopped(context)
+        prefs.edit().putBoolean("site_vpn_active", true).putStringSet("blocked_sites", emptySet()).commit()
 
         val intent = Intent(context, WebsiteBlockerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as WebsiteBlockerActivity
@@ -832,6 +858,7 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(activity.window.decorView, "إضافة موقع"))
             assertNotNull(findText(activity.window.decorView, "إضافة إلى قائمة الحظر"))
             assertNotNull(findText(activity.window.decorView, "حظر المواقع متوقف"))
+            assertNotNull(findText(activity.window.decorView, "تفعيل حظر المواقع"))
             assertNotNull(findText(activity.window.decorView, "قائمتك فارغة"))
             assertNotNull(findText(activity.window.decorView, "بعد التفعيل"))
         } finally {
@@ -848,8 +875,8 @@ class FocusBlockPolicyTest {
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val oldActive = prefs.getBoolean("site_vpn_active", false)
         val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
-        // Pretend the user has already granted VPN and the service is active,
-        // so adding a site does not open the first-use consent dialog.
+        // A stale persisted "active" marker must not be treated as a live tunnel.
+        // The domain is still stored, but the user must confirm/start the VPN separately.
         prefs.edit().putBoolean("site_vpn_active", true).putStringSet("blocked_sites", emptySet()).commit()
 
         val intent = Intent(context, WebsiteBlockerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -873,6 +900,50 @@ class FocusBlockPolicyTest {
         } finally {
             activity.finish()
             prefs.edit().putBoolean("site_vpn_active", oldActive).putStringSet("blocked_sites", oldDomains).commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun removingLastBlockedDomainStopsStaleVpnState() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldDomains = prefs.getStringSet("blocked_sites", emptySet())?.toSet() ?: emptySet()
+        context.stopService(Intent(context, VpnDnsBlockService::class.java))
+        FocusServiceReadiness.markVpnStopped(context)
+        prefs.edit()
+            .putBoolean("site_vpn_active", true)
+            .putStringSet("blocked_sites", setOf("example.com"))
+            .commit()
+
+        val intent = Intent(context, WebsiteBlockerActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as WebsiteBlockerActivity
+        try {
+            instrumentation.waitForIdleSync()
+            val delete = findButton(activity.window.decorView, "حذف")
+            assertNotNull("The stored blocked domain should expose a delete button", delete)
+            instrumentation.runOnMainSync { delete!!.performClick() }
+            instrumentation.waitForIdleSync()
+
+            assertTrue(
+                "Removing the final domain should empty the block list",
+                (prefs.getStringSet("blocked_sites", emptySet()) ?: emptySet()).isEmpty()
+            )
+            assertFalse(
+                "A stale persisted marker must not survive removal of the final domain",
+                prefs.getBoolean("site_vpn_active", false)
+            )
+            assertFalse(FocusServiceReadiness.isVpnReady(context))
+        } finally {
+            activity.finish()
+            context.stopService(Intent(context, VpnDnsBlockService::class.java))
+            FocusServiceReadiness.markVpnStopped(context)
+            prefs.edit()
+                .putBoolean("site_vpn_active", false)
+                .putStringSet("blocked_sites", oldDomains)
+                .commit()
             instrumentation.waitForIdleSync()
         }
     }
@@ -1190,6 +1261,17 @@ class FocusBlockPolicyTest {
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) {
                 findEditText(view.getChildAt(index), hint)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findButton(view: View, expected: String): Button? {
+        if (view !is ViewGroup && view is Button && view.text?.toString() == expected) return view
+        if (view is Button && view.text?.toString() == expected) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findButton(view.getChildAt(index), expected)?.let { return it }
             }
         }
         return null

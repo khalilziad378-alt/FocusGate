@@ -59,7 +59,7 @@ internal object FocusPalette {
         if (dark) 0xFFB8C4E8.toInt() else 0xFF586687.toInt()
 
     fun accent(dark: Boolean) =
-        if (dark) 0xFF38E5F5.toInt() else 0xFF087FAF.toInt()
+        if (dark) 0xFF38E5F5.toInt() else 0xFF06769D.toInt()
 
     fun primaryButton(dark: Boolean) =
         if (dark) 0xFF7D4FFF.toInt() else 0xFF4C35D9.toInt()
@@ -89,9 +89,10 @@ internal object FocusPalette {
     }
 
     fun primaryButtonGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF00CFEA.toInt(), 0xFF7138E8.toInt())
+        // Keep white button labels above WCAG AA contrast across the gradient.
+        intArrayOf(0xFF087D8D.toInt(), 0xFF6638C5.toInt())
     } else {
-        intArrayOf(0xFF087FAF.toInt(), 0xFF5B36E8.toInt())
+        intArrayOf(0xFF06769D.toInt(), 0xFF5B36E8.toInt())
     }
 
     fun chartGradient(dark: Boolean) = if (dark) {

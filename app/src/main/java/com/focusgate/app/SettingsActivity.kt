@@ -52,6 +52,17 @@ class SettingsActivity : Activity() {
         hasResumedOnce = true
     }
 
+
+    private fun appVersionLabel(): String {
+        val versionName = try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (_: Exception) {
+            null
+        }
+        return versionName?.let { "FocusGate · الإصدار $it" } ?: "FocusGate"
+    }
+
     private fun buildScreen() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -138,15 +149,52 @@ class SettingsActivity : Activity() {
         var changingRuntimeSwitch = false
         val runtimeHelp = TextView(this).apply {
             text = "عند الإيقاف تنتهي الجلسة ويتوقف VPN والأصوات والمواعيد، ولا تبدأ جلسات جديدة حتى تعيد تشغيل الخدمات. إعداداتك تبقى محفوظة."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(4))
         }
+        fun persistRuntimeState(enabled: Boolean) {
+            runtimeSwitch.isEnabled = false
+            runtimeHelp.text = if (enabled) {
+                "جارٍ تشغيل خدمات FocusGate..."
+            } else {
+                "جارٍ إيقاف الجلسة وحفظ حالتها..."
+            }
+            Thread({
+                val saved = try {
+                    FocusRuntimeManager.setEnabled(this@SettingsActivity, enabled)
+                } catch (_: Exception) {
+                    false
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    changingRuntimeSwitch = true
+                    runtimeSwitch.isChecked = enabled
+                    changingRuntimeSwitch = false
+                    runtimeSwitch.isEnabled = true
+                    runtimeHelp.text = when {
+                        !saved -> "تغيّرت حالة التشغيل داخل التطبيق، لكن Android لم يؤكد حفظها على القرص. أعد المحاولة قبل إغلاق التطبيق."
+                        enabled -> "الخدمات مفعّلة. لا يبدأ الحظر إلا عند تشغيله."
+                        else -> "الخدمات متوقفة، وتم حفظ الإيقاف. يمكنك تشغيلها من هنا."
+                    }
+                    runtimeHelp.setTextColor(
+                        if (saved) secondaryText else FocusPalette.warning(dark)
+                    )
+                    if (!saved) {
+                        Toast.makeText(
+                            this@SettingsActivity,
+                            "تعذر تأكيد حفظ حالة الإيقاف. أعد المحاولة.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }, "FocusGate-RuntimeToggle").start()
+        }
+
         runtimeSwitch.setOnCheckedChangeListener { _, checked ->
             if (changingRuntimeSwitch) return@setOnCheckedChangeListener
             if (checked) {
-                FocusRuntimeManager.setEnabled(this@SettingsActivity, true)
-                runtimeHelp.text = "الخدمات مفعّلة. لا يبدأ الحظر إلا عند تشغيله."
+                persistRuntimeState(true)
             } else {
                 changingRuntimeSwitch = true
                 runtimeSwitch.isChecked = true
@@ -155,11 +203,7 @@ class SettingsActivity : Activity() {
                     .setTitle("إيقاف خدمات FocusGate؟")
                     .setMessage("سيتم إنهاء الجلسة الحالية وإيقاف VPN والمواعيد. لن تُحذف إعداداتك.")
                     .setPositiveButton("إيقاف") { _, _ ->
-                        FocusRuntimeManager.setEnabled(this@SettingsActivity, false)
-                        changingRuntimeSwitch = true
-                        runtimeSwitch.isChecked = false
-                        changingRuntimeSwitch = false
-                        runtimeHelp.text = "الخدمات متوقفة. يمكنك تشغيلها من هنا."
+                        persistRuntimeState(false)
                     }
                     .setNegativeButton("إلغاء", null)
                     .show()
@@ -194,7 +238,7 @@ class SettingsActivity : Activity() {
         val soundCard = card()
         val soundStatus = TextView(this).apply {
             text = "يمكنك تشغيل كل صوت أو إيقافه واختيار ملف صوتي من الهاتف."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
         }
@@ -207,7 +251,7 @@ class SettingsActivity : Activity() {
         soundCard.addView(soundSwitch)
         soundCard.addView(TextView(this).apply {
             text = "يمكنك التحكم في كل حدث بصورة مستقلة. اختر ملفًا محليًا، وسيُستخدم أول 8 ثوانٍ كحد أقصى. الملفات تبقى على الهاتف ولا تُرفع إلى الإنترنت."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(9))
         })
@@ -254,7 +298,7 @@ class SettingsActivity : Activity() {
                 ?: "الصوت الافتراضي المرفق"
             val fileLabel = TextView(this).apply {
                 text = "ملف الصوت: $selectedName"
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, dp(2), 0, dp(6))
             }
@@ -274,7 +318,7 @@ class SettingsActivity : Activity() {
             }
             cuePanel.addView(TextView(this).apply {
                 text = "النغمة المدمجة"
-                textSize = 10f
+                textSize = 11f
                 setTextColor(secondaryText)
                 setPadding(0, dp(2), 0, dp(3))
             })
@@ -300,14 +344,14 @@ class SettingsActivity : Activity() {
                 } else {
                     "تغيير الصوت"
                 }
-                textSize = 10f
+                textSize = 11f
                 minWidth = 0
                 setOnClickListener { openSoundPicker(cue) }
             }
             val previewButton = Button(this).apply {
                 styleButton(this, false)
                 text = "تجربة"
-                textSize = 10f
+                textSize = 11f
                 minWidth = 0
                 setOnClickListener { clickedView ->
                     if (!soundSwitch.isChecked || !cueSwitch.isChecked) {
@@ -329,7 +373,7 @@ class SettingsActivity : Activity() {
             val resetButton = Button(this).apply {
                 styleButton(this, false)
                 text = "الافتراضي"
-                textSize = 10f
+                textSize = 11f
                 minWidth = 0
                 setOnClickListener {
                     val uriText = FocusSoundController.customSoundUri(this@SettingsActivity, cue)
@@ -443,7 +487,7 @@ class SettingsActivity : Activity() {
             } else {
                 "ميزة اختيارية تحتاج إذن «الوصول إلى الإشعارات» من Android. لا تحتاج إذن عدم الإزعاج. بعد منح الإذن، ارجع وفعّل المفتاح."
             }
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(8))
         })
@@ -457,23 +501,24 @@ class SettingsActivity : Activity() {
 
         content.addView(section("الصلاحيات والخدمات"))
         val permissions = card()
-        val accessibilityEnabled = isAccessibilityBlockingEnabled()
-        val accessibilityConnected = prefs.getBoolean("accessibility_service_connected", false)
+        val accessibilityEnabled = FocusServiceReadiness.isAccessibilityEnabled(this)
+        val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(this)
         permissions.addView(settingRow(
             "خدمة حظر التطبيقات",
             when {
-                accessibilityEnabled && accessibilityConnected -> "الإذن ممنوح والخدمة متصلة حاليًا."
-                accessibilityEnabled -> "الإذن ظاهر كمفعّل، لكن الخدمة لم تؤكد اتصالها بعد. راجع قيود البطارية."
-                else -> "الخدمة غير مفعّلة. يلزم تشغيلها يدويًا من إعدادات إمكانية الوصول."
+                accessibilityReady -> "الإذن ممنوح والخدمة متصلة وجاهزة حاليًا."
+                !accessibilityEnabled -> "الخدمة غير مفعّلة. يلزم تشغيلها يدويًا من إعدادات إمكانية الوصول."
+                !FocusRuntimeManager.isEnabled(this) -> "الخدمة مفعّلة في Android، لكن خدمات FocusGate متوقفة."
+                else -> "الإذن مفعّل، لكن اتصال الخدمة غير مؤكد حاليًا. راجع قيود البطارية."
             },
             if (accessibilityEnabled) "مراجعة الإذن" else "تفعيل الخدمة"
         ) { openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) })
         permissions.addView(separator())
-        val vpnActive = prefs.getBoolean("site_vpn_active", false)
+        val vpnActive = FocusServiceReadiness.isVpnReady(this)
         permissions.addView(settingRow(
             "حظر المواقع",
-            if (vpnActive) "اتصال VPN المحلي ظاهر كمفعّل."
-            else "أدر قائمة المواقع وامنح موافقة VPN المحلية عند الحاجة.",
+            if (vpnActive) "اتصال VPN المحلي نشط وجاهز حاليًا."
+            else "اتصال VPN المحلي غير نشط. سيعمل عند تفعيل حظر المواقع ومنح موافقة VPN.",
             "إدارة المواقع"
         ) { startActivity(Intent(this, WebsiteBlockerActivity::class.java)) })
         permissions.addView(separator())
@@ -517,15 +562,15 @@ class SettingsActivity : Activity() {
         })
         privacy.addView(TextView(this).apply {
             text = "الإحصائيات وملفات التركيز محفوظة محليًا. يمكنك إيقاف جلسة الحظر أو تعطيل صلاحيات FocusGate من إعدادات Android في أي وقت. التطبيق لا يمنع إزالة تثبيته."
-            textSize = 11f
+            textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
         })
         content.addView(privacy)
 
         content.addView(TextView(this).apply {
-            text = "FocusGate · الإصدار 0.1.0"
-            textSize = 11f
+            text = appVersionLabel()
+            textSize = 12f
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(10))
@@ -688,14 +733,14 @@ class SettingsActivity : Activity() {
             })
             addView(TextView(this@SettingsActivity).apply {
                 text = description
-                textSize = 11f
+                textSize = 12f
                 setTextColor(secondaryText)
                 setPadding(0, dp(3), 0, dp(7))
             })
             addView(Button(this@SettingsActivity).apply {
                 styleButton(this, false)
                 text = actionLabel
-                textSize = 11f
+                textSize = 12f
                 setOnClickListener { action() }
             })
         }
