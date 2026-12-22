@@ -39,6 +39,9 @@ internal class FocusWeeklyChartView(
     private fun dp(value: Float) = value * resources.displayMetrics.density
     private fun sp(value: Float) = value * resources.displayMetrics.scaledDensity
 
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        (color and 0x00FFFFFF) or ((alpha.coerceIn(0, 255)) shl 24)
+
     private fun formatAxisDuration(seconds: Long): String {
         val safeSeconds = seconds.coerceAtLeast(0L)
         if (safeSeconds < 60L) return "${safeSeconds}ث"
