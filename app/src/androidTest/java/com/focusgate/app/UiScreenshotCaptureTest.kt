@@ -95,6 +95,17 @@ class UiScreenshotCaptureTest {
                         instrumentation.waitForIdleSync()
                         Thread.sleep(200)
                         val decor = activity.window.decorView
+                        if (screen.name.startsWith("main_")) {
+                            val modeButtonLabel = when (screen.mode) {
+                                "determined" -> "الحظر"
+                                "strict" -> "الالتزام"
+                                else -> "بومودورو"
+                            }
+                            val modeButton = findButton(decor, modeButtonLabel)
+                                ?: throw AssertionError("Mode selector $modeButtonLabel should be present")
+                            instrumentation.runOnMainSync { modeButton.performClick() }
+                            instrumentation.waitForIdleSync()
+                        }
                         assertEquals("${screen.name} must inherit the Arabic-first RTL layout", View.LAYOUT_DIRECTION_RTL, decor.layoutDirection)
                         assertEquals("${screen.name} must use first-strong text direction", View.TEXT_DIRECTION_FIRST_STRONG, decor.textDirection)
                         assertNotNull("${screen.name} must keep its content scrollable", findScrollView(decor))
@@ -110,9 +121,13 @@ class UiScreenshotCaptureTest {
                                 "strict" -> "جلسة الالتزام"
                                 else -> "جلسة بومودورو"
                             }
+                            val actualModeTitles = listOf("وضع بومودورو", "مركز الحظر", "وضع الالتزام")
+                                .filter { findTextContaining(decor, it) != null }
+                            val selectedModeTitle = findTextContaining(decor, expectedModeTitle)
                             assertNotNull(
-                                "${screen.name} should show the selected mode title",
-                                findTextContaining(decor, expectedModeTitle)
+                                "${screen.name} should show the selected mode title " +
+                                    "(stored=${prefs.getString("focus_mode", "unset")}, visible=$actualModeTitles)",
+                                selectedModeTitle
                             )
                             assertNotNull(
                                 "${screen.name} should show the selected session title",
