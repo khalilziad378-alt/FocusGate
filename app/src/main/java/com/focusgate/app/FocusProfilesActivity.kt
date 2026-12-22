@@ -325,6 +325,29 @@ class FocusProfilesActivity : Activity() {
             return
         }
 
+        if (scheduledCount == 0) {
+            val noSchedules = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(surface, border)
+            }
+            noSchedules.addView(TextView(this).apply {
+                text = "لا توجد جداول محفوظة"
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+            })
+            noSchedules.addView(TextView(this).apply {
+                text = "اختر «الجدول» في أي ملف لتحديد الأيام والوقت. حالة الإذن والبدء التلقائي موضحة أعلاه."
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(4), 0, 0)
+            })
+            list.addView(noSchedules, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(10)
+            })
+        }
+
         profiles.forEach { profile ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -529,7 +552,10 @@ class FocusProfilesActivity : Activity() {
             }
         }
         val days = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        checks.forEach { days.addView(it) }
+        checks.forEach { check ->
+            check.minHeight = dp(48)
+            days.addView(check, LinearLayout.LayoutParams(-1, -2))
+        }
         container.addView(TextView(this).apply {
             text = "أيام التكرار"
             textSize = 13f
@@ -537,9 +563,13 @@ class FocusProfilesActivity : Activity() {
         })
         container.addView(days)
 
+        val dialogScroll = ScrollView(this).apply {
+            isFillViewport = false
+            addView(container)
+        }
         AlertDialog.Builder(this)
             .setTitle("جدولة " + profile.name)
-            .setView(container)
+            .setView(dialogScroll)
             .setPositiveButton("حفظ الجدول") { _, _ ->
                 val mask = checks.mapIndexedNotNull { index, check ->
                     if (check.isChecked) 1 shl index else null

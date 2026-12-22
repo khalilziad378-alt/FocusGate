@@ -264,6 +264,7 @@ class SettingsActivity : Activity() {
             FocusSoundController.Cue.COMPLETE,
             FocusSoundController.Cue.SCHEDULE_REMINDER
         )
+        val cueStateRefreshers = mutableListOf<() -> Unit>()
         cueOptions.forEachIndexed { index, cue ->
             val cuePanel = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -289,6 +290,7 @@ class SettingsActivity : Activity() {
                         "تم إيقاف صوت ${cue.label}."
                     }
                     soundStatus.setTextColor(if (checked) FocusPalette.success(dark) else secondaryText)
+                    cueStateRefreshers.forEach { it() }
                 }
             }
             cueHeader.addView(cueSwitch, LinearLayout.LayoutParams(0, -2, 1f))
@@ -297,12 +299,15 @@ class SettingsActivity : Activity() {
             val selectedName = FocusSoundController.customSoundName(this, cue)
                 ?: "الصوت الافتراضي المرفق"
             val fileLabel = TextView(this).apply {
-                text = "ملف الصوت: $selectedName"
+                val isCustom = FocusSoundController.customSoundUri(this@SettingsActivity, cue) != null
+                text = if (isCustom) "صوت مخصص: $selectedName" else "الصوت الافتراضي: $selectedName"
                 textSize = 11f
-                setTextColor(secondaryText)
+                setTextColor(if (isCustom) FocusPalette.accentText(dark) else secondaryText)
                 setPadding(0, dp(2), 0, dp(6))
             }
             cuePanel.addView(fileLabel)
+            var refreshCueState: (() -> Unit)? = null
+            cueStateRefreshers += { refreshCueState?.invoke() }
 
             val presets = FocusSoundController.presetOptions()
             val presetSpinner = android.widget.Spinner(this).apply {
@@ -322,7 +327,7 @@ class SettingsActivity : Activity() {
                 setTextColor(secondaryText)
                 setPadding(0, dp(2), 0, dp(3))
             })
-            cuePanel.addView(presetSpinner, LinearLayout.LayoutParams(-1, dp(44)))
+            cuePanel.addView(presetSpinner, LinearLayout.LayoutParams(-1, dp(48)))
             presetSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
@@ -391,7 +396,9 @@ class SettingsActivity : Activity() {
                         .putString(FocusSoundController.presetPreferenceKey(cue), FocusSoundController.Preset.CLASSIC.id)
                         .apply()
                     presetSpinner.setSelection(0)
-                    fileLabel.text = "ملف الصوت: الصوت الافتراضي المرفق"
+                    fileLabel.text = "الصوت الافتراضي: الصوت الافتراضي المرفق"
+                    fileLabel.setTextColor(secondaryText)
+                    refreshCueState?.invoke()
                     chooseButton.text = "إضافة صوت"
                     soundStatus.text = "عاد صوت ${cue.label} إلى الصوت الافتراضي."
                     soundStatus.setTextColor(FocusPalette.success(dark))
@@ -404,7 +411,21 @@ class SettingsActivity : Activity() {
                 marginEnd = dp(5)
             })
             cueActions.addView(resetButton, LinearLayout.LayoutParams(0, dp(48), 0.9f))
+            cueActions.minimumHeight = dp(48)
             cuePanel.addView(cueActions)
+            refreshCueState = {
+                val customSound = FocusSoundController.customSoundUri(this, cue) != null
+                val enabled = soundSwitch.isChecked && cueSwitch.isChecked
+                val currentName = FocusSoundController.customSoundName(this, cue)
+                    ?: "الصوت الافتراضي المرفق"
+                val source = if (customSound) "صوت مخصص" else "الصوت الافتراضي"
+                val state = if (enabled) "مفعّل" else "موقوف"
+                fileLabel.text = "$source: $currentName · $state"
+                fileLabel.setTextColor(
+                    if (enabled) FocusPalette.accentText(dark) else secondaryText
+                )
+            }
+            refreshCueState?.invoke()
 
             soundCard.addView(cuePanel)
             if (index < cueOptions.lastIndex) soundCard.addView(separator())
@@ -521,6 +542,46 @@ class SettingsActivity : Activity() {
             else "اتصال VPN المحلي غير نشط. سيعمل عند تفعيل حظر المواقع ومنح موافقة VPN.",
             "إدارة المواقع"
         ) { startActivity(Intent(this, WebsiteBlockerActivity::class.java)) })
+        permissions.addView(separator())
+        val appOps = getSystemService(APP_OPS_SERVICE) as android.app.AppOpsManager
+        val usageAccessGranted = appOps.checkOpNoThrow(
+            android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            packageName
+        ) == android.app.AppOpsManager.MODE_ALLOWED
+        permissions.addView(settingRow(
+            "إحصائيات الاستخدام",
+            if (usageAccessGranted) "إذن الاستخدام ممنوح. تُستخدم البيانات لحدود التطبيقات التي تختارها."
+            else "الإذن غير ممنوح. لن تُعرض أوقات الاستخدام أو تُطبّق حدودها حتى تسمح به من Android.",
+            "إدارة الحدود"
+        ) { startActivity(Intent(this, UsageLimitsActivity::class.java)) })
+        permissions.addView(separator())
+        val exactAlarmsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+        permissions.addView(settingRow(
+            "المنبّهات الدقيقة",
+            when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S ->
+                    "لا يحتاج هذا الإصدار إذن المنبّهات الدقيقة."
+                exactAlarmsGranted -> "الإذن متاح حاليًا لبدء الجداول في موعدها."
+                else -> "الإذن غير متاح؛ قد يقتصر الجدول على تذكير بدل البدء التلقائي."
+            },
+            "إدارة الجداول"
+        ) { startActivity(Intent(this, FocusProfilesActivity::class.java)) })
+        permissions.addView(separator())
+        val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        permissions.addView(settingRow(
+            "إذن إشعارات Android",
+            if (notificationPermissionGranted) "الإذن متاح. تُعرض تذكيرات الجداول وتنبيهات الجلسات وفق إعداداتك."
+            else "الإذن غير ممنوح؛ قد لا تظهر تذكيرات الجداول وتنبيهات الجلسات.",
+            "إعدادات الإشعارات"
+        ) {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            openIntent(intent)
+        })
         permissions.addView(separator())
         permissions.addView(settingRow(
             "إشعارات FocusGate",

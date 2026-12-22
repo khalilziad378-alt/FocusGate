@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/focus-modes-product-spec
+      - fix/session-clock-stop-race
     paths:
       - "app/**"
       - "build.gradle.kts"
@@ -80,6 +81,8 @@ jobs:
             ./gradlew --no-daemon installDebug
             adb shell pm grant com.focusgate.app android.permission.POST_NOTIFICATIONS || true
             ./gradlew --no-daemon connectedDebugAndroidTest
+            mkdir -p app/build/ui-screenshots/api-${{ matrix.api-level }}
+            adb exec-out run-as com.focusgate.app tar cf - -C files focusgate-ui | tar xf - -C app/build/ui-screenshots/api-${{ matrix.api-level }}
 
       - name: Upload emulator test results
         if: always()
@@ -90,3 +93,11 @@ jobs:
             app/build/outputs/androidTest-results/connected/
             app/build/reports/androidTests/connected/
           if-no-files-found: ignore
+
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: FocusGate-ui-screenshots-api-${{ matrix.api-level }}
+          path: app/build/ui-screenshots/
+          if-no-files-found: warn

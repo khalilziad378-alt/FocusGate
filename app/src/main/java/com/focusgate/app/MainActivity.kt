@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private var allLaunchableApps = listOf<LaunchableApp>()
     private var appListLoaded = false
     private var appListLoadInProgress = false
+    private var appListLoadError: String? = null
     private val appIconCache = android.util.LruCache<String, android.graphics.drawable.Drawable>(48)
     private lateinit var appSearch: EditText
     private lateinit var root: LinearLayout
@@ -919,11 +920,10 @@ class MainActivity : Activity() {
         }
         appsCardView.addView(blockPermissionButton, matchHeight(48))
         appsCountLabel = TextView(this).apply {
-    text = "التطبيقات المختارة: 0"
-    textSize = 12f
-    setTextColor(secondaryText)
-    setPadding(0, dp(8), 0, dp(8))
-}
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(8), 0, dp(8))
+        }
 appsCardView.addView(appsCountLabel)
         appSearch = EditText(this).apply {
             hint = "ابحث عن تطبيق..."
@@ -939,7 +939,7 @@ appsCardView.addView(appsCountLabel)
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
-        appsCardView.addView(appSearch, matchHeight(46))
+        appsCardView.addView(appSearch, matchHeight(48))
         val scroll = ScrollView(this)
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listContainer)
@@ -1222,6 +1222,8 @@ appsCardView.addView(appsCountLabel)
         if (appListLoadInProgress) return
 
         appListLoadInProgress = true
+        appListLoadError = null
+        updateCommitmentSlotButtons()
         listContainer.removeAllViews()
         listContainer.addView(TextView(this).apply {
             text = "جارٍ تجهيز قائمة التطبيقات..."
@@ -1245,13 +1247,22 @@ appsCardView.addView(appsCountLabel)
                         )
                     }
                     .sortedBy { it.label.lowercase(Locale.getDefault()) }
-            } catch (_: Exception) {
-                emptyList()
+            } catch (error: Exception) {
+                android.util.Log.e("FocusGate", "تعذر تجهيز قائمة التطبيقات", error)
+                null
             }
 
             runOnUiThread {
                 appListLoadInProgress = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                if (loaded == null) {
+                    appListLoadError = "تعذر تحميل التطبيقات."
+                    if (activeMode == MODE_DETERMINED) renderAppList(
+                        if (::appSearch.isInitialized) appSearch.text.toString() else ""
+                    )
+                    updateCommitmentSlotButtons()
+                    return@runOnUiThread
+                }
                 allLaunchableApps = loaded
                 appListLoaded = true
                 if (activeMode == MODE_DETERMINED) {
@@ -1265,13 +1276,62 @@ appsCardView.addView(appsCountLabel)
     private fun renderAppList(query: String) {
         if (!::listContainer.isInitialized) return
         listContainer.removeAllViews()
+        val loadError = appListLoadError
+        if (loadError != null) {
+            val errorState = TextView(this).apply {
+                text = loadError
+                textSize = 13f
+                setTextColor(FocusPalette.warning(dark))
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(12), dp(12), dp(8))
+            }
+            listContainer.addView(errorState, matchHeight(-2))
+            listContainer.addView(Button(this).apply {
+                styleButton(this, false)
+                text = "إعادة المحاولة"
+                setOnClickListener {
+                    appListLoadError = null
+                    loadLaunchableApps()
+                }
+            }, matchHeight(48))
+            return
+        }
         val apps = allLaunchableApps.filter { it.label.contains(query.trim(), ignoreCase = true) }
+        if (apps.isEmpty()) {
+            listContainer.addView(TextView(this).apply {
+                text = when {
+                    allLaunchableApps.isEmpty() -> "لا توجد تطبيقات قابلة للاختيار."
+                    query.isNotBlank() -> "لا توجد تطبيقات تطابق البحث."
+                    else -> "لا توجد تطبيقات متاحة."
+                }
+                textSize = 13f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(20), dp(12), dp(20))
+            })
+            updateCount()
+            return
+        }
         val essentialPackages = EssentialAppPackages.resolve(this)
         for (info in apps) {
             val pkg = info.packageName
             val icon = appIconCache.get(pkg) ?: info.resolveInfo.loadIcon(packageManager).also { appIconCache.put(pkg, it) }
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(7), dp(2), dp(7)) }
-            row.addView(ImageView(this).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(34), dp(34)))
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(52)
+                setPadding(dp(6), dp(4), dp(6), dp(4))
+            }
+            val isSelected = selectedPackages.contains(pkg)
+            row.background = GradientDrawable().apply {
+                setColor(if (isSelected) FocusPalette.accentSurface(dark) else surface)
+                cornerRadius = dp(12).toFloat()
+            }
+            row.addView(ImageView(this).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = null
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
             val essential = FocusBlockPolicy.isEssentialPackage(pkg, packageName, essentialPackages)
             val label = TextView(this).apply {
                 text = if (essential) info.label + " · أساسي مستثنى" else info.label
@@ -1281,7 +1341,7 @@ appsCardView.addView(appsCountLabel)
             }
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             val check = CheckBox(this).apply {
-                isChecked = selectedPackages.contains(pkg)
+                isChecked = isSelected
                 contentDescription = if (essential) {
                     "تطبيق أساسي مستثنى: ${info.label}"
                 } else if (isBlockListMode()) {
@@ -1293,6 +1353,10 @@ appsCardView.addView(appsCountLabel)
                 buttonTintList = android.content.res.ColorStateList.valueOf(accent)
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
+                    row.background = GradientDrawable().apply {
+                        setColor(if (checked) FocusPalette.accentSurface(dark) else surface)
+                        cornerRadius = dp(12).toFloat()
+                    }
                     if (canEditSelection()) prefs.edit().putStringSet(KEY_ALLOWED, selectedPackages.toSet()).apply()
                     updateCount()
                 }
@@ -1304,7 +1368,6 @@ appsCardView.addView(appsCountLabel)
             listContainer.addView(row)
             listContainer.addView(View(this).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
-        if (apps.isEmpty()) listContainer.addView(TextView(this).apply { text = "لا توجد تطبيقات مطابقة"; setTextColor(secondaryText); gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)) })
         updateCount()
     }
 
@@ -1315,13 +1378,15 @@ appsCardView.addView(appsCountLabel)
         commitmentSlotButtons.forEachIndexed { slot, button ->
             val selectedPackage = prefs.getString(CommitmentAppSlots.key(slot), null).orEmpty()
             val label = when {
-                !appListLoaded -> "جارٍ تجهيز قائمة التطبيقات"
+                appListLoadError != null -> "تعذر التحميل · اضغط لإعادة المحاولة"
+                !appListLoaded && appListLoadInProgress -> "جارٍ تجهيز قائمة التطبيقات"
+                !appListLoaded -> "تعذر تحميل قائمة التطبيقات"
                 selectedPackage.isBlank() -> "فارغة"
                 else -> allLaunchableApps.firstOrNull { it.packageName == selectedPackage }?.label
                     ?: "التطبيق غير مثبت"
             }
             button.text = "الخانة ${slot + 1}: $label"
-            button.isEnabled = appListLoaded && !sessionActive
+            button.isEnabled = !sessionActive && (appListLoaded || appListLoadError != null)
         }
     }
 
@@ -1329,6 +1394,10 @@ appsCardView.addView(appsCountLabel)
         if (slot !in 0 until CommitmentAppSlots.SLOT_COUNT) return
         if (SessionClock.isActive(this)) {
             Toast.makeText(this, "لا يمكن تغيير التطبيقات أثناء جلسة الالتزام.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (appListLoadError != null) {
+            loadLaunchableApps()
             return
         }
         if (!appListLoaded) {
@@ -1345,19 +1414,125 @@ appsCardView.addView(appsCountLabel)
             return
         }
 
-        AlertDialog.Builder(this)
-            .setTitle("اختيار التطبيق — الخانة ${slot + 1}")
-            .setItems(choices.map { it.label }.toTypedArray()) { _, which ->
-                val chosen = choices.getOrNull(which) ?: return@setItems
-                prefs.edit().putString(CommitmentAppSlots.key(slot), chosen.packageName).apply()
-                updateCommitmentSlotButtons()
+        val currentLabel = choices.firstOrNull { it.packageName == currentPackage }?.label
+        val pickerContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(4))
+        }
+        val search = EditText(this).apply {
+            hint = "ابحث عن تطبيق..."
+            isSingleLine = true
+            textSize = 14f
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                setColor(bg)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), line)
             }
+        }
+        pickerContent.addView(search, LinearLayout.LayoutParams(-1, dp(48)))
+        val selectionSummary = TextView(this).apply {
+            text = currentLabel?.let { "الخانة ${slot + 1} · $it" } ?: "الخانة ${slot + 1} · لم يُحدّد تطبيق"
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        pickerContent.addView(selectionSummary)
+        val choicesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val choicesScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isNestedScrollingEnabled = true
+            addView(choicesContainer)
+        }
+        val availableHeightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()
+        pickerContent.addView(
+            choicesScroll,
+            LinearLayout.LayoutParams(-1, dp((availableHeightDp - 260).coerceIn(180, 420)))
+        )
+
+        lateinit var dialog: AlertDialog
+        fun renderChoices(query: String) {
+            choicesContainer.removeAllViews()
+            val visible = choices.filter { it.label.contains(query.trim(), ignoreCase = true) }
+            if (visible.isEmpty()) {
+                choicesContainer.addView(TextView(this).apply {
+                    text = if (query.isBlank()) "لا توجد تطبيقات إضافية متاحة." else "لا توجد تطبيقات تطابق البحث."
+                    textSize = 13f
+                    setTextColor(secondaryText)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(12), dp(24), dp(12), dp(24))
+                })
+                return
+            }
+            visible.forEach { app ->
+                val chosen = app.packageName == currentPackage
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(56)
+                    setPadding(dp(8), dp(5), dp(8), dp(5))
+                    background = GradientDrawable().apply {
+                        setColor(if (chosen) FocusPalette.accentSurface(dark) else surface)
+                        cornerRadius = dp(12).toFloat()
+                    }
+                }
+                val icon = try {
+                    app.resolveInfo.loadIcon(packageManager)
+                } catch (error: Exception) {
+                    android.util.Log.w("FocusGate", "تعذر تحميل أيقونة ${app.packageName}", error)
+                    getDrawable(android.R.drawable.sym_def_app_icon)
+                }
+                item.addView(ImageView(this).apply {
+                    setImageDrawable(icon)
+                    contentDescription = null
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                item.addView(TextView(this).apply {
+                    text = app.label
+                    textSize = 14f
+                    setTextColor(primaryText)
+                    setPadding(dp(10), 0, dp(6), 0)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                item.addView(TextView(this).apply {
+                    text = if (chosen) "محدد" else "اختيار"
+                    textSize = 12f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(FocusPalette.accentText(dark))
+                    gravity = Gravity.CENTER
+                    minWidth = dp(56)
+                })
+                item.contentDescription = "${app.label}، " + if (chosen) "محدد" else "اختيار التطبيق"
+                item.setOnClickListener {
+                    prefs.edit().putString(CommitmentAppSlots.key(slot), app.packageName).apply()
+                    updateCommitmentSlotButtons()
+                    dialog.dismiss()
+                }
+                choicesContainer.addView(item, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(4)
+                })
+            }
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderChoices(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        renderChoices("")
+
+        dialog = AlertDialog.Builder(this)
+            .setTitle("اختيار التطبيق — الخانة ${slot + 1}")
+            .setView(pickerContent)
             .setNeutralButton("إفراغ الخانة") { _, _ ->
                 prefs.edit().remove(CommitmentAppSlots.key(slot)).apply()
                 updateCommitmentSlotButtons()
             }
             .setNegativeButton("إلغاء", null)
-            .show()
+            .create()
+        dialog.show()
     }
 
     private fun isAccessibilityBlockingEnabled(): Boolean {
@@ -1468,7 +1643,14 @@ appsCardView.addView(appsCountLabel)
         return !active || activeMode == MODE_STUDY
     }
 
-    private fun updateCount() { if (::appsCountLabel.isInitialized) appsCountLabel.text = "التطبيقات المختارة: ${selectedPackages.size}" }
+    private fun updateCount() {
+        if (!::appsCountLabel.isInitialized) return
+        appsCountLabel.text = if (selectedPackages.isEmpty()) {
+            "لا توجد تطبيقات محددة · 0"
+        } else {
+            "التطبيقات المحددة: ${selectedPackages.size}"
+        }
+    }
 
     private fun saveSelection() {
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) return

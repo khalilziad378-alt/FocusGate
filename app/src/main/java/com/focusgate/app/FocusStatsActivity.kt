@@ -118,6 +118,23 @@ class FocusStatsActivity : Activity() {
         rowTwo.addView(metricTile(formatDuration(stats.totalElapsedSeconds), "إجمالي الوقت", primaryText), LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(rowTwo)
 
+        if (stats.sessionsStarted == 0 && stats.totalElapsedSeconds == 0L) {
+            val emptyState = card()
+            emptyState.addView(TextView(this).apply {
+                text = "لا توجد إحصائيات بعد"
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+            })
+            emptyState.addView(TextView(this).apply {
+                text = "ستظهر هنا ملخصات الجلسات بعد تسجيل أول جلسة مكتملة أو متوقفة."
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(4), 0, 0)
+            })
+            content.addView(emptyState)
+        }
+
         // Real seven-day history: each bar comes from sessions recorded on that date.
         val weeklyCard = card()
         weeklyCard.addView(TextView(this).apply {
@@ -217,6 +234,21 @@ class FocusStatsActivity : Activity() {
         completionRow.addView(completionLegend, LinearLayout.LayoutParams(0, -2, 1f))
         progressCard.addView(completionRow)
         content.addView(progressCard)
+
+        val historyCard = card()
+        historyCard.addView(TextView(this).apply {
+            text = "سجل الجلسات"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        historyCard.addView(TextView(this).apply {
+            text = "يحتفظ FocusGate بملخصات مجمعة وإجماليات يومية فقط، ولا يخزن سجلًا تفصيليًا لكل جلسة. الأرقام والرسوم أعلاه مبنية على البيانات المحفوظة فعلًا."
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, 0)
+        })
+        content.addView(historyCard)
 
         val note = card()
         note.addView(TextView(this).apply {

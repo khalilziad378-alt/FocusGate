@@ -33,6 +33,8 @@ internal object ThemeMode {
         activity.window.statusBarColor = FocusPalette.background(dark)
         activity.window.navigationBarColor = FocusPalette.background(dark)
         val view = activity.window.decorView
+        view.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        view.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         var flags = view.systemUiVisibility
         val lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             (if (android.os.Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)

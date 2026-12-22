@@ -1,0 +1,171 @@
+package com.focusgate.app
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ScrollView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+@RunWith(AndroidJUnit4::class)
+class UiScreenshotCaptureTest {
+    @Test
+    fun captureCoreScreensInLightAndDarkAndCheckResponsiveRtl() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+        val oldMode = prefs.getString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM)
+        val oldLegacyDark = prefs.getBoolean("dark_theme", true)
+        val screenshotDir = File(context.filesDir, "focusgate-ui")
+        assertTrue("Screenshot directory must be available", screenshotDir.exists() || screenshotDir.mkdirs())
+
+        val screens = listOf(
+            "main" to MainActivity::class.java,
+            "settings" to SettingsActivity::class.java,
+            "profiles" to FocusProfilesActivity::class.java,
+            "websites" to WebsiteBlockerActivity::class.java,
+            "usage-limits" to UsageLimitsActivity::class.java,
+            "statistics" to FocusStatsActivity::class.java
+        )
+        try {
+            for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+                prefs.edit().putString(ThemeMode.KEY_APPEARANCE_MODE, mode).commit()
+                for ((name, activityClass) in screens) {
+                    val activity = launch(instrumentation, context, activityClass)
+                    try {
+                        instrumentation.waitForIdleSync()
+                        Thread.sleep(200)
+                        val decor = activity.window.decorView
+                        assertEquals("$name must inherit the Arabic-first RTL layout", View.LAYOUT_DIRECTION_RTL, decor.layoutDirection)
+                        assertEquals("$name must use first-strong text direction", View.TEXT_DIRECTION_FIRST_STRONG, decor.textDirection)
+                        assertNotNull("$name must keep its content scrollable", findScrollView(decor))
+                        if (name == "statistics") {
+                            val mixedText = findTextContaining(decor, "Pomodoro")
+                                ?: throw AssertionError("Statistics must show its Arabic/English explanation")
+                            assertTrue(mixedText.text.toString().any { it in '\u0600'..'\u06FF' })
+                            assertEquals(View.LAYOUT_DIRECTION_RTL, mixedText.layoutDirection)
+                        }
+                        assertTouchTargets(activity)
+
+                        val screenshot = instrumentation.uiAutomation.takeScreenshot()
+                            ?: throw AssertionError("Emulator screenshot for $mode/$name was unavailable")
+                        val output = File(screenshotDir, "${mode}_$name.png")
+                        FileOutputStream(output).use { stream ->
+                            assertTrue("Could not encode screenshot $output", screenshot.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                        }
+                        screenshot.recycle()
+                    } finally {
+                        activity.finish()
+                        instrumentation.waitForIdleSync()
+                    }
+                }
+            }
+
+            try {
+                setFontScale(instrumentation, 1.3f)
+                executeShell(instrumentation, "wm size 320x640")
+                executeShell(instrumentation, "wm density 160")
+                instrumentation.waitForIdleSync()
+                val largeTextActivity = launch(instrumentation, context, MainActivity::class.java)
+                try {
+                    instrumentation.waitForIdleSync()
+                    assertTrue(
+                        "Main screen should render at a large system font scale",
+                        largeTextActivity.resources.configuration.fontScale >= 1.25f
+                    )
+                    assertNotNull("Large-font main screen must remain scrollable", findScrollView(largeTextActivity.window.decorView))
+
+                    val viewportDp = largeTextActivity.window.decorView.width /
+                        largeTextActivity.resources.displayMetrics.density
+                    assertTrue("Small viewport should be at most 320dp wide: $viewportDp", viewportDp <= 320.5f)
+                    val smallScreenScroll = findScrollView(largeTextActivity.window.decorView)
+                        ?: throw AssertionError("Small-screen content must remain scrollable")
+                    assertTrue(
+                        "Main content should scroll rather than clip at 320x640",
+                        smallScreenScroll.computeVerticalScrollRange() > smallScreenScroll.height
+                    )
+                } finally {
+                    largeTextActivity.finish()
+                }
+            } finally {
+                executeShell(instrumentation, "wm size reset")
+                executeShell(instrumentation, "wm density reset")
+                setFontScale(instrumentation, 1f)
+                instrumentation.waitForIdleSync()
+            }
+        } finally {
+            prefs.edit()
+                .putString(ThemeMode.KEY_APPEARANCE_MODE, oldMode ?: ThemeMode.SYSTEM)
+                .putBoolean("dark_theme", oldLegacyDark)
+                .commit()
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    private fun launch(
+        instrumentation: android.app.Instrumentation,
+        context: Context,
+        activityClass: Class<out Activity>
+    ): Activity {
+        val intent = Intent(context, activityClass)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        return instrumentation.startActivitySync(intent)
+    }
+
+    private fun assertTouchTargets(activity: Activity) {
+        val density = activity.resources.displayMetrics.density
+        fun visit(view: View) {
+            if (view.isShown && view is Button && view.width > 0 && view.height > 0) {
+                val heightDp = view.height / density
+                assertTrue(
+                    "${activity.javaClass.simpleName} has a button below 48dp: ${view.text} ($heightDp dp)",
+                    heightDp >= 48f
+                )
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) visit(view.getChildAt(index))
+            }
+        }
+        visit(activity.window.decorView)
+    }
+
+    private fun findScrollView(root: View): ScrollView? {
+        if (root is ScrollView) return root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                findScrollView(root.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findTextContaining(root: View, text: String): android.widget.TextView? {
+        if (root is android.widget.TextView && root.text.contains(text)) return root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                findTextContaining(root.getChildAt(index), text)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun setFontScale(instrumentation: android.app.Instrumentation, scale: Float) {
+        executeShell(instrumentation, "settings put system font_scale $scale")
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun executeShell(instrumentation: android.app.Instrumentation, command: String) {
+        instrumentation.uiAutomation.executeShellCommand(command).close()
+    }
+}
