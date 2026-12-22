@@ -133,6 +133,7 @@ class UiScreenshotCaptureTest {
                         instrumentation.waitForIdleSync()
                     }
                 }
+                captureCommitmentSession(instrumentation, context, mode)
             }
 
             try {
@@ -195,6 +196,74 @@ class UiScreenshotCaptureTest {
         val intent = Intent(context, activityClass)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         return instrumentation.startActivitySync(intent)
+    }
+
+    private fun captureCommitmentSession(
+        instrumentation: android.app.Instrumentation,
+        context: Context,
+        theme: String
+    ) {
+        val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
+        val sessionKeys = listOf(
+            "active_session_mode",
+            "focus_mode",
+            "session_end_at",
+            "session_end_elapsed_realtime",
+            "session_boot_count",
+            "session_duration_seconds"
+        )
+        val oldValues = sessionKeys.associateWith { prefs.all[it] }
+        try {
+            prefs.edit()
+                .putString("active_session_mode", "strict")
+                .putString("focus_mode", "strict")
+                .putInt("session_duration_seconds", 1800)
+                .commit()
+            SessionClock.start(context, 30 * 60 * 1000L)
+
+            val activity = launch(instrumentation, context, CommitmentHomeActivity::class.java)
+            try {
+                instrumentation.waitForIdleSync()
+                assertEquals(
+                    "Commitment session should preserve Arabic RTL layout",
+                    View.LAYOUT_DIRECTION_RTL,
+                    activity.window.decorView.layoutDirection
+                )
+                assertEquals(
+                    "Commitment session should use first-strong text direction",
+                    View.TEXT_DIRECTION_FIRST_STRONG,
+                    activity.window.decorView.textDirection
+                )
+                assertNotNull(
+                    "Commitment session should show an active timer",
+                    findView(activity.window.decorView, FocusTimerRingView::class.java)
+                )
+                assertNotNull(
+                    "Commitment session should identify its mode",
+                    findTextContaining(activity.window.decorView, "وضع الالتزام")
+                )
+                assertTouchTargets(activity)
+
+                val screenshot = instrumentation.uiAutomation.takeScreenshot()
+                    ?: throw AssertionError("Commitment session screenshot for $theme was unavailable")
+                saveScreenshot(context, theme, "commitment-session", screenshot)
+                screenshot.recycle()
+            } finally {
+                activity.finish()
+                instrumentation.waitForIdleSync()
+            }
+        } finally {
+            val editor = prefs.edit()
+            sessionKeys.forEach { editor.remove(it) }
+            oldValues.forEach { (key, value) ->
+                when (value) {
+                    is String -> editor.putString(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Int -> editor.putInt(key, value)
+                }
+            }
+            editor.commit()
+        }
     }
 
     private fun saveScreenshot(context: Context, theme: String, screen: String, bitmap: Bitmap) {

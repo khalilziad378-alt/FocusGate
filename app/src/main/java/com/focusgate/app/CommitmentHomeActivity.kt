@@ -114,6 +114,7 @@ class CommitmentHomeActivity : Activity() {
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            minimumHeight = dp(42)
         }
         brand.addView(ImageView(this).apply {
             setImageResource(R.mipmap.ic_focusgate)
@@ -127,15 +128,17 @@ class CommitmentHomeActivity : Activity() {
             setTextColor(primary)
             gravity = Gravity.CENTER
         })
-        root.addView(brand, LinearLayout.LayoutParams(-1, dp(42)))
+        root.addView(brand, LinearLayout.LayoutParams(-1, -2))
 
         root.addView(TextView(this).apply {
             text = "وضع الالتزام"
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(FocusPalette.accentText(dark))
+            setTextColor(FocusPalette.coral(dark))
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(-1, dp(30)))
+            minHeight = dp(36)
+            setPadding(0, dp(4), 0, dp(4))
+        }, LinearLayout.LayoutParams(-1, -2))
 
         timerRing = FocusTimerRingView(this)
         val timerFrame = android.widget.FrameLayout(this).apply {
@@ -155,26 +158,28 @@ class CommitmentHomeActivity : Activity() {
         phaseText = TextView(this).apply {
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(FocusPalette.accentText(dark))
+            setTextColor(FocusPalette.coral(dark))
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(5), dp(14), dp(5))
+            minHeight = dp(42)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
             this.background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(FocusPalette.accentSurface(dark), FocusPalette.surface(dark))
+                intArrayOf(FocusPalette.softCoral(dark), FocusPalette.surface(dark))
             ).apply {
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), border)
+                setStroke(dp(1), FocusPalette.coral(dark))
             }
         }
-        root.addView(phaseText, LinearLayout.LayoutParams(-1, dp(34)))
+        root.addView(phaseText, LinearLayout.LayoutParams(-1, -2))
 
         root.addView(TextView(this).apply {
             text = "واتساب والتطبيقات الإضافية: ساعة استخدام متراكمة لكل تطبيق طوال الجلسة. الهاتف والرسائل والمكالمات والطوارئ غير محدودة بهذا المؤقت."
             textSize = 12f
             setTextColor(secondary)
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(5), dp(4), dp(5))
-        }, LinearLayout.LayoutParams(-1, dp(48)))
+            minHeight = dp(56)
+            setPadding(dp(4), dp(7), dp(4), dp(7))
+        }, LinearLayout.LayoutParams(-1, -2))
 
         root.addView(TextView(this).apply {
             text = "التطبيقات المتاحة"
@@ -182,8 +187,9 @@ class CommitmentHomeActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primary)
             gravity = Gravity.CENTER
+            minHeight = dp(48)
             setPadding(0, dp(8), 0, dp(8))
-        }, LinearLayout.LayoutParams(-1, dp(42)))
+        }, LinearLayout.LayoutParams(-1, -2))
 
         val grid = GridLayout(this).apply {
             columnCount = 2
