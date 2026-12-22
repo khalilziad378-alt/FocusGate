@@ -413,6 +413,7 @@ class UiScreenshotCaptureTest {
     }
 
     private fun findTextContaining(root: View, text: String): android.widget.TextView? {
+        if (!root.isShown) return null
         if (root is android.widget.TextView && root.text.contains(text)) return root
         if (root is ViewGroup) {
             for (index in 0 until root.childCount) {
@@ -423,6 +424,7 @@ class UiScreenshotCaptureTest {
     }
 
     private fun findButton(root: View, label: String): Button? {
+        if (!root.isShown) return null
         if (root is Button && root.text.toString() == label) return root
         if (root is ViewGroup) {
             for (index in 0 until root.childCount) {
