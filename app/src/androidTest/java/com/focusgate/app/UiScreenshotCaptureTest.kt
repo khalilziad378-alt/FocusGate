@@ -175,44 +175,51 @@ class UiScreenshotCaptureTest {
                             ?: throw AssertionError("Emulator screenshot for $mode/${screen.name} was unavailable")
                         saveScreenshot(context, mode, screen.name, screenshot)
                         screenshot.recycle()
-                        if (screen.name == "main_pomodoro") {
-                            val blocking = findButton(decor, "الحظر")
-                                ?: throw AssertionError("Blocking mode selector should be present")
-                            instrumentation.runOnMainSync { blocking.performClick() }
-                            instrumentation.waitForIdleSync()
-                            assertNotNull(
-                                "Mode selection should update the blocking title",
-                                findTextContaining(decor, "مركز الحظر")
-                            )
-                            assertNotNull(
-                                "Mode selection should update the blocking description",
-                                findTextContaining(decor, "اختر القيود التي تريد تشغيلها")
-                            )
-                            val commitment = findButton(decor, "الالتزام")
-                                ?: throw AssertionError("Commitment mode selector should be present")
-                            instrumentation.runOnMainSync { commitment.performClick() }
-                            instrumentation.waitForIdleSync()
-                            assertNotNull(
-                                "Mode selection should update the Commitment title",
-                                findTextContaining(decor, "وضع الالتزام")
-                            )
-                            assertNotNull(
-                                "Mode selection should reveal Commitment app slots",
-                                findTextContaining(decor, "التطبيقات الإضافية المسموحة")
-                            )
-                            val pomodoro = findButton(decor, "بومودورو")
-                                ?: throw AssertionError("Pomodoro mode selector should be present")
-                            instrumentation.runOnMainSync { pomodoro.performClick() }
-                            instrumentation.waitForIdleSync()
-                            assertNotNull(
-                                "Returning to Pomodoro should update the session title",
-                                findTextContaining(decor, "جلسة بومودورو")
-                            )
-                        }
                     } finally {
                         activity.finish()
                         instrumentation.waitForIdleSync()
                     }
+                }
+                prefs.edit().putString("focus_mode", "study").commit()
+                val modeActivity = launch(instrumentation, context, MainActivity::class.java)
+                try {
+                    instrumentation.waitForIdleSync()
+                    val decor = modeActivity.window.decorView
+                    val blocking = findButton(decor, "الحظر")
+                        ?: throw AssertionError("Blocking mode selector should be present")
+                    instrumentation.runOnMainSync { blocking.performClick() }
+                    instrumentation.waitForIdleSync()
+                    assertNotNull(
+                        "Mode selection should update the blocking title",
+                        findTextContaining(decor, "مركز الحظر")
+                    )
+                    assertNotNull(
+                        "Mode selection should update the blocking description",
+                        findTextContaining(decor, "اختر القيود التي تريد تشغيلها")
+                    )
+                    val commitment = findButton(decor, "الالتزام")
+                        ?: throw AssertionError("Commitment mode selector should be present")
+                    instrumentation.runOnMainSync { commitment.performClick() }
+                    instrumentation.waitForIdleSync()
+                    assertNotNull(
+                        "Mode selection should update the Commitment title",
+                        findTextContaining(decor, "وضع الالتزام")
+                    )
+                    assertNotNull(
+                        "Mode selection should reveal Commitment app slots",
+                        findTextContaining(decor, "التطبيقات الإضافية المسموحة")
+                    )
+                    val pomodoro = findButton(decor, "بومودورو")
+                        ?: throw AssertionError("Pomodoro mode selector should be present")
+                    instrumentation.runOnMainSync { pomodoro.performClick() }
+                    instrumentation.waitForIdleSync()
+                    assertNotNull(
+                        "Returning to Pomodoro should update the session title",
+                        findTextContaining(decor, "جلسة بومودورو")
+                    )
+                } finally {
+                    modeActivity.finish()
+                    instrumentation.waitForIdleSync()
                 }
                 captureCommitmentSession(instrumentation, context, mode)
             }
