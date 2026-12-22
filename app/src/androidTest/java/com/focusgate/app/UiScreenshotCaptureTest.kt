@@ -23,6 +23,16 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UiScreenshotCaptureTest {
+    private val sessionStateKeys = listOf(
+        "active_session_mode",
+        "focus_mode",
+        "session_end_at",
+        "session_end_elapsed_realtime",
+        "session_boot_count",
+        "session_started_at",
+        "session_duration_seconds"
+    )
+
     private data class ScreenCapture(
         val name: String,
         val activity: Class<out Activity>,
@@ -36,13 +46,14 @@ class UiScreenshotCaptureTest {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val oldMode = prefs.getString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM)
         val oldLegacyDark = prefs.getBoolean("dark_theme", true)
-        val oldFocusMode = prefs.getString("focus_mode", "study")
+        val oldSessionState = sessionStateKeys.associateWith { prefs.all[it] }
         val oldProfiles = prefs.getString("focus_profiles", null)
         val oldSelectedProfile = prefs.getString("selected_profile_id", null)
         var profileFixtureInstalled = false
         val oldDailyStats = prefs.all.filterKeys { it.startsWith("stats_daily_") }
         prefs.edit().apply {
             oldDailyStats.keys.forEach { remove(it) }
+            sessionStateKeys.forEach { remove(it) }
         }.commit()
 
         val screens = listOf(
@@ -208,7 +219,14 @@ class UiScreenshotCaptureTest {
             prefs.edit().apply {
                 putString(ThemeMode.KEY_APPEARANCE_MODE, oldMode ?: ThemeMode.SYSTEM)
                 putBoolean("dark_theme", oldLegacyDark)
-                putString("focus_mode", oldFocusMode ?: "study")
+                sessionStateKeys.forEach { remove(it) }
+                oldSessionState.forEach { (key, value) ->
+                    when (value) {
+                        is String -> putString(key, value)
+                        is Long -> putLong(key, value)
+                        is Int -> putInt(key, value)
+                    }
+                }
                 if (oldProfiles == null) remove("focus_profiles") else putString("focus_profiles", oldProfiles)
                 if (oldSelectedProfile == null) remove("selected_profile_id") else putString("selected_profile_id", oldSelectedProfile)
                 oldDailyStats.forEach { (key, value) ->
@@ -240,15 +258,7 @@ class UiScreenshotCaptureTest {
         theme: String
     ) {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
-        val sessionKeys = listOf(
-            "active_session_mode",
-            "focus_mode",
-            "session_end_at",
-            "session_end_elapsed_realtime",
-            "session_boot_count",
-            "session_duration_seconds"
-        )
-        val oldValues = sessionKeys.associateWith { prefs.all[it] }
+        val oldValues = sessionStateKeys.associateWith { prefs.all[it] }
         try {
             prefs.edit()
                 .putString("active_session_mode", "strict")
@@ -290,7 +300,7 @@ class UiScreenshotCaptureTest {
             }
         } finally {
             val editor = prefs.edit()
-            sessionKeys.forEach { editor.remove(it) }
+            sessionStateKeys.forEach { editor.remove(it) }
             oldValues.forEach { (key, value) ->
                 when (value) {
                     is String -> editor.putString(key, value)
