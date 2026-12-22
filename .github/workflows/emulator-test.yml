@@ -83,12 +83,7 @@ jobs:
             adb shell pm grant com.focusgate.app android.permission.POST_NOTIFICATIONS || true
             ./gradlew --no-daemon connectedDebugAndroidTest
             mkdir -p app/build/ui-screenshots/api-${{ matrix.api-level }}
-            for theme in light dark; do
-              for screen in main settings profiles websites usage-limits statistics; do
-                image="${theme}_${screen}.png"
-                adb exec-out run-as com.focusgate.app cat "files/focusgate-ui/$image" > "app/build/ui-screenshots/api-${{ matrix.api-level }}/$image"
-              done
-            done
+            for theme in light dark; do for screen in main settings profiles websites usage-limits statistics; do image="${theme}_${screen}.png"; adb exec-out run-as com.focusgate.app cat "files/focusgate-ui/$image" > "app/build/ui-screenshots/api-${{ matrix.api-level }}/$image" || exit 1; done; done
 
       - name: Upload emulator test results
         if: always()
