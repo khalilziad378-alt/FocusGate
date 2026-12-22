@@ -1061,6 +1061,7 @@ class MainActivity : Activity() {
         updateConfigurationVisibility()
         val pageScroll = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
