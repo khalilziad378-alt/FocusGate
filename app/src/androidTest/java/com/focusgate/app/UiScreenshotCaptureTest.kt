@@ -29,7 +29,8 @@ class UiScreenshotCaptureTest {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val oldMode = prefs.getString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM)
         val oldLegacyDark = prefs.getBoolean("dark_theme", true)
-        val screenshotDir = File(context.filesDir, "focusgate-ui")
+        val screenshotDir = context.getExternalFilesDir("focusgate-ui")
+            ?: throw AssertionError("External screenshot directory must be available")
         assertTrue("Screenshot directory must be available", screenshotDir.exists() || screenshotDir.mkdirs())
 
         val screens = listOf(
