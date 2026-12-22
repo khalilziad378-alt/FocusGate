@@ -50,6 +50,10 @@ class MainActivity : Activity() {
     private lateinit var commitmentSlotsPanel: LinearLayout
     private lateinit var commitmentSlotButtons: List<Button>
     private lateinit var timerRing: FocusTimerRingView
+    private lateinit var timerFrame: FrameLayout
+    private lateinit var readySummary: LinearLayout
+    private lateinit var readySummaryTitle: TextView
+    private lateinit var readySummaryDetails: TextView
     private var selectedDurationUnit = "minutes"
     private lateinit var durationInput: EditText
     private lateinit var pomodoroCheck: CheckBox
@@ -315,7 +319,7 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
             letterSpacing = -0.025f
-            setPadding(0, dp(12), 0, dp(3))
+            setPadding(0, dp(8), 0, dp(2))
         })
         root.addView(TextView(this).apply {
             text = when (activeMode) {
@@ -325,27 +329,27 @@ class MainActivity : Activity() {
             }
             textSize = 13f
             setTextColor(secondaryText)
-            setPadding(0, dp(1), 0, dp(11))
+            setPadding(0, dp(1), 0, dp(8))
         })
         heroArt = FocusHeroArtworkView(this).apply {
             contentDescription = "رسم توضيحي لوضع التركيز"
         }
         heroCaption = TextView(this).apply {
-            textSize = 14f
+            textSize = 13f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(FocusPalette.primaryButtonText(dark))
-            maxWidth = dp(170)
+            setTextColor(primaryText)
+            maxWidth = dp(190)
         }
         heroCard = FrameLayout(this).apply {
-            elevation = dp(5).toFloat()
+            elevation = 0f
             addView(heroCaption, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply {
                 marginStart = dp(20)
             })
-            addView(heroArt, FrameLayout.LayoutParams(dp(112), dp(112), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                marginEnd = dp(14)
+            addView(heroArt, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = dp(12)
             })
         }
-        root.addView(heroCard, LinearLayout.LayoutParams(-1, dp(132)).apply { bottomMargin = dp(14) })
+        root.addView(heroCard, LinearLayout.LayoutParams(-1, dp(92)).apply { bottomMargin = dp(12) })
         updateModeHero()
 
         // The session card is the primary action, following the quick-start pattern
@@ -368,21 +372,43 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(FocusPalette.accentText(dark))
             gravity = Gravity.CENTER
-            setPadding(0, dp(7), 0, 0)
+            setPadding(0, dp(4), 0, dp(4))
         }
         sessionCard.addView(countLabel)
-        timerRing = FocusTimerRingView(this)
-        val timerFrame = FrameLayout(this).apply {
+        readySummary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(12), dp(8), dp(14))
+        }
+        readySummaryTitle = TextView(this).apply {
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            gravity = Gravity.CENTER
+        }
+        readySummaryDetails = TextView(this).apply {
+            textSize = 13f
+            setTextColor(secondaryText)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+        }
+        readySummary.addView(readySummaryTitle)
+        readySummary.addView(readySummaryDetails)
+        sessionCard.addView(readySummary, matchHeight(-2))
+        timerRing = FocusTimerRingView(this).apply {
+            elevation = 0f
+        }
+        timerFrame = FrameLayout(this).apply {
             addView(timerRing, FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER))
             sessionLabel = TextView(this@MainActivity).apply {
-                textSize = 29f
+                textSize = 38f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
                 gravity = Gravity.CENTER
-                setPadding(dp(18), dp(8), dp(18), dp(8))
+                setPadding(dp(10), dp(4), dp(10), dp(4))
                 includeFontPadding = false
             }
-            addView(sessionLabel, FrameLayout.LayoutParams(dp(178), dp(126), Gravity.CENTER))
+            addView(sessionLabel, FrameLayout.LayoutParams(dp(150), -2, Gravity.CENTER))
         }
         sessionCard.addView(timerFrame, matchHeight(196))
         sessionButton = Button(this).apply {
@@ -1035,13 +1061,13 @@ class MainActivity : Activity() {
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(17), dp(16), dp(17), dp(16))
+        setPadding(dp(16), dp(14), dp(16), dp(14))
         background = GradientDrawable().apply {
             setColor(surface)
-            cornerRadius = dp(25).toFloat()
+            cornerRadius = dp(20).toFloat()
             setStroke(dp(1), line)
         }
-        elevation = dp(4).toFloat()
+        elevation = dp(1).toFloat()
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.bottomMargin = dp(14)
         layoutParams = lp
@@ -1134,13 +1160,13 @@ class MainActivity : Activity() {
         val caption: String
         when (activeMode) {
             MODE_DETERMINED -> {
-                caption = "درع الحظر\nيبعد المشتتات"
+                caption = "حظر المشتتات · تطبيقات ومواقع"
             }
             MODE_STRICT -> {
-                caption = "التزام كامل\nحتى ينتهي الوقت"
+                caption = "الالتزام · أساسياتك طوال المدة"
             }
             else -> {
-                caption = "جلسة بومودورو\nتركيز ثم راحة"
+                caption = "بومودورو · تركيز وراحة بجولات"
             }
         }
         heroArt.mode = activeMode
@@ -1150,10 +1176,11 @@ class MainActivity : Activity() {
             else -> "رسم توضيحي لمؤقت يرمز إلى بومودورو"
         }
         heroCaption.text = caption
-        heroCaption.setTextColor(FocusPalette.primaryButtonText(dark))
+        heroCaption.setTextColor(primaryText)
         heroCard.background = GradientDrawable().apply {
-            setColor(FocusPalette.primaryButton(dark))
-            cornerRadius = dp(24).toFloat()
+            setColor(FocusPalette.accentSurface(dark))
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), line)
         }
     }
 
@@ -1199,9 +1226,7 @@ class MainActivity : Activity() {
                 else -> View.GONE
             }
         }
-        if (::quickActionsPanel.isInitialized) {
-            quickActionsPanel.visibility = if (activeMode == MODE_DETERMINED) View.VISIBLE else View.GONE
-        }
+        if (::quickActionsPanel.isInitialized) quickActionsPanel.visibility = View.VISIBLE
         if (::pomodoroCheck.isInitialized && pomodoroCheck.isChecked != pomodoroForMode) {
             pomodoroCheck.isChecked = pomodoroForMode
         }
@@ -2212,24 +2237,16 @@ class MainActivity : Activity() {
                     MODE_STRICT -> "جلسة الالتزام نشطة"
                     else -> "جلسة بومودورو نشطة"
                 }
-            } else if (pomoEnabled) {
-                val focus = pomoFocusInput.text.toString().toIntOrNull() ?: 25
-                val rest = pomoBreakInput.text.toString().toIntOrNull() ?: 5
-                val rounds = pomoRoundsInput.text.toString().toIntOrNull() ?: 4
-                "$rounds جولات · تركيز $focus د / راحة $rest د"
             } else {
-                "جاهز"
+                ""
             }
         }
         val remainingForDisplay = SessionClock.remainingMillis(this)
         val isPomodoroBreak = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
         sessionLabel.text = if (active) {
-            (if (pomoEnabled) (if (isPomodoroBreak) "وقت الراحة" else "وقت التركيز") else "الوقت المتبقي") +
-                "\n" + SessionDuration.formatCountdown(remainingForDisplay)
-        } else if (pomoEnabled) {
-            "جاهز للجولة الأولى\nابدأ التركيز"
+            SessionDuration.formatCountdown(remainingForDisplay)
         } else {
-            "جاهز\nابدأ وقتك"
+            ""
         }
         val plannedSeconds = if (active) {
             if (pomoEnabled) {
@@ -2243,6 +2260,25 @@ class MainActivity : Activity() {
         } else {
             currentDurationSeconds() ?: 25 * 60
         }
+        readySummaryTitle.text = "جاهز للبدء"
+        readySummaryDetails.text = if (pomoEnabled) {
+            val focus = pomoFocusInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_POMODORO_FOCUS, 25)
+            val rest = pomoBreakInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_POMODORO_BREAK, 5)
+            val rounds = pomoRoundsInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_POMODORO_ROUNDS, 4)
+            if (focus !in 1..180 || rest !in 1..60 || rounds !in 1..12 ||
+                focus * rounds + rest * (rounds - 1) > 720
+            ) {
+                "راجع مدة التركيز والراحة وعدد الجولات."
+            } else {
+                val total = focus * rounds + rest * (rounds - 1)
+                "$rounds جولات · تركيز $focus د · راحة $rest د\nالإجمالي المخطط: $total دقيقة"
+            }
+        } else {
+            "مدة الجلسة المخططة: ${SessionDuration.formatLabel(plannedSeconds)}"
+        }
+        readySummary.visibility = if (active) View.GONE else View.VISIBLE
+        timerFrame.visibility = if (active) View.VISIBLE else View.GONE
+        countLabel.textSize = if (active && pomoEnabled) 14f else 12f
         timerRing.isRestPhase = isPomodoroBreak
         timerRing.progress = if (active && plannedSeconds > 0) {
             (remainingForDisplay.toFloat() / (plannedSeconds * 1000f)).coerceIn(0f, 1f)
@@ -2326,20 +2362,20 @@ class MainActivity : Activity() {
             val isSelected = index == selected
             button.isEnabled = prefs.getLong(KEY_END_AT, 0L) <= 0L
             button.setTextColor(
-                if (isSelected) FocusPalette.primaryButtonText(dark)
+                if (isSelected) FocusPalette.accentText(dark)
                 else FocusPalette.accentText(dark)
             )
             button.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
-                if (isSelected) FocusPalette.primaryButtonText(dark)
+                if (isSelected) FocusPalette.accentText(dark)
                 else FocusPalette.accentText(dark)
             )
             button.background = GradientDrawable().apply {
                 setColor(
-                    if (isSelected) FocusPalette.primaryButton(dark)
+                    if (isSelected) FocusPalette.accentSurface(dark)
                     else FocusPalette.elevatedSurface(dark)
                 )
                 cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), if (isSelected) FocusPalette.primaryButton(dark) else line)
+                setStroke(dp(1), if (isSelected) FocusPalette.accent(dark) else line)
             }
             button.alpha = if (button.isEnabled) 1f else 0.62f
         }

@@ -23,6 +23,12 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UiScreenshotCaptureTest {
+    private data class ScreenCapture(
+        val name: String,
+        val activity: Class<out Activity>,
+        val mode: String
+    )
+
     @Test
     fun captureCoreScreensInLightAndDarkAndCheckResponsiveRtl() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -30,32 +36,47 @@ class UiScreenshotCaptureTest {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val oldMode = prefs.getString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM)
         val oldLegacyDark = prefs.getBoolean("dark_theme", true)
+        val oldFocusMode = prefs.getString("focus_mode", "study")
         val oldDailyStats = prefs.all.filterKeys { it.startsWith("stats_daily_") }
         prefs.edit().apply {
             oldDailyStats.keys.forEach { remove(it) }
         }.commit()
 
         val screens = listOf(
-            "main" to MainActivity::class.java,
-            "settings" to SettingsActivity::class.java,
-            "profiles" to FocusProfilesActivity::class.java,
-            "websites" to WebsiteBlockerActivity::class.java,
-            "usage-limits" to UsageLimitsActivity::class.java,
-            "statistics" to FocusStatsActivity::class.java
+            ScreenCapture("main_pomodoro", MainActivity::class.java, "study"),
+            ScreenCapture("main_blocking", MainActivity::class.java, "determined"),
+            ScreenCapture("main_commitment", MainActivity::class.java, "strict"),
+            ScreenCapture("settings", SettingsActivity::class.java, "study"),
+            ScreenCapture("profiles", FocusProfilesActivity::class.java, "study"),
+            ScreenCapture("websites", WebsiteBlockerActivity::class.java, "study"),
+            ScreenCapture("usage-limits", UsageLimitsActivity::class.java, "study"),
+            ScreenCapture("statistics", FocusStatsActivity::class.java, "study")
         )
         try {
             for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
                 prefs.edit().putString(ThemeMode.KEY_APPEARANCE_MODE, mode).commit()
-                for ((name, activityClass) in screens) {
-                    val activity = launch(instrumentation, context, activityClass)
+                for (screen in screens) {
+                    prefs.edit().putString("focus_mode", screen.mode).commit()
+                    val activity = launch(instrumentation, context, screen.activity)
                     try {
                         instrumentation.waitForIdleSync()
                         Thread.sleep(200)
                         val decor = activity.window.decorView
-                        assertEquals("$name must inherit the Arabic-first RTL layout", View.LAYOUT_DIRECTION_RTL, decor.layoutDirection)
-                        assertEquals("$name must use first-strong text direction", View.TEXT_DIRECTION_FIRST_STRONG, decor.textDirection)
-                        assertNotNull("$name must keep its content scrollable", findScrollView(decor))
-                        if (name == "statistics") {
+                        assertEquals("${screen.name} must inherit the Arabic-first RTL layout", View.LAYOUT_DIRECTION_RTL, decor.layoutDirection)
+                        assertEquals("${screen.name} must use first-strong text direction", View.TEXT_DIRECTION_FIRST_STRONG, decor.textDirection)
+                        assertNotNull("${screen.name} must keep its content scrollable", findScrollView(decor))
+                        if (screen.name.startsWith("main_")) {
+                            assertNotNull("Main screen should show a pre-session ready state", findTextContaining(decor, "جاهز للبدء"))
+                            assertNotNull(
+                                "Main screen should summarize the configured session",
+                                findTextContaining(
+                                    decor,
+                                    if (screen.name == "main_pomodoro") "الإجمالي المخطط" else "مدة الجلسة المخططة"
+                                )
+                            )
+                            assertEquals("Idle state must not show an active timer ring", View.GONE, findView(decor, FocusTimerRingView::class.java)?.visibility)
+                        }
+                        if (screen.name == "statistics") {
                             assertNotNull(
                                 "Empty statistics should be disclosed without chart data",
                                 findTextContaining(decor, "لا توجد إحصائيات بعد")
@@ -72,8 +93,8 @@ class UiScreenshotCaptureTest {
                         assertTouchTargets(activity)
 
                         val screenshot = instrumentation.uiAutomation.takeScreenshot()
-                            ?: throw AssertionError("Emulator screenshot for $mode/$name was unavailable")
-                        saveScreenshot(context, mode, name, screenshot)
+                            ?: throw AssertionError("Emulator screenshot for $mode/${screen.name} was unavailable")
+                        saveScreenshot(context, mode, screen.name, screenshot)
                         screenshot.recycle()
                     } finally {
                         activity.finish()
@@ -118,6 +139,7 @@ class UiScreenshotCaptureTest {
             prefs.edit().apply {
                 putString(ThemeMode.KEY_APPEARANCE_MODE, oldMode ?: ThemeMode.SYSTEM)
                 putBoolean("dark_theme", oldLegacyDark)
+                putString("focus_mode", oldFocusMode ?: "study")
                 oldDailyStats.forEach { (key, value) ->
                     when (value) {
                         is Int -> putInt(key, value)
@@ -199,6 +221,16 @@ class UiScreenshotCaptureTest {
         if (root is ViewGroup) {
             for (index in 0 until root.childCount) {
                 findScrollView(root.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun <T : View> findView(root: View, viewClass: Class<T>): T? {
+        if (viewClass.isInstance(root)) return viewClass.cast(root)
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                findView(root.getChildAt(index), viewClass)?.let { return it }
             }
         }
         return null
