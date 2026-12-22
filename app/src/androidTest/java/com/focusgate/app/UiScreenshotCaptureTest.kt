@@ -115,6 +115,7 @@ class UiScreenshotCaptureTest {
                             val blocking = findButton(decor, "الحظر")
                                 ?: throw AssertionError("Blocking mode selector should be present")
                             instrumentation.runOnMainSync { blocking.performClick() }
+                            instrumentation.waitForIdleSync()
                             assertNotNull(
                                 "Mode selection should update the blocking description",
                                 findTextContaining(decor, "اختر القيود التي تريد تشغيلها")
@@ -122,6 +123,7 @@ class UiScreenshotCaptureTest {
                             val commitment = findButton(decor, "الالتزام")
                                 ?: throw AssertionError("Commitment mode selector should be present")
                             instrumentation.runOnMainSync { commitment.performClick() }
+                            instrumentation.waitForIdleSync()
                             assertNotNull(
                                 "Mode selection should reveal Commitment app slots",
                                 findTextContaining(decor, "التطبيقات الإضافية المسموحة")

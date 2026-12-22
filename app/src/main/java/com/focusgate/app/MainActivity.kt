@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private lateinit var heroCard: FrameLayout
     private lateinit var heroArt: FocusHeroArtworkView
     private lateinit var heroCaption: TextView
+    private lateinit var modeTitle: TextView
+    private lateinit var modeDescription: TextView
     private lateinit var durationUnitButtons: List<Button>
     private lateinit var pomodoroPanel: LinearLayout
     private lateinit var timerSettingsPanel: LinearLayout
@@ -309,28 +311,20 @@ class MainActivity : Activity() {
             }
         })
         root.addView(header)
-        root.addView(TextView(this).apply {
-            text = when (activeMode) {
-                MODE_STUDY -> "وضع بومودورو"
-                MODE_DETERMINED -> "مركز الحظر"
-                else -> "وضع الالتزام"
-            }
+        modeTitle = TextView(this).apply {
             textSize = 23f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
             letterSpacing = -0.025f
             setPadding(0, dp(8), 0, dp(2))
-        })
-        root.addView(TextView(this).apply {
-            text = when (activeMode) {
-                MODE_STUDY -> "تركيز وراحة بجولات تلقائية."
-                MODE_DETERMINED -> "اختر القيود التي تريد تشغيلها."
-                else -> "التطبيقات الأساسية متاحة حتى ينتهي المؤقت."
-            }
+        }
+        root.addView(modeTitle)
+        modeDescription = TextView(this).apply {
             textSize = 13f
             setTextColor(secondaryText)
             setPadding(0, dp(1), 0, dp(8))
-        })
+        }
+        root.addView(modeDescription)
         heroArt = FocusHeroArtworkView(this).apply {
             contentDescription = "رسم توضيحي لوضع التركيز"
         }
@@ -1186,25 +1180,35 @@ class MainActivity : Activity() {
     private fun updateModeHero() {
         if (!::heroCard.isInitialized) return
         val caption: String
+        val title: String
+        val description: String
         val backgroundColor: Int
         val textColor: Int
         when (activeMode) {
             MODE_DETERMINED -> {
                 caption = "حظر المشتتات · تطبيقات ومواقع"
+                title = "مركز الحظر"
+                description = "اختر القيود التي تريد تشغيلها."
                 backgroundColor = FocusPalette.softCoral(dark)
                 textColor = FocusPalette.coral(dark)
             }
             MODE_STRICT -> {
                 caption = "الالتزام · أساسياتك طوال المدة"
+                title = "وضع الالتزام"
+                description = "التطبيقات الأساسية متاحة حتى ينتهي المؤقت."
                 backgroundColor = FocusPalette.elevatedSurface(dark)
                 textColor = FocusPalette.accentText(dark)
             }
             else -> {
                 caption = "بومودورو · تركيز وراحة بجولات"
+                title = "وضع بومودورو"
+                description = "تركيز وراحة بجولات تلقائية."
                 backgroundColor = FocusPalette.accentSurface(dark)
                 textColor = FocusPalette.accentText(dark)
             }
         }
+        modeTitle.text = title
+        modeDescription.text = description
         heroArt.mode = activeMode
         heroArt.contentDescription = when (activeMode) {
             MODE_DETERMINED -> "رسم توضيحي لدرع يرمز إلى الحظر"
