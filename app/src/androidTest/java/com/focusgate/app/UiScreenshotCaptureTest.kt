@@ -1,9 +1,12 @@
 package com.focusgate.app
 
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -17,8 +20,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class UiScreenshotCaptureTest {
@@ -29,9 +30,6 @@ class UiScreenshotCaptureTest {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val oldMode = prefs.getString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM)
         val oldLegacyDark = prefs.getBoolean("dark_theme", true)
-        val screenshotDir = context.getExternalFilesDir("focusgate-ui")
-            ?: throw AssertionError("External screenshot directory must be available")
-        assertTrue("Screenshot directory must be available", screenshotDir.exists() || screenshotDir.mkdirs())
 
         val screens = listOf(
             "main" to MainActivity::class.java,
@@ -63,10 +61,7 @@ class UiScreenshotCaptureTest {
 
                         val screenshot = instrumentation.uiAutomation.takeScreenshot()
                             ?: throw AssertionError("Emulator screenshot for $mode/$name was unavailable")
-                        val output = File(screenshotDir, "${mode}_$name.png")
-                        FileOutputStream(output).use { stream ->
-                            assertTrue("Could not encode screenshot $output", screenshot.compress(Bitmap.CompressFormat.PNG, 100, stream))
-                        }
+                        saveScreenshot(context, mode, name, screenshot)
                         screenshot.recycle()
                     } finally {
                         activity.finish()
@@ -124,6 +119,40 @@ class UiScreenshotCaptureTest {
         val intent = Intent(context, activityClass)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         return instrumentation.startActivitySync(intent)
+    }
+
+    private fun saveScreenshot(context: Context, theme: String, screen: String, bitmap: Bitmap) {
+        val resolver = context.contentResolver
+        val uri = resolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "${theme}_$screen.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                    "${Environment.DIRECTORY_PICTURES}/FocusGate"
+                )
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        ) ?: throw AssertionError("Could not create screenshot entry for $theme/$screen")
+
+        try {
+            val output = resolver.openOutputStream(uri)
+                ?: throw AssertionError("Could not open screenshot output for $theme/$screen")
+            output.use {
+                assertTrue(
+                    "Could not encode screenshot for $theme/$screen",
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                )
+            }
+        } finally {
+            resolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
+                null,
+                null
+            )
+        }
     }
 
     private fun assertTouchTargets(activity: Activity) {
