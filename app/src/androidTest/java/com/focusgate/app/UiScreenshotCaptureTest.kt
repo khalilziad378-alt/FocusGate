@@ -107,7 +107,9 @@ class UiScreenshotCaptureTest {
                                     if (screen.name == "main_pomodoro") "الإجمالي المخطط" else "مدة الجلسة المخططة"
                                 )
                             )
-                            assertEquals("Idle state must not show an active timer ring", View.GONE, findView(decor, FocusTimerRingView::class.java)?.visibility)
+                            val timerRing = findView(decor, FocusTimerRingView::class.java)
+                                ?: throw AssertionError("Main screen should contain the timer ring")
+                            assertTrue("Idle state must not display the timer ring", !timerRing.isShown)
                         }
                         if (screen.name == "main_pomodoro") {
                             val blocking = findButton(decor, "الحظر")
