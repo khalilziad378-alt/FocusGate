@@ -67,44 +67,55 @@ internal object ThemeMode {
 
 /**
  * Shared semantic palette for every FocusGate screen.
- * Values follow the warm light / deep teal-navy dark visual reference.
+ * Values follow the user's midnight-blue, cyan, and limited-purple references.
  */
 internal object FocusPalette {
     fun background(dark: Boolean) =
-        if (dark) 0xFF0B151C.toInt() else 0xFFF4F3EE.toInt()
+        if (dark) 0xFF071225.toInt() else 0xFFF1F5FD.toInt()
 
     fun surface(dark: Boolean) =
-        if (dark) 0xFF14232D.toInt() else 0xFFFFFFFF.toInt()
+        if (dark) 0xFF0D1C37.toInt() else 0xFFFFFFFF.toInt()
 
     fun elevatedSurface(dark: Boolean) =
-        if (dark) 0xFF1A2D39.toInt() else 0xFFF8F8F4.toInt()
+        if (dark) 0xFF14274A.toInt() else 0xFFF3F6FF.toInt()
 
     fun primaryText(dark: Boolean) =
-        if (dark) 0xFFF1F6F5.toInt() else 0xFF20272B.toInt()
+        if (dark) 0xFFF3F7FF.toInt() else 0xFF14213A.toInt()
 
     fun secondaryText(dark: Boolean) =
-        if (dark) 0xFFA8BBB7.toInt() else 0xFF63706A.toInt()
+        if (dark) 0xFFAABAD5.toInt() else 0xFF5A6783.toInt()
 
     fun accent(dark: Boolean) =
-        if (dark) 0xFF55CFC1.toInt() else 0xFF238F86.toInt()
+        if (dark) 0xFF36D9F5.toInt() else 0xFF14A7D0.toInt()
 
     fun accentText(dark: Boolean) =
-        if (dark) 0xFF55CFC1.toInt() else 0xFF1B746D.toInt()
+        if (dark) 0xFF5FE2F7.toInt() else 0xFF006E9C.toInt()
 
     fun primaryButton(dark: Boolean) =
-        if (dark) 0xFF55CFC1.toInt() else 0xFF1B746D.toInt()
+        if (dark) 0xFF3868E8.toInt() else 0xFF2056D7.toInt()
 
     fun primaryButtonText(dark: Boolean) =
-        if (dark) 0xFF0B151C.toInt() else 0xFFFFFFFF.toInt()
+        0xFFFFFFFF.toInt()
 
     fun border(dark: Boolean) =
-        if (dark) 0xFF29404A.toInt() else 0xFFE4E8E3.toInt()
+        if (dark) 0xFF24406A.toInt() else 0xFFDCE5F2.toInt()
 
     fun accentSurface(dark: Boolean) =
-        if (dark) 0xFF183B3A.toInt() else 0xFFE3F2EF.toInt()
+        if (dark) 0xFF0B2D4B.toInt() else 0xFFE1F5FC.toInt()
 
     fun purple(dark: Boolean) =
-        if (dark) 0xFFA99CF7.toInt() else 0xFF7165C8.toInt()
+        if (dark) 0xFFB29CFF.toInt() else 0xFF6748C8.toInt()
+
+    fun blockingMode(dark: Boolean) = purple(dark)
+
+    fun blockingModeSurface(dark: Boolean) =
+        if (dark) 0xFF241D45.toInt() else 0xFFF0EDFF.toInt()
+
+    fun commitmentMode(dark: Boolean) =
+        if (dark) 0xFF70E4AC.toInt() else 0xFF1C7D5A.toInt()
+
+    fun commitmentModeSurface(dark: Boolean) =
+        if (dark) 0xFF103A36.toInt() else 0xFFE8F8F1.toInt()
 
     fun coral(dark: Boolean) =
         if (dark) 0xFFF0A08A.toInt() else 0xFFD9826D.toInt()
@@ -113,35 +124,43 @@ internal object FocusPalette {
         if (dark) 0xFF432B2B.toInt() else 0xFFF8EAE5.toInt()
 
     fun backgroundGradient(dark: Boolean) =
-        intArrayOf(background(dark), background(dark), background(dark))
+        if (dark) {
+            intArrayOf(background(dark), 0xFF091831.toInt(), background(dark))
+        } else {
+            intArrayOf(0xFFF1F5FD.toInt(), 0xFFEBF4FF.toInt(), 0xFFFAF8FF.toInt())
+        }
 
     fun cardGradient(dark: Boolean) =
-        intArrayOf(surface(dark), surface(dark))
+        if (dark) intArrayOf(surface(dark), 0xFF10223F.toInt())
+        else intArrayOf(surface(dark), 0xFFFAFCFF.toInt())
 
     fun secondaryButtonGradient(dark: Boolean) =
-        intArrayOf(elevatedSurface(dark), elevatedSurface(dark))
+        if (dark) intArrayOf(elevatedSurface(dark), 0xFF192D52.toInt())
+        else intArrayOf(elevatedSurface(dark), 0xFFECF3FF.toInt())
 
     fun primaryButtonGradient(dark: Boolean) =
-        intArrayOf(primaryButton(dark), primaryButton(dark))
+        if (dark) intArrayOf(primaryButton(dark), 0xFF176CB7.toInt())
+        else intArrayOf(primaryButton(dark), 0xFF1459B5.toInt())
 
     fun chartGradient(dark: Boolean) =
-        intArrayOf(accentSurface(dark), accentSurface(dark))
+        if (dark) intArrayOf(accentSurface(dark), 0xFF1B2146.toInt())
+        else intArrayOf(accentSurface(dark), 0xFFF0EDFF.toInt())
 
     fun success(dark: Boolean) =
-        if (dark) 0xFF72D7A8.toInt() else 0xFF267A59.toInt()
+        if (dark) 0xFF70E4AC.toInt() else 0xFF1C7D5A.toInt()
 
     fun warning(dark: Boolean) =
-        if (dark) 0xFFF1BE79.toInt() else 0xFFA56628.toInt()
+        if (dark) 0xFFFFD07A.toInt() else 0xFF8A5319.toInt()
 
     fun danger(dark: Boolean) =
-        if (dark) 0xFFF18491.toInt() else 0xFFB6424E.toInt()
+        if (dark) 0xFFFF819B.toInt() else 0xFFB33952.toInt()
 
     // Semantic colors used by the timer and lightweight Canvas illustrations.
     fun timerStart(dark: Boolean) =
         accent(dark)
 
     fun timerEnd(dark: Boolean) =
-        accent(dark)
+        purple(dark)
 
     fun timerTrack(dark: Boolean) =
         border(dark)

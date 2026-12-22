@@ -1237,15 +1237,15 @@ class MainActivity : Activity() {
                 caption = "حظر المشتتات · تطبيقات ومواقع"
                 title = "مركز الحظر"
                 description = "اختر القيود التي تريد تشغيلها."
-                backgroundColor = FocusPalette.softCoral(dark)
-                textColor = FocusPalette.coral(dark)
+                backgroundColor = FocusPalette.blockingModeSurface(dark)
+                textColor = FocusPalette.blockingMode(dark)
             }
             MODE_STRICT -> {
                 caption = "الالتزام · أساسياتك طوال المدة"
                 title = "وضع الالتزام"
                 description = "التطبيقات الأساسية متاحة حتى ينتهي المؤقت."
-                backgroundColor = FocusPalette.elevatedSurface(dark)
-                textColor = FocusPalette.accentText(dark)
+                backgroundColor = FocusPalette.commitmentModeSurface(dark)
+                textColor = FocusPalette.commitmentMode(dark)
             }
             else -> {
                 caption = "بومودورو · تركيز وراحة بجولات"

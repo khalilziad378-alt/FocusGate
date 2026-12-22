@@ -48,9 +48,15 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         canvas.scale(scale, scale)
 
         val dark = ThemeMode.isDark(context)
-        val primary = FocusPalette.heroTeal(dark)
-        val secondary = FocusPalette.heroPurple(dark)
-        val warm = FocusPalette.heroCoral(dark)
+        val primary = when (mode) {
+            MODE_BLOCK -> FocusPalette.blockingMode(dark)
+            MODE_COMMIT -> FocusPalette.commitmentMode(dark)
+            else -> FocusPalette.heroTeal(dark)
+        }
+        val secondary = if (mode == MODE_BLOCK) FocusPalette.heroTeal(dark)
+            else FocusPalette.heroPurple(dark)
+        val tertiary = if (mode == MODE_COMMIT) FocusPalette.heroPurple(dark)
+            else FocusPalette.heroCoral(dark)
 
         // Ambient glow and a subtle perspective base give the icon depth.
         fill.shader = RadialGradient(
@@ -73,7 +79,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
 
         when (mode) {
             MODE_BLOCK -> drawShield(canvas, primary, secondary)
-            MODE_COMMIT -> drawLock(canvas, primary, secondary, warm)
+            MODE_COMMIT -> drawLock(canvas, primary, secondary, tertiary)
             else -> drawTimer(canvas, primary, secondary)
         }
 
