@@ -77,7 +77,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            ./gradlew --no-daemon testDebugUnitTest
+            ./gradlew --no-daemon testDebugUnitTest lintDebug lintRelease assembleDebug
             ./gradlew --no-daemon installDebug
             adb shell pm grant com.focusgate.app android.permission.POST_NOTIFICATIONS || true
             ./gradlew --no-daemon connectedDebugAndroidTest
