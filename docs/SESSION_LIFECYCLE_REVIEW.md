@@ -64,6 +64,13 @@
 - The service and activity cleanup paths finish statistics before deleting the persisted session-start marker. Service-start failures and exhausted Pomodoro-boundary retries clear the persisted session state instead of leaving a timerless session.
 - Instrumentation tests verify that clearing cannot resurrect the deadline, a new session can start after clear, and both interrupted and completed sessions are counted only once.
 
+### Global stop persistence hardening — 2026-12-22
+
+- The explicit global stop now stages the global-disabled flag, clock tombstone, monotonic-deadline removal, active-session marker cleanup, notification-filter reset, Pomodoro reset, Commitment usage reset, and interrupted-session statistics in one SharedPreferences.Editor transaction.
+- The transaction is serialized with SessionClock.start/read/clear and uses commit() only for the explicit global-stop path. Routine timer/service cleanup retains asynchronous writes.
+- The UI executes the durable stop on a worker thread and reports when Android does not confirm the disk write; it no longer performs the synchronous commit on the main thread.
+- Instrumentation coverage now creates a persisted Commitment session, globally stops runtime, checks all session markers and statistics, re-enables runtime, and verifies the old deadline cannot return.
+- This change has been committed on the review branch; build and emulator CI status is not yet available for this commit.
 ## Additional hardening completed on this review branch
 
 1. Commitment usage is checkpointed using elapsed time. A lost Accessibility connection is latched for the active Commitment session; a reconnect does not silently restore a session after an unobserved interval. The normal `onInterrupt()` callback is not treated as a disconnect.
