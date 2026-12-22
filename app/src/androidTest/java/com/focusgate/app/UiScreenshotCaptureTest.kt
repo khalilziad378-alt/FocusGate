@@ -30,6 +30,10 @@ class UiScreenshotCaptureTest {
         val prefs = context.getSharedPreferences("focusgate_settings", Context.MODE_PRIVATE)
         val oldMode = prefs.getString(ThemeMode.KEY_APPEARANCE_MODE, ThemeMode.SYSTEM)
         val oldLegacyDark = prefs.getBoolean("dark_theme", true)
+        val oldDailyStats = prefs.all.filterKeys { it.startsWith("stats_daily_") }
+        prefs.edit().apply {
+            oldDailyStats.keys.forEach { remove(it) }
+        }.commit()
 
         val screens = listOf(
             "main" to MainActivity::class.java,
@@ -52,6 +56,14 @@ class UiScreenshotCaptureTest {
                         assertEquals("$name must use first-strong text direction", View.TEXT_DIRECTION_FIRST_STRONG, decor.textDirection)
                         assertNotNull("$name must keep its content scrollable", findScrollView(decor))
                         if (name == "statistics") {
+                            assertNotNull(
+                                "Empty statistics should be disclosed without chart data",
+                                findTextContaining(decor, "لا توجد إحصائيات بعد")
+                            )
+                            assertNotNull(
+                                "Empty activity should not render a placeholder bar chart",
+                                findTextContaining(decor, "ستظهر بيانات النشاط هنا")
+                            )
                             val mixedText = findTextContaining(decor, "Pomodoro")
                                 ?: throw AssertionError("Statistics must show its Arabic/English explanation")
                             assertTrue(mixedText.text.toString().any { it in '\u0600'..'\u06FF' })
@@ -103,10 +115,17 @@ class UiScreenshotCaptureTest {
                 instrumentation.waitForIdleSync()
             }
         } finally {
-            prefs.edit()
-                .putString(ThemeMode.KEY_APPEARANCE_MODE, oldMode ?: ThemeMode.SYSTEM)
-                .putBoolean("dark_theme", oldLegacyDark)
-                .commit()
+            prefs.edit().apply {
+                putString(ThemeMode.KEY_APPEARANCE_MODE, oldMode ?: ThemeMode.SYSTEM)
+                putBoolean("dark_theme", oldLegacyDark)
+                oldDailyStats.forEach { (key, value) ->
+                    when (value) {
+                        is Int -> putInt(key, value)
+                        is Long -> putLong(key, value)
+                        else -> error("Unexpected stored statistics type for $key")
+                    }
+                }
+            }.commit()
             instrumentation.waitForIdleSync()
         }
     }
