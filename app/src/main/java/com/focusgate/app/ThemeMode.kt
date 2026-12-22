@@ -59,7 +59,7 @@ internal object FocusPalette {
         if (dark) 0xFFF1F6F5.toInt() else 0xFF20272B.toInt()
 
     fun secondaryText(dark: Boolean) =
-        if (dark) 0xFFA8BBB7.toInt() else 0xFF687570.toInt()
+        if (dark) 0xFFA8BBB7.toInt() else 0xFF63706A.toInt()
 
     fun accent(dark: Boolean) =
         if (dark) 0xFF55CFC1.toInt() else 0xFF238F86.toInt()

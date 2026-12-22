@@ -56,6 +56,7 @@ class FocusPaletteTest {
         assertColor(FocusPalette.surface(false), 0xFFFFFFFF.toInt())
         assertColor(FocusPalette.elevatedSurface(false), 0xFFF8F8F4.toInt())
         assertColor(FocusPalette.accent(false), 0xFF238F86.toInt())
+        assertColor(FocusPalette.secondaryText(false), 0xFF63706A.toInt())
         assertColor(FocusPalette.background(true), 0xFF0B151C.toInt())
         assertColor(FocusPalette.surface(true), 0xFF14232D.toInt())
         assertColor(FocusPalette.elevatedSurface(true), 0xFF1A2D39.toInt())
