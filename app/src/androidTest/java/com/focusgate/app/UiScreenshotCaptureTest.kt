@@ -114,6 +114,8 @@ class UiScreenshotCaptureTest {
                         assertNotNull("${screen.name} must keep its content scrollable", findScrollView(decor))
                         if (screen.name.startsWith("main_")) {
                             assertNotNull("Main screen should show a pre-session ready state", findTextContaining(decor, "جاهز للبدء"))
+                            assertNotNull("Main screen should show stored sessions for today", findTextContaining(decor, "جلسات اليوم"))
+                            assertNotNull("Main screen should show stored focus time for today", findTextContaining(decor, "وقت التركيز اليوم"))
                             val expectedModeTitle = when (screen.mode) {
                                 "determined" -> "مركز الحظر"
                                 "strict" -> "وضع الالتزام"

@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private lateinit var heroCard: FrameLayout
     private lateinit var heroArt: FocusHeroArtworkView
     private lateinit var heroCaption: TextView
+    private lateinit var todaySessionsValue: TextView
+    private lateinit var todayFocusValue: TextView
     private lateinit var modeTitle: TextView
     private lateinit var modeDescription: TextView
     private lateinit var sessionCardTitle: TextView
@@ -146,6 +148,7 @@ class MainActivity : Activity() {
                 loadedSettingsSnapshot = currentSnapshot
             }
             restoreSession()
+            if (::todaySessionsValue.isInitialized) renderTodaySummary()
             updateBlockPermissionUi()
             showMissedScheduleReminders()
             handleStrictExitIntent()
@@ -346,6 +349,49 @@ class MainActivity : Activity() {
         }
         root.addView(heroCard, LinearLayout.LayoutParams(-1, dp(92)).apply { bottomMargin = dp(12) })
         updateModeHero()
+
+        val todaySummary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun dailyMetric(label: String, valueColor: Int): Pair<LinearLayout, TextView> {
+            val value = TextView(this).apply {
+                textSize = 19f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(valueColor)
+                gravity = Gravity.CENTER
+            }
+            val title = TextView(this).apply {
+                text = label
+                textSize = 11f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+            }
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                background = GradientDrawable().apply {
+                    setColor(FocusPalette.elevatedSurface(dark))
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), line)
+                }
+                addView(value)
+                addView(title)
+            } to value
+        }
+        val (todaySessionsTile, sessionsValue) = dailyMetric("جلسات اليوم", accent)
+        val (todayFocusTile, focusValue) = dailyMetric("وقت التركيز اليوم", FocusPalette.purple(dark))
+        todaySessionsValue = sessionsValue
+        todayFocusValue = focusValue
+        todaySummary.addView(todaySessionsTile, LinearLayout.LayoutParams(0, dp(64), 1f).apply {
+            marginEnd = dp(6)
+        })
+        todaySummary.addView(todayFocusTile, LinearLayout.LayoutParams(0, dp(64), 1f))
+        root.addView(todaySummary, LinearLayout.LayoutParams(-1, dp(64)).apply {
+            bottomMargin = dp(12)
+        })
+        renderTodaySummary()
 
         // The session card is the primary action, following the quick-start pattern
         // used by focus apps. Configuration stays below it instead of dominating
@@ -1242,6 +1288,19 @@ class MainActivity : Activity() {
             "إعدادات الوضع والتطبيقات"
         }
         configurationToggleButton.contentDescription = configurationToggleButton.text
+    }
+
+    private fun renderTodaySummary() {
+        val stats = FocusStatsManager.read(this)
+        todaySessionsValue.text = stats.todaySessions.toString()
+        todayFocusValue.text = formatFocusDuration(stats.todayElapsedSeconds)
+    }
+
+    private fun formatFocusDuration(seconds: Long): String {
+        val totalMinutes = seconds.coerceAtLeast(0L) / 60L
+        val hours = totalMinutes / 60L
+        val minutes = totalMinutes % 60L
+        return if (hours > 0) "${hours}س ${minutes}د" else "${minutes}د"
     }
 
     private fun updateModeInfo() {
