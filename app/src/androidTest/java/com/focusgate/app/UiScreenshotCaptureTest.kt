@@ -93,7 +93,7 @@ class UiScreenshotCaptureTest {
                         ?: throw AssertionError("Small-screen content must remain scrollable")
                     assertTrue(
                         "Main content should scroll rather than clip at 320x640",
-                        smallScreenScroll.computeVerticalScrollRange() > smallScreenScroll.height
+                        smallScreenScroll.canScrollVertically(1)
                     )
                 } finally {
                     largeTextActivity.finish()
