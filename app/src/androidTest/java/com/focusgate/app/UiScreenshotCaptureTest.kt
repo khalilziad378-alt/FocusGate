@@ -98,6 +98,42 @@ class UiScreenshotCaptureTest {
                             )
                             assertEquals("Idle state must not show an active timer ring", View.GONE, findView(decor, FocusTimerRingView::class.java)?.visibility)
                         }
+                        if (screen.name == "main_pomodoro") {
+                            val blocking = findButton(decor, "الحظر")
+                                ?: throw AssertionError("Blocking mode selector should be present")
+                            instrumentation.runOnMainSync { blocking.performClick() }
+                            assertNotNull(
+                                "Mode selection should update the blocking description",
+                                findTextContaining(decor, "اختر القيود التي تريد تشغيلها")
+                            )
+                            val commitment = findButton(decor, "الالتزام")
+                                ?: throw AssertionError("Commitment mode selector should be present")
+                            instrumentation.runOnMainSync { commitment.performClick() }
+                            assertNotNull(
+                                "Mode selection should reveal Commitment app slots",
+                                findTextContaining(decor, "التطبيقات الإضافية المسموحة")
+                            )
+                            val pomodoro = findButton(decor, "بومودورو")
+                                ?: throw AssertionError("Pomodoro mode selector should be present")
+                            instrumentation.runOnMainSync { pomodoro.performClick() }
+                            instrumentation.waitForIdleSync()
+                        }
+                        if (screen.name == "settings") {
+                            val light = findButton(decor, "فاتح")
+                                ?: throw AssertionError("Light theme option should be present")
+                            instrumentation.runOnMainSync { light.performClick() }
+                            assertTrue("Selecting light theme should update theme state", !ThemeMode.isDark(activity))
+                            val dark = findButton(activity.window.decorView, "داكن")
+                                ?: throw AssertionError("Dark theme option should be present")
+                            instrumentation.runOnMainSync { dark.performClick() }
+                            assertTrue("Selecting dark theme should update theme state", ThemeMode.isDark(activity))
+                            val restoreTheme = findButton(
+                                activity.window.decorView,
+                                if (mode == ThemeMode.LIGHT) "فاتح" else "داكن"
+                            ) ?: throw AssertionError("Current theme option should remain available")
+                            instrumentation.runOnMainSync { restoreTheme.performClick() }
+                            instrumentation.waitForIdleSync()
+                        }
                         if (screen.name == "statistics") {
                             assertNotNull(
                                 "Empty statistics should be disclosed without chart data",
@@ -345,6 +381,16 @@ class UiScreenshotCaptureTest {
         if (root is ViewGroup) {
             for (index in 0 until root.childCount) {
                 findTextContaining(root.getChildAt(index), text)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findButton(root: View, label: String): Button? {
+        if (root is Button && root.text.toString() == label) return root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                findButton(root.getChildAt(index), label)?.let { return it }
             }
         }
         return null

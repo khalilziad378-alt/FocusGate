@@ -161,6 +161,10 @@ class UsageLimitsActivity : Activity() {
                 return
             }
         }
+        if (allApps.isEmpty()) {
+            Toast.makeText(this, "لا توجد تطبيقات قابلة للاختيار.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val selected = selectedPackageSet()
         val candidates = allApps.filterNot { selected.contains(it.packageName) }
         if (candidates.isEmpty()) {
@@ -183,7 +187,7 @@ class UsageLimitsActivity : Activity() {
         }
         pickerContent.addView(search, LinearLayout.LayoutParams(-1, dp(48)))
         val selectedCount = TextView(this).apply {
-            text = "0 تطبيق محدد"
+            text = "تطبيقات محددة: 0"
             textSize = 12f
             setTextColor(secondaryText)
             setPadding(dp(2), dp(8), dp(2), dp(8))
@@ -203,7 +207,7 @@ class UsageLimitsActivity : Activity() {
 
         fun refreshCount() {
             val count = checked.count { it }
-            selectedCount.text = "$count تطبيق محدد"
+            selectedCount.text = "تطبيقات محددة: $count"
         }
         fun renderChoices(query: String) {
             choices.removeAllViews()
@@ -307,7 +311,7 @@ class UsageLimitsActivity : Activity() {
         list.removeAllViews()
         val selected = selectedPackageSet().sortedBy { appLabel(it).lowercase(Locale.getDefault()) }
         val limits = UsageLimitManager.all(this).associateBy { it.packageName }
-        summaryLabel.text = "${selected.size} تطبيقات مختارة"
+        summaryLabel.text = "التطبيقات المختارة: ${selected.size}"
         if (selected.isEmpty()) {
             val emptyState = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
