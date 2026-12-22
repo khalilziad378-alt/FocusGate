@@ -102,7 +102,7 @@ class WebsiteBlockerActivity : Activity() {
         statusTop.addView(statusLabel, LinearLayout.LayoutParams(0, -2, 1f))
         countLabel = TextView(this).apply {
             textSize = 11f
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             setPadding(dp(9), dp(5), dp(9), dp(5))
             background = rounded(FocusPalette.accentSurface(dark), accent)
         }
@@ -129,7 +129,7 @@ class WebsiteBlockerActivity : Activity() {
             styleButton(this, false)
             text = "اختبار الحظر الآن"
             setOnClickListener { testBlockedDomain() }
-        }, matchHeight(44))
+        }, matchHeight(48))
         content.addView(statusCard)
 
         val entryCard = card()
@@ -161,7 +161,7 @@ class WebsiteBlockerActivity : Activity() {
             text = "إضافة إلى قائمة الحظر"
             setOnClickListener { addDomain() }
         }
-        entryCard.addView(addButton, matchHeight(46))
+        entryCard.addView(addButton, matchHeight(48))
         val entryLp = LinearLayout.LayoutParams(-1, -2)
         entryLp.topMargin = dp(2)
         content.addView(entryCard, entryLp)
@@ -220,7 +220,7 @@ class WebsiteBlockerActivity : Activity() {
                     startActivity(Intent(Settings.ACTION_SETTINGS))
                 }
             }
-        }, matchHeight(44))
+        }, matchHeight(48))
         content.addView(privacyCard)
 
         setContentView(scrollPage)

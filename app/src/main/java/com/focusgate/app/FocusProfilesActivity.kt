@@ -353,7 +353,7 @@ class FocusProfilesActivity : Activity() {
             card.addView(TextView(this).apply {
                 text = modeName
                 textSize = 12f
-                setTextColor(accent)
+                setTextColor(FocusPalette.accentText(dark))
                 setPadding(0, dp(5), 0, dp(10))
             })
 
@@ -429,10 +429,10 @@ class FocusProfilesActivity : Activity() {
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(button("تفعيل", true) {
                 activateProfile(profile)
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
             actions.addView(button("الجدول", false) {
                 showScheduleDialog(profile)
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
             actions.addView(button("حذف", false) {
                 AlertDialog.Builder(this@FocusProfilesActivity)
                     .setTitle("حذف الملف")
@@ -443,7 +443,7 @@ class FocusProfilesActivity : Activity() {
                     }
                     .setNegativeButton("إلغاء", null)
                     .show()
-            }, LinearLayout.LayoutParams(0, dp(44), 0.8f))
+            }, LinearLayout.LayoutParams(0, dp(48), 0.8f))
             card.addView(actions)
             val lp = LinearLayout.LayoutParams(-1, -2)
             lp.bottomMargin = dp(10)
@@ -488,7 +488,7 @@ class FocusProfilesActivity : Activity() {
         text = label
         textSize = 11f
         setTypeface(null, Typeface.BOLD)
-        setTextColor(tint)
+        setTextColor(if (tint == accent) FocusPalette.accentText(dark) else tint)
         setPadding(dp(9), dp(5), dp(9), dp(5))
         background = rounded(FocusPalette.accentSurface(dark), tint)
     }

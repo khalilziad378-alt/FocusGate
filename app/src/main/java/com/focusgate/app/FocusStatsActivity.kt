@@ -146,7 +146,7 @@ class FocusStatsActivity : Activity() {
                     text = day.dayLabel
                     textSize = 10f
                     gravity = Gravity.CENTER
-                    setTextColor(if (index == dailyStats.lastIndex) accent else secondaryText)
+                    setTextColor(if (index == dailyStats.lastIndex) FocusPalette.accentText(dark) else secondaryText)
                 }, LinearLayout.LayoutParams(0, dp(22), 1f))
             }
             weeklyCard.addView(weekLabels)
@@ -266,7 +266,7 @@ class FocusStatsActivity : Activity() {
         this.text = text
         textSize = 15f
         setTypeface(null, Typeface.BOLD)
-        setTextColor(accent)
+        setTextColor(FocusPalette.accentText(dark))
         setPadding(0, 0, 0, dp(7))
     }
 

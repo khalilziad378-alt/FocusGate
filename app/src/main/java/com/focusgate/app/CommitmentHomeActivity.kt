@@ -111,19 +111,29 @@ class CommitmentHomeActivity : Activity() {
             )
         }
 
-        root.addView(TextView(this).apply {
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        brand.addView(ImageView(this).apply {
+            setImageResource(R.mipmap.ic_focusgate)
+            contentDescription = "شعار FocusGate"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(8) })
+        brand.addView(TextView(this).apply {
             text = "FocusGate"
             textSize = 27f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primary)
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(-1, dp(42)))
+        })
+        root.addView(brand, LinearLayout.LayoutParams(-1, dp(42)))
 
         root.addView(TextView(this).apply {
             text = "وضع الالتزام"
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, dp(30)))
 
@@ -145,7 +155,7 @@ class CommitmentHomeActivity : Activity() {
         phaseText = TextView(this).apply {
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(5), dp(14), dp(5))
             this.background = GradientDrawable(

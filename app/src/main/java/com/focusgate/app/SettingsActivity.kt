@@ -397,13 +397,13 @@ class SettingsActivity : Activity() {
                     soundStatus.setTextColor(FocusPalette.success(dark))
                 }
             }
-            cueActions.addView(chooseButton, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+            cueActions.addView(chooseButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
                 marginEnd = dp(5)
             })
-            cueActions.addView(previewButton, LinearLayout.LayoutParams(0, dp(40), 0.72f).apply {
+            cueActions.addView(previewButton, LinearLayout.LayoutParams(0, dp(48), 0.72f).apply {
                 marginEnd = dp(5)
             })
-            cueActions.addView(resetButton, LinearLayout.LayoutParams(0, dp(40), 0.9f))
+            cueActions.addView(resetButton, LinearLayout.LayoutParams(0, dp(48), 0.9f))
             cuePanel.addView(cueActions)
 
             soundCard.addView(cuePanel)
@@ -780,7 +780,7 @@ class SettingsActivity : Activity() {
         this.text = text
         textSize = 14f
         setTypeface(null, Typeface.BOLD)
-        setTextColor(accent)
+        setTextColor(FocusPalette.accentText(dark))
         setPadding(0, dp(16), 0, dp(8))
     }
 

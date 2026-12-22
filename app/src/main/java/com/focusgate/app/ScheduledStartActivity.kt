@@ -91,7 +91,7 @@ class ScheduledStartActivity : Activity() {
             text = "FOCUSGATE"
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(4))
         })
@@ -132,7 +132,7 @@ class ScheduledStartActivity : Activity() {
         hero.addView(TextView(this).apply {
             text = modeName
             textSize = 12f
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             setPadding(0, dp(5), 0, dp(12))
         })
         val usesPomodoro = usesPomodoro(item)

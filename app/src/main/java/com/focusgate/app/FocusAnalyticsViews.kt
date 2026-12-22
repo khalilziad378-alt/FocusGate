@@ -4,8 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.LinearGradient
 import android.view.View
 import kotlin.math.max
 import kotlin.math.min
@@ -66,7 +64,7 @@ internal class FocusWeeklyChartView(
         val chartHeight = (bottom - top).coerceAtLeast(dp(1f))
         val maxSeconds = max(1L, items.maxOfOrNull { it.elapsedSeconds } ?: 0L)
 
-        gridPaint.color = if (dark) 0x334D7776 else 0x558C9B93
+        gridPaint.color = withAlpha(FocusPalette.border(dark), if (dark) 160 else 190)
         axisLabelPaint.color = FocusPalette.secondaryText(dark)
         for (line in 0..3) {
             val y = top + chartHeight * line / 3f
@@ -90,23 +88,13 @@ internal class FocusWeeklyChartView(
                 centerX + barWidth / 2f,
                 bottom
             )
-            val startColor = if (index == items.lastIndex) {
+            barPaint.color = if (index == items.lastIndex) {
                 FocusPalette.heroPurple(dark)
             } else {
                 FocusPalette.timerStart(dark)
             }
-            val endColor = if (index == items.lastIndex) {
-                FocusPalette.heroTeal(dark)
-            } else {
-                FocusPalette.heroPurple(dark)
-            }
-            barPaint.shader = LinearGradient(
-                rect.left, rect.top, rect.right, rect.bottom,
-                startColor, endColor, Shader.TileMode.CLAMP
-            )
             canvas.drawRoundRect(rect, dp(7f), dp(7f), barPaint)
         }
-        barPaint.shader = null
     }
 }
 

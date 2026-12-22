@@ -21,11 +21,11 @@ class FocusPaletteTest {
             )
             assertTrue(
                 "Primary accent text must meet WCAG AA contrast on cards in dark=$dark",
-                contrastRatio(FocusPalette.accent(dark), FocusPalette.surface(dark)) >= 4.5
+                contrastRatio(FocusPalette.accentText(dark), FocusPalette.surface(dark)) >= 4.5
             )
             assertTrue(
                 "Primary button text must meet WCAG AA contrast in dark=$dark",
-                contrastRatio(0xFFFFFFFF.toInt(), FocusPalette.primaryButton(dark)) >= 4.5
+                contrastRatio(FocusPalette.primaryButtonText(dark), FocusPalette.primaryButton(dark)) >= 4.5
             )
             assertTrue(
                 "Primary button must remain distinguishable from cards in dark=$dark",
@@ -48,6 +48,22 @@ class FocusPaletteTest {
                 contrastRatio(FocusPalette.success(dark), FocusPalette.accentSurface(dark)) >= 4.5
             )
         }
+    }
+
+    @Test
+    fun paletteUsesTheApprovedWarmNeutralAndTealSurfaces() {
+        assertColor(FocusPalette.background(false), 0xFFF4F3EE.toInt())
+        assertColor(FocusPalette.surface(false), 0xFFFFFFFF.toInt())
+        assertColor(FocusPalette.elevatedSurface(false), 0xFFF8F8F4.toInt())
+        assertColor(FocusPalette.accent(false), 0xFF238F86.toInt())
+        assertColor(FocusPalette.background(true), 0xFF0B151C.toInt())
+        assertColor(FocusPalette.surface(true), 0xFF14232D.toInt())
+        assertColor(FocusPalette.elevatedSurface(true), 0xFF1A2D39.toInt())
+        assertColor(FocusPalette.accent(true), 0xFF55CFC1.toInt())
+    }
+
+    private fun assertColor(actual: Int, expected: Int) {
+        org.junit.Assert.assertEquals(expected, actual)
     }
 
     private fun contrastRatio(foreground: Int, background: Int): Double {

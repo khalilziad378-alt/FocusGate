@@ -48,9 +48,9 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         canvas.scale(scale, scale)
 
         val dark = ThemeMode.isDark(context)
-        val primary = if (dark) 0xFF38E5F5.toInt() else 0xFF087FAF.toInt()
-        val secondary = if (dark) 0xFFB56CFF.toInt() else 0xFF6C46E8.toInt()
-        val warm = if (dark) 0xFFFFD166.toInt() else 0xFFB98717.toInt()
+        val primary = FocusPalette.heroTeal(dark)
+        val secondary = FocusPalette.heroPurple(dark)
+        val warm = FocusPalette.heroCoral(dark)
 
         // Ambient glow and a subtle perspective base give the icon depth.
         fill.shader = RadialGradient(
@@ -61,7 +61,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         )
         canvas.drawCircle(60f, 55f, 61f, fill)
         fill.shader = null
-        fill.color = if (dark) 0x55304478 else 0x557D91C9
+        fill.color = withAlpha(FocusPalette.border(dark), 130)
         canvas.drawOval(22f, 101f, 98f, 113f, fill)
 
         stroke.color = withAlpha(primary, if (dark) 120 else 90)
@@ -98,7 +98,12 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         bounds.set(30f, 27f, 90f, 87f)
         fill.shader = RadialGradient(
             43f, 39f, 56f,
-            intArrayOf(0xFFFFFFFF.toInt(), 0xFFBCEFFF.toInt(), primary, 0xFF245E8D.toInt()),
+            intArrayOf(
+                FocusPalette.surface(ThemeMode.isDark(context)),
+                FocusPalette.accentSurface(ThemeMode.isDark(context)),
+                primary,
+                FocusPalette.primaryButton(ThemeMode.isDark(context))
+            ),
             floatArrayOf(0f, 0.28f, 0.72f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -109,7 +114,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         stroke.strokeWidth = 2f
         canvas.drawCircle(60f, 57f, 29f, stroke)
 
-        stroke.color = if (ThemeMode.isDark(context)) 0xFF1B416F.toInt() else 0xFFB8D8EA.toInt()
+        stroke.color = FocusPalette.border(ThemeMode.isDark(context))
         stroke.strokeWidth = 4f
         canvas.drawArc(bounds, -90f, 360f, false, stroke)
         stroke.shader = LinearGradient(31f, 27f, 89f, 88f,
@@ -119,7 +124,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         stroke.shader = null
 
         // Clock hands and center pin.
-        stroke.color = if (ThemeMode.isDark(context)) 0xFF12304E.toInt() else 0xFF244C70.toInt()
+        stroke.color = FocusPalette.primaryText(ThemeMode.isDark(context))
         stroke.strokeWidth = 3.6f
         canvas.drawLine(60f, 57f, 60f, 39f, stroke)
         canvas.drawLine(60f, 57f, 73f, 64f, stroke)
@@ -148,7 +153,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
             close()
         }
         fill.shader = LinearGradient(28f, 18f, 94f, 101f,
-            intArrayOf(0xFF7DF7EF.toInt(), primary, secondary), null, Shader.TileMode.CLAMP)
+            intArrayOf(primary, primary, secondary), null, Shader.TileMode.CLAMP)
         canvas.drawPath(shield, fill)
         fill.shader = null
 
@@ -187,7 +192,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
             lineTo(79f, 56f)
         }
         stroke.shader = LinearGradient(39f, 22f, 82f, 60f,
-            intArrayOf(0xFFE7F6FF.toInt(), primary, secondary), null, Shader.TileMode.CLAMP)
+            intArrayOf(FocusPalette.accentSurface(ThemeMode.isDark(context)), primary, secondary), null, Shader.TileMode.CLAMP)
         stroke.strokeWidth = 9f
         canvas.drawPath(shackle, stroke)
         stroke.shader = null
@@ -205,7 +210,7 @@ internal class FocusHeroArtworkView(context: Context) : View(context) {
         fill.color = withAlpha(0xFFFFFFFF.toInt(), 80)
         canvas.drawRoundRect(bounds, 4f, 4f, fill)
 
-        fill.color = if (ThemeMode.isDark(context)) 0xFF13264C.toInt() else 0xFF553B74.toInt()
+        fill.color = FocusPalette.primaryText(ThemeMode.isDark(context))
         canvas.drawCircle(60f, 75f, 6f, fill)
         bounds.set(57f, 78f, 63f, 91f)
         canvas.drawRoundRect(bounds, 3f, 3f, fill)

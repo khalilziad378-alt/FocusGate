@@ -332,7 +332,7 @@ class MainActivity : Activity() {
         heroCaption = TextView(this).apply {
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(FocusPalette.primaryButtonText(dark))
             maxWidth = dp(170)
         }
         heroCard = FrameLayout(this).apply {
@@ -365,7 +365,7 @@ class MainActivity : Activity() {
         countLabel = TextView(this).apply {
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             gravity = Gravity.CENTER
             setPadding(0, dp(7), 0, 0)
         }
@@ -441,7 +441,7 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
-        val modeLabels = listOf("مذاكرة", "الحظر", "الالتزام")
+        val modeLabels = listOf("بومودورو", "الحظر", "الالتزام")
         val modeIcons = listOf(R.drawable.ic_nav_study, R.drawable.ic_nav_block, R.drawable.ic_nav_commit)
         modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
@@ -478,7 +478,7 @@ class MainActivity : Activity() {
                 textSize = 12f
                 minWidth = 0
                 setOnClickListener { showCommitmentAppPicker(slot) }
-                commitmentSlotsPanel.addView(this, matchHeight(44))
+                commitmentSlotsPanel.addView(this, matchHeight(48))
             }
         }
         updateCommitmentSlotButtons()
@@ -562,7 +562,7 @@ class MainActivity : Activity() {
         durationUnitButtons.forEachIndexed { index, button ->
             durationUnitRow.addView(
                 button,
-                LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                LinearLayout.LayoutParams(0, dp(48), 1f).apply {
                     if (index < durationUnitButtons.lastIndex) marginEnd = dp(6)
                 }
             )
@@ -645,9 +645,9 @@ class MainActivity : Activity() {
                 pomodoroCheck.isChecked = true
             }
         }
-        presetRow.addView(presetButton("25 / 5", 25, 5), LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
-        presetRow.addView(presetButton("50 / 10", 50, 10), LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
-        presetRow.addView(presetButton("90 / 15", 90, 15), LinearLayout.LayoutParams(0, dp(42), 1f))
+        presetRow.addView(presetButton("25 / 5", 25, 5), LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+        presetRow.addView(presetButton("50 / 10", 50, 10), LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+        presetRow.addView(presetButton("90 / 15", 90, 15), LinearLayout.LayoutParams(0, dp(48), 1f))
         pomoOptions.addView(presetRow)
         pomodoroPanel.addView(pomoOptions)
 
@@ -856,10 +856,10 @@ class MainActivity : Activity() {
         }
         blockToolsRow.addView(blockToolButton("إدارة المواقع") {
             startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
-        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) })
+        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
         blockToolsRow.addView(blockToolButton("حدود الاستخدام") {
             startActivity(Intent(this@MainActivity, UsageLimitsActivity::class.java))
-        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
         blockOptionsPanel.addView(blockToolsRow)
 
         pomodoroCheck.isChecked = activeMode == MODE_STUDY ||
@@ -917,7 +917,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        appsCardView.addView(blockPermissionButton, matchHeight(44))
+        appsCardView.addView(blockPermissionButton, matchHeight(48))
         appsCountLabel = TextView(this).apply {
     text = "التطبيقات المختارة: 0"
     textSize = 12f
@@ -986,10 +986,8 @@ appsCardView.addView(appsCountLabel)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(6), dp(5), dp(6), dp(5))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
+            background = GradientDrawable().apply {
+                setColor(FocusPalette.elevatedSurface(dark))
                 cornerRadius = dp(20).toFloat()
                 setStroke(dp(1), line)
             }
@@ -1033,10 +1031,8 @@ appsCardView.addView(appsCountLabel)
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(17), dp(16), dp(17), dp(16))
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            FocusPalette.cardGradient(dark)
-        ).apply {
+        background = GradientDrawable().apply {
+            setColor(surface)
             cornerRadius = dp(25).toFloat()
             setStroke(dp(1), line)
         }
@@ -1062,18 +1058,21 @@ appsCardView.addView(appsCountLabel)
     private fun styleButton(button: Button, primary: Boolean) {
         button.apply {
             isAllCaps = false
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (primary) FocusPalette.primaryButtonGradient(dark)
-                else FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
+            setTextColor(
+                if (primary) FocusPalette.primaryButtonText(dark)
+                else FocusPalette.accentText(dark)
+            )
+            background = GradientDrawable().apply {
+                setColor(
+                    if (primary) FocusPalette.primaryButton(dark)
+                    else FocusPalette.elevatedSurface(dark)
+                )
                 cornerRadius = dp(if (primary) 18 else 15).toFloat()
                 setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else line)
             }
             stateListAnimator = null
             elevation = if (primary) dp(2).toFloat() else 0f
-            minimumHeight = dp(if (primary) 54 else 44)
+            minimumHeight = dp(if (primary) 54 else 48)
             setPadding(dp(16), dp(8), dp(16), dp(8))
         }
     }
@@ -1127,30 +1126,28 @@ appsCardView.addView(appsCountLabel)
 
     private fun updateModeHero() {
         if (!::heroCard.isInitialized) return
-        val colors: IntArray
         val caption: String
         when (activeMode) {
             MODE_DETERMINED -> {
-                colors = intArrayOf(0xFF0A8BAA.toInt(), 0xFF6B36E8.toInt())
                 caption = "درع الحظر\nيبعد المشتتات"
             }
             MODE_STRICT -> {
-                colors = intArrayOf(0xFF101B3A.toInt(), 0xFF6938D9.toInt())
                 caption = "التزام كامل\nحتى ينتهي الوقت"
             }
             else -> {
-                colors = intArrayOf(0xFF00AFCB.toInt(), 0xFF6D35E8.toInt())
                 caption = "جلسة بومودورو\nتركيز ثم راحة"
             }
         }
         heroArt.mode = activeMode
         heroArt.contentDescription = when (activeMode) {
-            MODE_DETERMINED -> "درع ثلاثي الأبعاد يرمز إلى الحظر"
-            MODE_STRICT -> "قفل ثلاثي الأبعاد يرمز إلى وضع الالتزام"
-            else -> "مؤقت ثلاثي الأبعاد يرمز إلى بومودورو"
+            MODE_DETERMINED -> "رسم توضيحي لدرع يرمز إلى الحظر"
+            MODE_STRICT -> "رسم توضيحي لقفل يرمز إلى وضع الالتزام"
+            else -> "رسم توضيحي لمؤقت يرمز إلى بومودورو"
         }
         heroCaption.text = caption
-        heroCard.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
+        heroCaption.setTextColor(FocusPalette.primaryButtonText(dark))
+        heroCard.background = GradientDrawable().apply {
+            setColor(FocusPalette.primaryButton(dark))
             cornerRadius = dp(24).toFloat()
         }
     }
@@ -2133,15 +2130,19 @@ appsCardView.addView(appsCountLabel)
         modeChoiceButtons.forEachIndexed { index, button ->
             val isSelected = index == selected
             button.isEnabled = prefs.getLong(KEY_END_AT, 0L) <= 0L
-            button.setTextColor(if (isSelected) 0xFFFFFFFF.toInt() else accent)
-            button.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
-                if (isSelected) 0xFFFFFFFF.toInt() else accent
+            button.setTextColor(
+                if (isSelected) FocusPalette.primaryButtonText(dark)
+                else FocusPalette.accentText(dark)
             )
-            button.background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (isSelected) FocusPalette.primaryButtonGradient(dark)
-                else FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
+            button.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
+                if (isSelected) FocusPalette.primaryButtonText(dark)
+                else FocusPalette.accentText(dark)
+            )
+            button.background = GradientDrawable().apply {
+                setColor(
+                    if (isSelected) FocusPalette.primaryButton(dark)
+                    else FocusPalette.elevatedSurface(dark)
+                )
                 cornerRadius = dp(15).toFloat()
                 setStroke(dp(1), if (isSelected) FocusPalette.primaryButton(dark) else line)
             }

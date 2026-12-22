@@ -22,10 +22,8 @@ internal object FocusUiComponents {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(context, horizontalPaddingDp), dp(context, verticalPaddingDp),
             dp(context, horizontalPaddingDp), dp(context, verticalPaddingDp))
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            FocusPalette.cardGradient(dark)
-        ).apply {
+        background = GradientDrawable().apply {
+            setColor(FocusPalette.surface(dark))
             cornerRadius = dp(context, cornerRadiusDp).toFloat()
             setStroke(dp(context, 1), FocusPalette.border(dark))
         }
@@ -46,12 +44,15 @@ internal object FocusUiComponents {
     ) {
         button.apply {
             isAllCaps = false
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else FocusPalette.accent(dark))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (primary) FocusPalette.primaryButtonGradient(dark)
-                else FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
+            setTextColor(
+                if (primary) FocusPalette.primaryButtonText(dark)
+                else FocusPalette.accentText(dark)
+            )
+            background = GradientDrawable().apply {
+                setColor(
+                    if (primary) FocusPalette.primaryButton(dark)
+                    else FocusPalette.elevatedSurface(dark)
+                )
                 cornerRadius = dp(context, cornerRadiusDp).toFloat()
                 setStroke(dp(context, 1), if (primary) FocusPalette.primaryButton(dark) else FocusPalette.border(dark))
             }

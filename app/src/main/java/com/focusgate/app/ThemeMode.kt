@@ -47,91 +47,93 @@ internal object ThemeMode {
  */
 internal object FocusPalette {
     fun background(dark: Boolean) =
-        if (dark) 0xFF070D20.toInt() else 0xFFF3F7FF.toInt()
+        if (dark) 0xFF0B151C.toInt() else 0xFFF4F3EE.toInt()
 
     fun surface(dark: Boolean) =
-        if (dark) 0xFF111B36.toInt() else 0xFFFFFFFF.toInt()
+        if (dark) 0xFF14232D.toInt() else 0xFFFFFFFF.toInt()
+
+    fun elevatedSurface(dark: Boolean) =
+        if (dark) 0xFF1A2D39.toInt() else 0xFFF8F8F4.toInt()
 
     fun primaryText(dark: Boolean) =
-        if (dark) 0xFFF5F7FF.toInt() else 0xFF101B3A.toInt()
+        if (dark) 0xFFF1F6F5.toInt() else 0xFF20272B.toInt()
 
     fun secondaryText(dark: Boolean) =
-        if (dark) 0xFFB8C4E8.toInt() else 0xFF586687.toInt()
+        if (dark) 0xFFA8BBB7.toInt() else 0xFF687570.toInt()
 
     fun accent(dark: Boolean) =
-        if (dark) 0xFF38E5F5.toInt() else 0xFF06769D.toInt()
+        if (dark) 0xFF55CFC1.toInt() else 0xFF238F86.toInt()
+
+    fun accentText(dark: Boolean) =
+        if (dark) 0xFF55CFC1.toInt() else 0xFF1B746D.toInt()
 
     fun primaryButton(dark: Boolean) =
-        if (dark) 0xFF7D4FFF.toInt() else 0xFF4C35D9.toInt()
+        if (dark) 0xFF55CFC1.toInt() else 0xFF1B746D.toInt()
+
+    fun primaryButtonText(dark: Boolean) =
+        if (dark) 0xFF0B151C.toInt() else 0xFFFFFFFF.toInt()
 
     fun border(dark: Boolean) =
-        if (dark) 0xFF29365B.toInt() else 0xFFDCE5FA.toInt()
+        if (dark) 0xFF29404A.toInt() else 0xFFE4E8E3.toInt()
 
     fun accentSurface(dark: Boolean) =
-        if (dark) 0xFF1B2B52.toInt() else 0xFFE5F2FF.toInt()
+        if (dark) 0xFF183B3A.toInt() else 0xFFE3F2EF.toInt()
 
-    fun backgroundGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF050B1B.toInt(), 0xFF0A1230.toInt(), 0xFF101B3B.toInt())
-    } else {
-        intArrayOf(0xFFF0F5FF.toInt(), 0xFFFFFFFF.toInt(), 0xFFEAF1FF.toInt())
-    }
+    fun purple(dark: Boolean) =
+        if (dark) 0xFFA99CF7.toInt() else 0xFF7165C8.toInt()
 
-    fun cardGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF1A2850.toInt(), 0xFF111B36.toInt())
-    } else {
-        intArrayOf(0xFFFFFFFF.toInt(), 0xFFF1F6FF.toInt())
-    }
+    fun coral(dark: Boolean) =
+        if (dark) 0xFFF0A08A.toInt() else 0xFFD9826D.toInt()
 
-    fun secondaryButtonGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF1C2C55.toInt(), 0xFF111B36.toInt())
-    } else {
-        intArrayOf(0xFFFFFFFF.toInt(), 0xFFEAF2FF.toInt())
-    }
+    fun softCoral(dark: Boolean) =
+        if (dark) 0xFF432B2B.toInt() else 0xFFF8EAE5.toInt()
 
-    fun primaryButtonGradient(dark: Boolean) = if (dark) {
-        // Keep white button labels above WCAG AA contrast across the gradient.
-        intArrayOf(0xFF087D8D.toInt(), 0xFF6638C5.toInt())
-    } else {
-        intArrayOf(0xFF06769D.toInt(), 0xFF5B36E8.toInt())
-    }
+    fun backgroundGradient(dark: Boolean) =
+        intArrayOf(background(dark), background(dark), background(dark))
 
-    fun chartGradient(dark: Boolean) = if (dark) {
-        intArrayOf(0xFF233B79.toInt(), 0xFF442A7C.toInt())
-    } else {
-        intArrayOf(0xFFE5F0FF.toInt(), 0xFFF0E8FF.toInt())
-    }
+    fun cardGradient(dark: Boolean) =
+        intArrayOf(surface(dark), surface(dark))
+
+    fun secondaryButtonGradient(dark: Boolean) =
+        intArrayOf(elevatedSurface(dark), elevatedSurface(dark))
+
+    fun primaryButtonGradient(dark: Boolean) =
+        intArrayOf(primaryButton(dark), primaryButton(dark))
+
+    fun chartGradient(dark: Boolean) =
+        intArrayOf(accentSurface(dark), accentSurface(dark))
 
     fun success(dark: Boolean) =
-        if (dark) 0xFF53E6B0.toInt() else 0xFF147B5A.toInt()
+        if (dark) 0xFF72D7A8.toInt() else 0xFF267A59.toInt()
 
     fun warning(dark: Boolean) =
-        if (dark) 0xFFFFD166.toInt() else 0xFF8A5B00.toInt()
+        if (dark) 0xFFF1BE79.toInt() else 0xFFA96828.toInt()
 
     fun danger(dark: Boolean) =
-        if (dark) 0xFFFF7B9C.toInt() else 0xFFB42352.toInt()
+        if (dark) 0xFFF18491.toInt() else 0xFFB6424E.toInt()
 
     // Semantic colors used by the timer and lightweight Canvas illustrations.
     fun timerStart(dark: Boolean) =
-        if (dark) 0xFF38E5F5.toInt() else 0xFF087FAF.toInt()
+        accent(dark)
 
     fun timerEnd(dark: Boolean) =
-        if (dark) 0xFFB56CFF.toInt() else 0xFF6C46E8.toInt()
+        accent(dark)
 
     fun timerTrack(dark: Boolean) =
-        if (dark) 0xFF29365B.toInt() else 0xFFDCE5FA.toInt()
+        border(dark)
 
     fun timerFace(dark: Boolean) =
-        if (dark) 0xFF0C1530.toInt() else 0xFFFFFFFF.toInt()
+        elevatedSurface(dark)
 
     fun timerTick(dark: Boolean) =
-        if (dark) 0xFF7385B8.toInt() else 0xFF8293B7.toInt()
+        secondaryText(dark)
 
     fun heroTeal(dark: Boolean) =
-        if (dark) 0xFF38E5F5.toInt() else 0xFF087FAF.toInt()
+        accent(dark)
 
     fun heroPurple(dark: Boolean) =
-        if (dark) 0xFFB56CFF.toInt() else 0xFF6C46E8.toInt()
+        purple(dark)
 
     fun heroCoral(dark: Boolean) =
-        if (dark) 0xFFFFD166.toInt() else 0xFFB98717.toInt()
+        coral(dark)
 }

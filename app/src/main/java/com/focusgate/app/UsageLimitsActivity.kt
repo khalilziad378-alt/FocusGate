@@ -202,10 +202,8 @@ class UsageLimitsActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(13), dp(12), dp(13), dp(12))
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    FocusPalette.secondaryButtonGradient(dark)
-                ).apply {
+                background = GradientDrawable().apply {
+                    setColor(FocusPalette.elevatedSurface(dark))
                     cornerRadius = dp(16).toFloat()
                     setStroke(dp(1), border)
                 }
@@ -231,8 +229,8 @@ class UsageLimitsActivity : Activity() {
             }
             val minutes = numberField("دقائق يوميًا", current.minutesPerDay)
             val launches = numberField("مرات الفتح يوميًا", current.launchesPerDay)
-            fields.addView(minutes, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(6) })
-            fields.addView(launches, LinearLayout.LayoutParams(0, dp(46), 1f))
+            fields.addView(minutes, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+            fields.addView(launches, LinearLayout.LayoutParams(0, dp(48), 1f))
             row.addView(fields)
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(button("حفظ", true) {
@@ -250,7 +248,7 @@ class UsageLimitsActivity : Activity() {
                     Toast.LENGTH_SHORT
                 ).show()
                 renderApps()
-            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(6) })
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
             actions.addView(button("إزالة", false) {
                 AlertDialog.Builder(this@UsageLimitsActivity)
                     .setMessage("إزالة $label من القائمة؟")
@@ -263,7 +261,7 @@ class UsageLimitsActivity : Activity() {
                     }
                     .setNegativeButton("إلغاء", null)
                     .show()
-            }, LinearLayout.LayoutParams(0, dp(42), 0.72f))
+            }, LinearLayout.LayoutParams(0, dp(48), 0.72f))
             row.addView(actions)
             list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
