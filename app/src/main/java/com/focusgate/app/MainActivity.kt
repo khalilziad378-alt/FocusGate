@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var heroCaption: TextView
     private lateinit var modeTitle: TextView
     private lateinit var modeDescription: TextView
+    private lateinit var sessionCardTitle: TextView
     private lateinit var durationUnitButtons: List<Button>
     private lateinit var pomodoroPanel: LinearLayout
     private lateinit var timerSettingsPanel: LinearLayout
@@ -350,7 +351,7 @@ class MainActivity : Activity() {
         // used by focus apps. Configuration stays below it instead of dominating
         // the first screen.
         val sessionCard = card()
-        sessionCard.addView(TextView(this).apply {
+        sessionCardTitle = TextView(this).apply {
             text = when (activeMode) {
                 MODE_STUDY -> "جلسة بومودورو"
                 MODE_DETERMINED -> "جلسة الحظر المركبة"
@@ -360,7 +361,8 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
-        })
+        }
+        sessionCard.addView(sessionCardTitle)
         countLabel = TextView(this).apply {
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
@@ -1209,6 +1211,13 @@ class MainActivity : Activity() {
         }
         modeTitle.text = title
         modeDescription.text = description
+        if (::sessionCardTitle.isInitialized) {
+            sessionCardTitle.text = when (activeMode) {
+                MODE_DETERMINED -> "جلسة الحظر المركبة"
+                MODE_STRICT -> "جلسة الالتزام"
+                else -> "جلسة بومودورو"
+            }
+        }
         heroArt.mode = activeMode
         heroArt.contentDescription = when (activeMode) {
             MODE_DETERMINED -> "رسم توضيحي لدرع يرمز إلى الحظر"

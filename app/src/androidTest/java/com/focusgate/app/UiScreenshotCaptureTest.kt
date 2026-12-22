@@ -100,6 +100,24 @@ class UiScreenshotCaptureTest {
                         assertNotNull("${screen.name} must keep its content scrollable", findScrollView(decor))
                         if (screen.name.startsWith("main_")) {
                             assertNotNull("Main screen should show a pre-session ready state", findTextContaining(decor, "جاهز للبدء"))
+                            val expectedModeTitle = when (screen.mode) {
+                                "determined" -> "مركز الحظر"
+                                "strict" -> "وضع الالتزام"
+                                else -> "وضع بومودورو"
+                            }
+                            val expectedSessionTitle = when (screen.mode) {
+                                "determined" -> "جلسة الحظر المركبة"
+                                "strict" -> "جلسة الالتزام"
+                                else -> "جلسة بومودورو"
+                            }
+                            assertNotNull(
+                                "${screen.name} should show the selected mode title",
+                                findTextContaining(decor, expectedModeTitle)
+                            )
+                            assertNotNull(
+                                "${screen.name} should show the selected session title",
+                                findTextContaining(decor, expectedSessionTitle)
+                            )
                             assertNotNull(
                                 "Main screen should summarize the configured session",
                                 findTextContaining(
@@ -132,6 +150,10 @@ class UiScreenshotCaptureTest {
                                 ?: throw AssertionError("Pomodoro mode selector should be present")
                             instrumentation.runOnMainSync { pomodoro.performClick() }
                             instrumentation.waitForIdleSync()
+                            assertNotNull(
+                                "Returning to Pomodoro should update the session title",
+                                findTextContaining(decor, "جلسة بومودورو")
+                            )
                         }
                         if (screen.name == "settings") {
                             val light = findButton(decor, "فاتح")
