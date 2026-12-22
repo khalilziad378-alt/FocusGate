@@ -329,6 +329,7 @@ class UiScreenshotCaptureTest {
             val activity = launch(instrumentation, context, CommitmentHomeActivity::class.java)
             try {
                 instrumentation.waitForIdleSync()
+                Thread.sleep(200)
                 assertSystemBarInsets(activity)
                 assertEquals(
                     "Commitment session should preserve Arabic RTL layout",
