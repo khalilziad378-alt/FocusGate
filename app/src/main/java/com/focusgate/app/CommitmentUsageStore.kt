@@ -2,6 +2,7 @@ package com.focusgate.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import org.json.JSONObject
 
@@ -76,11 +77,15 @@ internal object CommitmentUsageStore {
         CommitmentUsagePolicy.remainingMillis(usedMillis(context, packageName))
 
     fun reset(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_USAGE_JSON)
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        appendReset(editor)
+        editor.apply()
+    }
+
+    /** Stages a Commitment quota reset in a caller-owned preferences transaction. */
+    internal fun appendReset(editor: SharedPreferences.Editor) {
+        editor.remove(KEY_USAGE_JSON)
             .putBoolean(FocusServiceReadiness.KEY_COMMITMENT_ACCESSIBILITY_LOST, false)
-            .apply()
     }
 
     private fun readUsage(raw: String?): JSONObject = try {

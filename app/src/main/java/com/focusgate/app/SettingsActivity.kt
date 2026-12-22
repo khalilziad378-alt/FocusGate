@@ -153,11 +153,48 @@ class SettingsActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(4))
         }
+        fun persistRuntimeState(enabled: Boolean) {
+            runtimeSwitch.isEnabled = false
+            runtimeHelp.text = if (enabled) {
+                "جارٍ تشغيل خدمات FocusGate..."
+            } else {
+                "جارٍ إيقاف الجلسة وحفظ حالتها..."
+            }
+            Thread({
+                val saved = try {
+                    FocusRuntimeManager.setEnabled(this@SettingsActivity, enabled)
+                } catch (_: Exception) {
+                    false
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    changingRuntimeSwitch = true
+                    runtimeSwitch.isChecked = enabled
+                    changingRuntimeSwitch = false
+                    runtimeSwitch.isEnabled = true
+                    runtimeHelp.text = when {
+                        !saved -> "تغيّرت حالة التشغيل داخل التطبيق، لكن Android لم يؤكد حفظها على القرص. أعد المحاولة قبل إغلاق التطبيق."
+                        enabled -> "الخدمات مفعّلة. لا يبدأ الحظر إلا عند تشغيله."
+                        else -> "الخدمات متوقفة، وتم حفظ الإيقاف. يمكنك تشغيلها من هنا."
+                    }
+                    runtimeHelp.setTextColor(
+                        if (saved) secondaryText else FocusPalette.warning(dark)
+                    )
+                    if (!saved) {
+                        Toast.makeText(
+                            this@SettingsActivity,
+                            "تعذر تأكيد حفظ حالة الإيقاف. أعد المحاولة.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }, "FocusGate-RuntimeToggle").start()
+        }
+
         runtimeSwitch.setOnCheckedChangeListener { _, checked ->
             if (changingRuntimeSwitch) return@setOnCheckedChangeListener
             if (checked) {
-                FocusRuntimeManager.setEnabled(this@SettingsActivity, true)
-                runtimeHelp.text = "الخدمات مفعّلة. لا يبدأ الحظر إلا عند تشغيله."
+                persistRuntimeState(true)
             } else {
                 changingRuntimeSwitch = true
                 runtimeSwitch.isChecked = true
@@ -166,11 +203,7 @@ class SettingsActivity : Activity() {
                     .setTitle("إيقاف خدمات FocusGate؟")
                     .setMessage("سيتم إنهاء الجلسة الحالية وإيقاف VPN والمواعيد. لن تُحذف إعداداتك.")
                     .setPositiveButton("إيقاف") { _, _ ->
-                        FocusRuntimeManager.setEnabled(this@SettingsActivity, false)
-                        changingRuntimeSwitch = true
-                        runtimeSwitch.isChecked = false
-                        changingRuntimeSwitch = false
-                        runtimeHelp.text = "الخدمات متوقفة. يمكنك تشغيلها من هنا."
+                        persistRuntimeState(false)
                     }
                     .setNegativeButton("إلغاء", null)
                     .show()

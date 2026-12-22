@@ -1,6 +1,7 @@
 package com.focusgate.app
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.provider.Settings
 
@@ -160,14 +161,31 @@ internal object SessionClock {
         )
     }
 
+    /**
+     * Clears the deadline while holding the same process-wide lock used by
+     * start/read. Additional session markers can be staged in the same editor
+     * so a global stop is persisted as one atomic SharedPreferences update.
+     *
+     * Routine cleanup remains asynchronous. User-initiated global stop requests
+     * a durable commit and must check the returned result.
+     */
     @Synchronized
-    fun clear(context: Context) {
-        // Clear all session clock state in one preferences transaction.
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+    fun clear(
+        context: Context,
+        durable: Boolean = false,
+        additionalEdits: ((SharedPreferences.Editor) -> Unit)? = null
+    ): Boolean {
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong(KEY_END_AT, 0L)
             .remove(KEY_END_ELAPSED)
             .remove(KEY_BOOT_COUNT)
-            .apply()
+        additionalEdits?.invoke(editor)
+        return if (durable) {
+            editor.commit()
+        } else {
+            editor.apply()
+            true
+        }
     }
 
     private fun currentBootCount(context: Context): Int = try {
