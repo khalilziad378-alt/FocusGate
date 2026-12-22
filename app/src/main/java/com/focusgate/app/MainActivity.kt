@@ -41,7 +41,7 @@ class MainActivity : Activity() {
     private lateinit var heroArt: FocusHeroArtworkView
     private lateinit var heroCaption: TextView
     private lateinit var todaySessionsValue: TextView
-    private lateinit var todayFocusValue: TextView
+    private lateinit var todaySessionDurationValue: TextView
     private lateinit var modeTitle: TextView
     private lateinit var modeDescription: TextView
     private lateinit var sessionCardTitle: TextView
@@ -381,13 +381,13 @@ class MainActivity : Activity() {
             } to value
         }
         val (todaySessionsTile, sessionsValue) = dailyMetric("جلسات اليوم", accent)
-        val (todayFocusTile, focusValue) = dailyMetric("وقت التركيز اليوم", FocusPalette.purple(dark))
+        val (todayDurationTile, durationValue) = dailyMetric("مدة الجلسات اليوم", FocusPalette.purple(dark))
         todaySessionsValue = sessionsValue
-        todayFocusValue = focusValue
+        todaySessionDurationValue = durationValue
         todaySummary.addView(todaySessionsTile, LinearLayout.LayoutParams(0, dp(64), 1f).apply {
             marginEnd = dp(6)
         })
-        todaySummary.addView(todayFocusTile, LinearLayout.LayoutParams(0, dp(64), 1f))
+        todaySummary.addView(todayDurationTile, LinearLayout.LayoutParams(0, dp(64), 1f))
         root.addView(todaySummary, LinearLayout.LayoutParams(-1, dp(64)).apply {
             bottomMargin = dp(12)
         })
@@ -1293,14 +1293,14 @@ class MainActivity : Activity() {
     private fun renderTodaySummary() {
         val stats = FocusStatsManager.read(this)
         todaySessionsValue.text = stats.todaySessions.toString()
-        todayFocusValue.text = formatFocusDuration(stats.todayElapsedSeconds)
+        todaySessionDurationValue.text = formatSessionDuration(stats.todayElapsedSeconds)
     }
 
-    private fun formatFocusDuration(seconds: Long): String {
+    private fun formatSessionDuration(seconds: Long): String {
         val totalMinutes = seconds.coerceAtLeast(0L) / 60L
         val hours = totalMinutes / 60L
         val minutes = totalMinutes % 60L
-        return if (hours > 0) "${hours}س ${minutes}د" else "${minutes}د"
+        return if (hours > 0) "${hours} س ${minutes} د" else "$minutes دقيقة"
     }
 
     private fun updateModeInfo() {

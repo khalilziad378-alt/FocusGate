@@ -115,7 +115,7 @@ class UiScreenshotCaptureTest {
                         if (screen.name.startsWith("main_")) {
                             assertNotNull("Main screen should show a pre-session ready state", findTextContaining(decor, "جاهز للبدء"))
                             assertNotNull("Main screen should show stored sessions for today", findTextContaining(decor, "جلسات اليوم"))
-                            assertNotNull("Main screen should show stored focus time for today", findTextContaining(decor, "وقت التركيز اليوم"))
+                            assertNotNull("Main screen should show stored session duration for today", findTextContaining(decor, "مدة الجلسات اليوم"))
                             val expectedModeTitle = when (screen.mode) {
                                 "determined" -> "مركز الحظر"
                                 "strict" -> "وضع الالتزام"
