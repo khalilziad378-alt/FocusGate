@@ -232,6 +232,7 @@ class CommitmentHomeActivity : Activity() {
         gridScroll.addView(grid, android.view.ViewGroup.LayoutParams(-1, -2))
         root.addView(gridScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
+        ThemeMode.applySystemBarInsets(root)
         setContentView(root)
         // The system status bar and notification shade are intentionally not hidden.
     }

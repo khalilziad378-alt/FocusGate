@@ -266,6 +266,7 @@ class FocusStatsActivity : Activity() {
         content.addView(note)
 
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        ThemeMode.applySystemBarInsets(page)
         setContentView(page)
     }
 

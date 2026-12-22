@@ -246,6 +246,7 @@ class ScheduledStartActivity : Activity() {
         content.addView(cancel, cancelLp)
 
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        ThemeMode.applySystemBarInsets(page)
         setContentView(page)
     }
 

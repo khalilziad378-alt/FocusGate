@@ -223,6 +223,7 @@ class WebsiteBlockerActivity : Activity() {
         }, matchHeight(48))
         content.addView(privacyCard)
 
+        ThemeMode.applySystemBarInsets(scrollPage)
         setContentView(scrollPage)
         refreshList()
     }

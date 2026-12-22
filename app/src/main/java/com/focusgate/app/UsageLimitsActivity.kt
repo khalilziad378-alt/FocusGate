@@ -147,6 +147,7 @@ class UsageLimitsActivity : Activity() {
             setPadding(dp(3), dp(2), dp(3), dp(12))
         })
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        ThemeMode.applySystemBarInsets(page)
         setContentView(page)
         refreshStatus()
     }

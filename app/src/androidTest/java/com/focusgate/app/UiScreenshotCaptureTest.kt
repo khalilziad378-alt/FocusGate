@@ -5,10 +5,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.ScrollView
@@ -95,6 +97,7 @@ class UiScreenshotCaptureTest {
                         instrumentation.waitForIdleSync()
                         Thread.sleep(200)
                         val decor = activity.window.decorView
+                        if (!screen.name.startsWith("main_")) assertSystemBarInsets(activity)
                         if (screen.name.startsWith("main_")) {
                             val modeButtonLabel = when (screen.mode) {
                                 "determined" -> "الحظر"
@@ -326,6 +329,7 @@ class UiScreenshotCaptureTest {
             val activity = launch(instrumentation, context, CommitmentHomeActivity::class.java)
             try {
                 instrumentation.waitForIdleSync()
+                assertSystemBarInsets(activity)
                 assertEquals(
                     "Commitment session should preserve Arabic RTL layout",
                     View.LAYOUT_DIRECTION_RTL,
@@ -420,6 +424,24 @@ class UiScreenshotCaptureTest {
             }
         }
         visit(activity.window.decorView)
+    }
+
+    private fun assertSystemBarInsets(activity: Activity) {
+        if (Build.VERSION.SDK_INT < 35) return
+        val content = activity.findViewById<ViewGroup>(android.R.id.content)
+        val root = content.getChildAt(0)
+            ?: throw AssertionError("${activity.javaClass.simpleName} should have a content root")
+        val insets = activity.window.decorView.rootWindowInsets
+            ?: throw AssertionError("${activity.javaClass.simpleName} should receive window insets")
+        val bars = insets.getInsets(WindowInsets.Type.systemBars())
+        assertTrue(
+            "${activity.javaClass.simpleName} content should clear the status bar",
+            root.paddingTop >= bars.top
+        )
+        assertTrue(
+            "${activity.javaClass.simpleName} content should clear the navigation bar",
+            root.paddingBottom >= bars.bottom
+        )
     }
 
     private fun findScrollView(root: View): ScrollView? {

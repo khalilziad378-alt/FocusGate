@@ -3,7 +3,9 @@ package com.focusgate.app
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import android.view.View
+import android.view.WindowInsets
 
 /** App appearance can follow Android or be overridden only inside FocusGate. */
 internal object ThemeMode {
@@ -40,6 +42,26 @@ internal object ThemeMode {
             (if (android.os.Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
         flags = if (dark) flags and lightFlags.inv() else flags or lightFlags
         view.systemUiVisibility = flags
+    }
+
+    fun applySystemBarInsets(root: View) {
+        if (Build.VERSION.SDK_INT < 35) return
+        val left = root.paddingLeft
+        val top = root.paddingTop
+        val right = root.paddingRight
+        val bottom = root.paddingBottom
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            )
+            view.setPadding(
+                left + bars.left,
+                top + bars.top,
+                right + bars.right,
+                bottom + bars.bottom
+            )
+            insets
+        }
     }
 }
 

@@ -641,6 +641,7 @@ class SettingsActivity : Activity() {
             setPadding(0, dp(8), 0, dp(10))
         })
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        ThemeMode.applySystemBarInsets(page)
         setContentView(page)
     }
 
