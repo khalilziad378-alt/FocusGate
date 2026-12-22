@@ -152,7 +152,15 @@ class UsageLimitsActivity : Activity() {
     }
 
     private fun showAppPicker() {
-        if (allApps.isEmpty()) allApps = loadApps()
+        if (allApps.isEmpty()) {
+            allApps = try {
+                loadApps()
+            } catch (error: RuntimeException) {
+                android.util.Log.e("FocusGate", "تعذر تحميل قائمة التطبيقات لحدود الاستخدام", error)
+                Toast.makeText(this, "تعذر تحميل التطبيقات. حاول مرة أخرى.", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
         val selected = selectedPackageSet()
         val candidates = allApps.filterNot { selected.contains(it.packageName) }
         if (candidates.isEmpty()) {
@@ -160,11 +168,118 @@ class UsageLimitsActivity : Activity() {
             return
         }
         val checked = BooleanArray(candidates.size)
-        AlertDialog.Builder(this)
-            .setTitle("اختر التطبيقات")
-            .setMultiChoiceItems(candidates.map { it.label }.toTypedArray(), checked) { _, which, value ->
-                checked[which] = value
+        val pickerContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(4))
+        }
+        val search = EditText(this).apply {
+            hint = "ابحث عن تطبيق..."
+            isSingleLine = true
+            textSize = 14f
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(FocusPalette.elevatedSurface(dark), border)
+        }
+        pickerContent.addView(search, LinearLayout.LayoutParams(-1, dp(48)))
+        val selectedCount = TextView(this).apply {
+            text = "0 تطبيق محدد"
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(dp(2), dp(8), dp(2), dp(8))
+        }
+        pickerContent.addView(selectedCount)
+        val choices = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val choicesScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isNestedScrollingEnabled = true
+            addView(choices)
+        }
+        val availableHeightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()
+        pickerContent.addView(
+            choicesScroll,
+            LinearLayout.LayoutParams(-1, dp((availableHeightDp - 280).coerceIn(180, 420)))
+        )
+
+        fun refreshCount() {
+            val count = checked.count { it }
+            selectedCount.text = "$count تطبيق محدد"
+        }
+        fun renderChoices(query: String) {
+            choices.removeAllViews()
+            val visible = candidates.indices.filter {
+                candidates[it].label.contains(query.trim(), ignoreCase = true)
             }
+            if (visible.isEmpty()) {
+                choices.addView(TextView(this).apply {
+                    text = if (query.isBlank()) "لا توجد تطبيقات متاحة." else "لا توجد تطبيقات تطابق البحث."
+                    textSize = 13f
+                    setTextColor(secondaryText)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(12), dp(24), dp(12), dp(24))
+                })
+                return
+            }
+            visible.forEach { index ->
+                val app = candidates[index]
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(56)
+                    setPadding(dp(8), dp(5), dp(8), dp(5))
+                    background = rounded(
+                        if (checked[index]) FocusPalette.accentSurface(dark) else surface,
+                        border
+                    )
+                }
+                val icon = try {
+                    packageManager.getApplicationIcon(app.packageName)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    packageManager.defaultActivityIcon
+                }
+                row.addView(ImageView(this).apply {
+                    setImageDrawable(icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = null
+                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                row.addView(TextView(this).apply {
+                    text = app.label
+                    textSize = 14f
+                    setTextColor(primaryText)
+                    setPadding(dp(10), 0, dp(4), 0)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                val check = CheckBox(this).apply {
+                    isChecked = checked[index]
+                    minHeight = dp(48)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+                    setOnCheckedChangeListener { _, value ->
+                        checked[index] = value
+                        row.background = rounded(
+                            if (value) FocusPalette.accentSurface(dark) else surface,
+                            border
+                        )
+                        refreshCount()
+                    }
+                }
+                row.addView(check)
+                row.setOnClickListener { check.isChecked = !check.isChecked }
+                choices.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(4)
+                })
+            }
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderChoices(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        renderChoices("")
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("اختر التطبيقات")
+            .setView(pickerContent)
             .setPositiveButton("إضافة المحدد") { _, _ ->
                 candidates.forEachIndexed { index, app ->
                     if (checked[index]) selected.add(app.packageName)
@@ -173,7 +288,10 @@ class UsageLimitsActivity : Activity() {
                 renderApps()
             }
             .setNegativeButton("إلغاء", null)
-            .show()
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).minHeight = dp(48)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).minHeight = dp(48)
     }
 
     private fun selectedPackageSet(): MutableSet<String> {
