@@ -144,6 +144,7 @@ class SettingsActivity : Activity() {
             text = "تشغيل خدمات FocusGate"
             textSize = 14f
             setTextColor(primaryText)
+            minHeight = dp(48)
             isChecked = FocusRuntimeManager.isEnabled(this@SettingsActivity)
         }
         var changingRuntimeSwitch = false
@@ -246,6 +247,7 @@ class SettingsActivity : Activity() {
             text = "تفعيل جميع أصوات FocusGate"
             textSize = 14f
             setTextColor(primaryText)
+            minHeight = dp(48)
             isChecked = prefs.getBoolean("focus_sounds_enabled", true)
         }
         soundCard.addView(soundSwitch)
@@ -278,6 +280,7 @@ class SettingsActivity : Activity() {
                 text = cue.label
                 textSize = 13f
                 setTextColor(primaryText)
+                minHeight = dp(48)
                 isChecked = FocusSoundController.isCueEnabled(this@SettingsActivity, cue)
                 setOnCheckedChangeListener { _, checked ->
                     prefs.edit()
@@ -482,6 +485,7 @@ class SettingsActivity : Activity() {
             text = "تأجيل إشعارات التطبيقات المحظورة"
             textSize = 14f
             setTextColor(primaryText)
+            minHeight = dp(48)
             isChecked = prefs.getBoolean("mute_blocked_app_notifications", false) && notificationAccessGranted
         }
         notificationSwitch.setOnCheckedChangeListener { _, checked ->

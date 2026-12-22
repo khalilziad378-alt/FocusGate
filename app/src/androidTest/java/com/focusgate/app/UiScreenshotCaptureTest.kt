@@ -7,7 +7,9 @@ import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.ScrollView
+import android.widget.Switch
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -126,10 +128,13 @@ class UiScreenshotCaptureTest {
     private fun assertTouchTargets(activity: Activity) {
         val density = activity.resources.displayMetrics.density
         fun visit(view: View) {
-            if (view.isShown && view is Button && view.width > 0 && view.height > 0) {
+            if (view.isShown && (view is Button || view is CheckBox || view is Switch) &&
+                view.width > 0 && view.height > 0
+            ) {
                 val heightDp = view.height / density
+                val label = (view as? android.widget.TextView)?.text ?: view.contentDescription
                 assertTrue(
-                    "${activity.javaClass.simpleName} has a button below 48dp: ${view.text} ($heightDp dp)",
+                    "${activity.javaClass.simpleName} has a control below 48dp: $label ($heightDp dp)",
                     heightDp >= 48f
                 )
             }

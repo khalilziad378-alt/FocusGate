@@ -506,6 +506,7 @@ class MainActivity : Activity() {
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = activeMode == MODE_STUDY
         }
@@ -734,6 +735,7 @@ class MainActivity : Activity() {
             text = "حظر التطبيقات"
             textSize = 13f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true)
             setOnCheckedChangeListener { _, checked ->
@@ -755,6 +757,7 @@ class MainActivity : Activity() {
             text = "استخدام قائمة المواقع"
             textSize = 13f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_BLOCK_WEBSITES_ENABLED, false)
             setOnCheckedChangeListener { _, checked ->
@@ -771,6 +774,7 @@ class MainActivity : Activity() {
             text = "تأجيل إشعارات التطبيقات المحظورة"
             textSize = 13f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) &&
                 blockAppsSwitch.isChecked
@@ -823,6 +827,7 @@ class MainActivity : Activity() {
             text = "تشغيل بومودورو داخل جلسة الحظر"
             textSize = 13f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_BLOCK_POMODORO_ENABLED, false)
             setOnCheckedChangeListener { _, checked ->
@@ -1347,6 +1352,7 @@ class MainActivity : Activity() {
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             val check = CheckBox(this).apply {
                 isChecked = isSelected
+                minHeight = dp(48)
                 contentDescription = if (essential) {
                     "تطبيق أساسي مستثنى: ${info.label}"
                 } else if (isBlockListMode()) {

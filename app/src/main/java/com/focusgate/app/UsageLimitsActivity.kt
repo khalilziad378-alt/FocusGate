@@ -107,6 +107,7 @@ class UsageLimitsActivity : Activity() {
             text = "تفعيل حدود الاستخدام"
             textSize = 14f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean("usage_limits_enabled", false)
             setOnCheckedChangeListener { _, checked ->

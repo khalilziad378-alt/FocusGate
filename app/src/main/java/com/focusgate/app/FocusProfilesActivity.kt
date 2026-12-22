@@ -525,6 +525,7 @@ class FocusProfilesActivity : Activity() {
             text = "تفعيل الجدولة الأسبوعية"
             textSize = 14f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = profile.scheduleEnabled
         }
