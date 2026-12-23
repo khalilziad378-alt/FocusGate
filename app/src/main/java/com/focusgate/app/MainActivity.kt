@@ -1716,6 +1716,11 @@ appsCardView.addView(appsCountLabel)
         }
 
         if (activeMode == MODE_STRICT) CommitmentUsageStore.reset(this)
+        val statsMaximumDurationMillis = if (pomodoro) {
+            (minutes.toLong() * rounds + breakMinutes.toLong() * (rounds - 1)) * 60_000L
+        } else {
+            durationSeconds.toLong() * 1_000L
+        }
         val sessionStartedAt = System.currentTimeMillis()
         prefs.edit()
             .putString(KEY_ACTIVE_SESSION_MODE, activeMode)
@@ -1739,7 +1744,11 @@ appsCardView.addView(appsCountLabel)
             .apply()
 
         remainingMs = durationSeconds * 1000L
-        FocusStatsManager.start(this)
+        FocusStatsManager.start(
+            this,
+            startedAt = sessionStartedAt,
+            plannedMaximumMillis = statsMaximumDurationMillis
+        )
         prefs.edit()
             .putLong(KEY_SESSION_STARTED_AT, sessionStartedAt)
             .apply()
