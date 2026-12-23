@@ -85,6 +85,22 @@ class FocusStatsElapsedMathTest {
     }
 
     @Test
+    fun temporarilyUnavailableCurrentBootFailsClosedWhenStartBootWasKnown() {
+        assertEquals(
+            0L,
+            FocusStatsElapsedMath.elapsedMillis(
+                startedAtWallMillis = 1_700_000_000_000L,
+                finishedAtWallMillis = 1_900_000_000_000L,
+                startedAtElapsedMillis = 10_000L,
+                finishedAtElapsedMillis = 70_000L,
+                savedBootCount = 12,
+                currentBootCount = -1,
+                plannedMaximumMillis = 300_000L
+            )
+        )
+    }
+
+    @Test
     fun unavailableBootCountUsesBoundedWallClockFallback() {
         assertEquals(
             45_000L,
