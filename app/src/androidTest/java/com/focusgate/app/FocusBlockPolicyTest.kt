@@ -1075,8 +1075,19 @@ class FocusBlockPolicyTest {
         try {
             val start = System.currentTimeMillis()
             FocusStatsManager.start(context, start)
-            FocusStatsManager.finish(context, completed = true, finishedAt = start + 125_000L)
-            FocusStatsManager.finish(context, completed = false, finishedAt = start + 130_000L)
+            val startedElapsed = prefs.getLong("stats_session_start_elapsed_realtime", 0L)
+            FocusStatsManager.finish(
+                context,
+                completed = true,
+                finishedAt = start + 125_000L,
+                finishedAtElapsedMillis = startedElapsed + 125_000L
+            )
+            FocusStatsManager.finish(
+                context,
+                completed = false,
+                finishedAt = start + 130_000L,
+                finishedAtElapsedMillis = startedElapsed + 130_000L
+            )
 
             val stats = FocusStatsManager.read(context)
             assertEquals(1, stats.sessionsStarted)
@@ -1100,7 +1111,7 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun sessionStatisticsNeverCountBeyondPlannedSessionEnd() {
+    fun sessionStatisticsNeverCountBeyondPlannedTotalDuration() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
         val keys = listOf(
@@ -1127,9 +1138,14 @@ class FocusBlockPolicyTest {
         }
         try {
             val start = System.currentTimeMillis()
-            FocusStatsManager.start(context, start)
-            prefs.edit().putLong("session_end_at", start + 60_000L).commit()
-            FocusStatsManager.finish(context, completed = false, finishedAt = start + 3_600_000L)
+            FocusStatsManager.start(context, start, plannedMaximumMillis = 60_000L)
+            val startedElapsed = prefs.getLong("stats_session_start_elapsed_realtime", 0L)
+            FocusStatsManager.finish(
+                context,
+                completed = false,
+                finishedAt = start + 3_600_000L,
+                finishedAtElapsedMillis = startedElapsed + 3_600_000L
+            )
             assertEquals(60L, FocusStatsManager.read(context).totalElapsedSeconds)
         } finally {
             prefs.edit().apply {
