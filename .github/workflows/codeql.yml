@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - main
+      - fix/monotonic-session-statistics
   pull_request:
     branches:
       - main
       - feature/focus-modes-product-spec
+      - fix/monotonic-session-statistics
   schedule:
     - cron: "23 2 * * 1"
 
