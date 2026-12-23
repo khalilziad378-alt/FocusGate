@@ -47,15 +47,14 @@ object FocusStatsManager {
         startedAt: Long = System.currentTimeMillis(),
         plannedMaximumMillis: Long = FocusStatsElapsedMath.MAX_SESSION_DURATION_MILLIS
     ) {
-        val app = context.applicationContext
-        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(KEY_START_AT, 0L) > 0L) {
             // Finalize an orphaned session using the actual finish time rather
             // than the new session's supplied wall-clock start timestamp.
-            finish(app, completed = false)
+            finish(context, completed = false)
         }
 
-        val refreshed = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val refreshed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val maximum = plannedMaximumMillis
             .takeIf { it > 0L }
             ?.coerceAtMost(FocusStatsElapsedMath.MAX_SESSION_DURATION_MILLIS)
@@ -63,7 +62,7 @@ object FocusStatsManager {
         refreshed.edit()
             .putLong(KEY_START_AT, startedAt)
             .putLong(KEY_START_ELAPSED, SystemClock.elapsedRealtime())
-            .putInt(KEY_START_BOOT_COUNT, readCurrentBootCount(app))
+            .putInt(KEY_START_BOOT_COUNT, readCurrentBootCount(context))
             .putLong(KEY_MAX_DURATION, maximum)
             .putInt(KEY_STARTED, refreshed.getInt(KEY_STARTED, 0) + 1)
             .apply()
