@@ -73,10 +73,18 @@ object FocusStatsManager {
     fun finish(
         context: Context,
         completed: Boolean,
-        finishedAt: Long = System.currentTimeMillis()
+        finishedAt: Long = System.currentTimeMillis(),
+        finishedAtElapsedMillis: Long = SystemClock.elapsedRealtime()
     ) {
         val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        if (finishIntoEditor(context, completed, finishedAt, editor)) {
+        if (finishIntoEditor(
+                context,
+                completed,
+                finishedAt,
+                editor,
+                finishedAtElapsedMillis = finishedAtElapsedMillis
+            )
+        ) {
             editor.apply()
         }
     }
