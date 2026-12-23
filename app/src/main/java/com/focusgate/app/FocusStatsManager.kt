@@ -2,6 +2,8 @@ package com.focusgate.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
+import android.provider.Settings
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -26,6 +28,9 @@ data class FocusDailyStat(
 object FocusStatsManager {
     private const val PREFS = "focusgate_settings"
     private const val KEY_START_AT = "session_start_at"
+    private const val KEY_START_ELAPSED = "stats_session_start_elapsed_realtime"
+    private const val KEY_START_BOOT_COUNT = "stats_session_start_boot_count"
+    private const val KEY_MAX_DURATION = "stats_session_max_duration_ms"
     private const val KEY_STARTED = "stats_sessions_started"
     private const val KEY_COMPLETED = "stats_sessions_completed"
     private const val KEY_STOPPED = "stats_sessions_stopped"
@@ -37,14 +42,29 @@ object FocusStatsManager {
     private const val DAILY_SESSIONS_PREFIX = "stats_daily_sessions_"
 
     @Synchronized
-    fun start(context: Context, startedAt: Long = System.currentTimeMillis()) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun start(
+        context: Context,
+        startedAt: Long = System.currentTimeMillis(),
+        plannedMaximumMillis: Long = FocusStatsElapsedMath.MAX_SESSION_DURATION_MILLIS
+    ) {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(KEY_START_AT, 0L) > 0L) {
-            finish(context, completed = false, finishedAt = startedAt)
+            // Finalize an orphaned session using the actual finish time rather
+            // than the new session's supplied wall-clock start timestamp.
+            finish(app, completed = false)
         }
-        val refreshed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        val refreshed = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val maximum = plannedMaximumMillis
+            .takeIf { it > 0L }
+            ?.coerceAtMost(FocusStatsElapsedMath.MAX_SESSION_DURATION_MILLIS)
+            ?: FocusStatsElapsedMath.MAX_SESSION_DURATION_MILLIS
         refreshed.edit()
             .putLong(KEY_START_AT, startedAt)
+            .putLong(KEY_START_ELAPSED, SystemClock.elapsedRealtime())
+            .putInt(KEY_START_BOOT_COUNT, currentBootCount(app))
+            .putLong(KEY_MAX_DURATION, maximum)
             .putInt(KEY_STARTED, refreshed.getInt(KEY_STARTED, 0) + 1)
             .apply()
     }
@@ -71,21 +91,27 @@ object FocusStatsManager {
         context: Context,
         completed: Boolean,
         finishedAt: Long,
-        editor: SharedPreferences.Editor
+        editor: SharedPreferences.Editor,
+        finishedAtElapsedMillis: Long = SystemClock.elapsedRealtime(),
+        currentBootCount: Int = currentBootCount(context)
     ): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val startedAt = prefs.getLong(KEY_START_AT, 0L)
         if (startedAt <= 0L) return false
 
-        // A stale service must not make a session appear to last beyond its
-        // planned end time if Android recreates the activity much later.
-        val plannedEndAt = prefs.getLong("session_end_at", 0L)
-        val effectiveFinishAt = if (plannedEndAt > 0L) {
-            minOf(finishedAt, plannedEndAt)
-        } else {
-            finishedAt
-        }
-        val elapsedSeconds = ((effectiveFinishAt - startedAt).coerceAtLeast(0L) / 1_000L)
+        val elapsedMillis = FocusStatsElapsedMath.elapsedMillis(
+            startedAtWallMillis = startedAt,
+            finishedAtWallMillis = finishedAt,
+            startedAtElapsedMillis = prefs.getLong(KEY_START_ELAPSED, 0L),
+            finishedAtElapsedMillis = finishedAtElapsedMillis,
+            savedBootCount = prefs.getInt(KEY_START_BOOT_COUNT, -1),
+            currentBootCount = currentBootCount,
+            plannedMaximumMillis = prefs.getLong(
+                KEY_MAX_DURATION,
+                FocusStatsElapsedMath.MAX_SESSION_DURATION_MILLIS
+            )
+        )
+        val elapsedSeconds = elapsedMillis / 1_000L
         val today = dayKey(Date(startedAt))
         val todayKey = prefs.getString(KEY_TODAY, null)
         val sameDay = todayKey == today
@@ -93,6 +119,9 @@ object FocusStatsManager {
         val dailySessionsKey = DAILY_SESSIONS_PREFIX + today
 
         editor.remove(KEY_START_AT)
+            .remove(KEY_START_ELAPSED)
+            .remove(KEY_START_BOOT_COUNT)
+            .remove(KEY_MAX_DURATION)
             .putLong(KEY_TOTAL_SECONDS, prefs.getLong(KEY_TOTAL_SECONDS, 0L) + elapsedSeconds)
             .putInt(
                 KEY_COMPLETED,
@@ -151,6 +180,12 @@ object FocusStatsManager {
                 elapsedSeconds = prefs.getLong(DAILY_SECONDS_PREFIX + key, 0L)
             )
         }
+    }
+
+    private fun currentBootCount(context: Context): Int = try {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    } catch (_: Exception) {
+        -1
     }
 
     private fun dayKey(date: Date): String =
