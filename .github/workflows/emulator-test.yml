@@ -8,6 +8,7 @@ on:
       - feature/focus-modes-product-spec
       - fix/session-clock-stop-race
       - copilot/focusgate-ui-completion
+      - fix/usage-limits-privacy-readiness
     paths:
       - "app/**"
       - "build.gradle.kts"
