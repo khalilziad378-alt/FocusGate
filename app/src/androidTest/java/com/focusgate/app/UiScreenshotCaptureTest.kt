@@ -210,21 +210,30 @@ class UiScreenshotCaptureTest {
 
                         when (screen.name) {
                             "main_blocking" -> {
-                                val appSearch = findView(decor, EditText::class.java)
+                                val appSearch = findEditTextWithHint(decor, "ابحث عن تطبيق...")
                                     ?: throw AssertionError("Blocking screen should expose application search")
                                 instrumentation.runOnMainSync {
                                     findScrollView(decor)?.fullScroll(View.FOCUS_DOWN)
                                 }
+                                instrumentation.runOnMainSync {
+                                    appSearch.setText("___focusgate_no_matching_application___")
+                                }
+                                waitForTextContaining(
+                                    instrumentation,
+                                    decor,
+                                    "لا توجد تطبيقات تطابق البحث"
+                                ) ?: throw AssertionError("Application picker should explain when search returns no results")
+                                instrumentation.runOnMainSync { appSearch.setText("") }
                                 instrumentation.waitForIdleSync()
                                 captureScreenshot(context, instrumentation, mode, "app-picker-results")
                                 instrumentation.runOnMainSync {
                                     appSearch.setText("___focusgate_no_matching_application___")
                                 }
-                                instrumentation.waitForIdleSync()
-                                assertNotNull(
-                                    "Application picker should explain when search returns no results",
-                                    findTextContaining(decor, "لا توجد تطبيقات تطابق البحث")
-                                )
+                                waitForTextContaining(
+                                    instrumentation,
+                                    decor,
+                                    "لا توجد تطبيقات تطابق البحث"
+                                ) ?: throw AssertionError("Empty app search result should be rendered")
                                 captureScreenshot(context, instrumentation, mode, "app-picker-no-results")
                             }
                             "main_commitment" -> {
@@ -536,6 +545,19 @@ class UiScreenshotCaptureTest {
         return null
     }
 
+    private fun waitForTextContaining(
+        instrumentation: android.app.Instrumentation,
+        root: View,
+        text: String
+    ): android.widget.TextView? {
+        repeat(50) {
+            instrumentation.waitForIdleSync()
+            findTextContaining(root, text)?.let { return it }
+            Thread.sleep(100)
+        }
+        return null
+    }
+
     private fun scrollIntoView(instrumentation: android.app.Instrumentation, view: View) {
         instrumentation.runOnMainSync {
             view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), true)
@@ -628,6 +650,16 @@ class UiScreenshotCaptureTest {
         if (root is ViewGroup) {
             for (index in 0 until root.childCount) {
                 findButtonContaining(root.getChildAt(index), label)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findEditTextWithHint(root: View, hint: String): EditText? {
+        if (root is EditText && root.hint?.toString()?.contains(hint) == true) return root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                findEditTextWithHint(root.getChildAt(index), hint)?.let { return it }
             }
         }
         return null
