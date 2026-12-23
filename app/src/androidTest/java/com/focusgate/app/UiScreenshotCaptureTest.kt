@@ -517,6 +517,8 @@ class UiScreenshotCaptureTest {
         theme: String,
         screen: String
     ) {
+        instrumentation.waitForIdleSync()
+        Thread.sleep(250)
         val screenshot = instrumentation.uiAutomation.takeScreenshot()
             ?: throw AssertionError("Emulator screenshot for $theme/$screen was unavailable")
         saveScreenshot(context, theme, screen, screenshot)
