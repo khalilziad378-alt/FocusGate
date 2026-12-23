@@ -30,6 +30,8 @@ class UsageLimitsActivity : Activity() {
     private val accent get() = FocusPalette.accent(dark)
     private val border get() = FocusPalette.border(dark)
     private lateinit var status: TextView
+    private lateinit var accessibilityStatus: TextView
+    private lateinit var accessibilityButton: Button
     private lateinit var accessButton: Button
     private lateinit var enabledCheck: CheckBox
     private lateinit var list: LinearLayout
@@ -96,6 +98,20 @@ class UsageLimitsActivity : Activity() {
         })
 
         val accessCard = card()
+        accessibilityStatus = TextView(this).apply {
+            textSize = 12f
+            setPadding(dp(11), dp(10), dp(11), dp(10))
+            background = rounded(FocusPalette.accentSurface(dark), border)
+        }
+        accessCard.addView(accessibilityStatus)
+        accessibilityButton = button("فتح إعدادات إمكانية الوصول", false) {
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            catch (_: Exception) {
+                Toast.makeText(this, "تعذر فتح إعدادات إمكانية الوصول.", Toast.LENGTH_LONG).show()
+            }
+        }
+        accessCard.addView(accessibilityButton)
+
         status = TextView(this).apply {
             textSize = 12f
             setPadding(dp(11), dp(10), dp(11), dp(10))
@@ -144,7 +160,7 @@ class UsageLimitsActivity : Activity() {
         listCard.addView(list)
         content.addView(listCard)
         content.addView(TextView(this).apply {
-            text = "حد الوقت يحتاج صلاحية إحصائيات الاستخدام؛ وحد مرات الفتح يحتاج خدمة إمكانية الوصول."
+            text = "خدمة إمكانية الوصول مطلوبة لمراقبة التطبيق وتطبيق كلا النوعين من الحدود. صلاحية إحصائيات الاستخدام مطلوبة لقياس مدة الاستخدام."
             textSize = 12f
             setTextColor(secondaryText)
             setPadding(dp(3), dp(2), dp(3), dp(12))
@@ -465,18 +481,53 @@ class UsageLimitsActivity : Activity() {
     } catch (_: Exception) { packageName }
 
     private fun refreshStatus() {
-        if (!::status.isInitialized) return
-        val granted = UsageLimitManager.isUsageAccessGranted(this)
-        status.text = when {
-            granted -> "صلاحية إحصائيات الاستخدام متاحة لحدود الوقت."
-            else -> "صلاحية الاستخدام غير ممنوحة؛ حد مرات الفتح فقط يمكنه العمل."
+        if (!::status.isInitialized || !::accessibilityStatus.isInitialized) return
+        val usageAccessGranted = UsageLimitManager.isUsageAccessGranted(this)
+        val runtimeEnabled = FocusRuntimeManager.isEnabled(this)
+        val accessibilityEnabled = FocusServiceReadiness.isAccessibilityEnabled(this)
+        val accessibilityConnected = FocusServiceReadiness.isAccessibilityConnected(this)
+        val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(this)
+
+        accessibilityStatus.text = when {
+            !runtimeEnabled ->
+                "الإيقاف العام لـ FocusGate مفعّل؛ لن تُطبّق حدود الاستخدام حتى تعيد تشغيل التطبيق."
+            !accessibilityEnabled ->
+                "خدمة إمكانية الوصول غير مفعّلة في Android؛ لا يمكن تطبيق حد الوقت أو مرات الفتح."
+            !accessibilityConnected ->
+                "إذن إمكانية الوصول مفعّل، لكن الخدمة غير متصلة حاليًا؛ لن تُطبّق الحدود حتى تتصل."
+            else ->
+                "خدمة إمكانية الوصول متصلة وجاهزة لمراقبة التطبيق وتطبيق حدود الوقت ومرات الفتح."
         }
-        status.setTextColor(if (granted) FocusPalette.success(dark) else FocusPalette.warning(dark))
-        status.background = rounded(
-            if (granted) FocusPalette.accentSurface(dark) else FocusPalette.softCoral(dark),
+        accessibilityStatus.setTextColor(
+            if (accessibilityReady) FocusPalette.success(dark) else FocusPalette.warning(dark)
+        )
+        accessibilityStatus.background = rounded(
+            if (accessibilityReady) FocusPalette.accentSurface(dark) else FocusPalette.softCoral(dark),
             border
         )
-        accessButton.visibility = if (granted) android.view.View.GONE else android.view.View.VISIBLE
+        accessibilityButton.visibility = if (runtimeEnabled && !accessibilityReady) {
+            android.view.View.VISIBLE
+        } else {
+            android.view.View.GONE
+        }
+
+        status.text = if (usageAccessGranted) {
+            "صلاحية إحصائيات الاستخدام متاحة؛ يمكن قياس حد الوقت."
+        } else {
+            "صلاحية إحصائيات الاستخدام غير ممنوحة؛ حد الوقت لن يعمل، حتى مع اتصال Accessibility."
+        }
+        status.setTextColor(
+            if (usageAccessGranted) FocusPalette.success(dark) else FocusPalette.warning(dark)
+        )
+        status.background = rounded(
+            if (usageAccessGranted) FocusPalette.accentSurface(dark) else FocusPalette.softCoral(dark),
+            border
+        )
+        accessButton.visibility = if (usageAccessGranted) {
+            android.view.View.GONE
+        } else {
+            android.view.View.VISIBLE
+        }
         enabledCheck.isChecked = prefs.getBoolean("usage_limits_enabled", false)
     }
 
