@@ -63,7 +63,7 @@ object FocusStatsManager {
         refreshed.edit()
             .putLong(KEY_START_AT, startedAt)
             .putLong(KEY_START_ELAPSED, SystemClock.elapsedRealtime())
-            .putInt(KEY_START_BOOT_COUNT, currentBootCount(app))
+            .putInt(KEY_START_BOOT_COUNT, readCurrentBootCount(app))
             .putLong(KEY_MAX_DURATION, maximum)
             .putInt(KEY_STARTED, refreshed.getInt(KEY_STARTED, 0) + 1)
             .apply()
@@ -93,7 +93,7 @@ object FocusStatsManager {
         finishedAt: Long,
         editor: SharedPreferences.Editor,
         finishedAtElapsedMillis: Long = SystemClock.elapsedRealtime(),
-        currentBootCount: Int = currentBootCount(context)
+        finishBootCount: Int = readCurrentBootCount(context)
     ): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val startedAt = prefs.getLong(KEY_START_AT, 0L)
@@ -105,7 +105,7 @@ object FocusStatsManager {
             startedAtElapsedMillis = prefs.getLong(KEY_START_ELAPSED, 0L),
             finishedAtElapsedMillis = finishedAtElapsedMillis,
             savedBootCount = prefs.getInt(KEY_START_BOOT_COUNT, -1),
-            currentBootCount = currentBootCount,
+            currentBootCount = finishBootCount,
             plannedMaximumMillis = prefs.getLong(
                 KEY_MAX_DURATION,
                 FocusStatsElapsedMath.MAX_SESSION_DURATION_MILLIS
@@ -182,7 +182,7 @@ object FocusStatsManager {
         }
     }
 
-    private fun currentBootCount(context: Context): Int = try {
+    private fun readCurrentBootCount(context: Context): Int = try {
         Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     } catch (_: Exception) {
         -1
