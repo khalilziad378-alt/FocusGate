@@ -20,6 +20,13 @@ internal object UsageLimitPolicy {
     /** The configured number is the allowed count; the next launch exceeds it. */
     fun isLaunchLimitReached(launchesToday: Int, launchesPerDay: Int): Boolean =
         launchesPerDay > 0 && launchesToday > launchesPerDay
+
+    /** Saturate at one over the quota so corrupt/extreme counts cannot overflow. */
+    fun nextLaunchCount(launchesToday: Int, launchesPerDay: Int): Int {
+        if (launchesPerDay <= 0) return 0
+        return if (launchesToday >= launchesPerDay) launchesPerDay + 1
+        else launchesToday.coerceAtLeast(0) + 1
+    }
 }
 
 object UsageLimitManager {
@@ -116,7 +123,10 @@ object UsageLimitManager {
             catch (_: Exception) { JSONObject() }
         } else JSONObject()
 
-        counts.put(packageName, counts.optInt(packageName, 0) + 1)
+        counts.put(
+            packageName,
+            UsageLimitPolicy.nextLaunchCount(counts.optInt(packageName, 0), launchLimit)
+        )
         prefs.edit()
             .putString(KEY_COUNTS_DAY, today)
             .putString(KEY_COUNTS, counts.toString())
@@ -185,6 +195,8 @@ object UsageLimitManager {
         return try {
             JSONObject(prefs.getString(KEY_COUNTS, "{}") ?: "{}")
                 .optInt(packageName, 0)
+                .coerceAtLeast(0)
+                .coerceAtMost(501)
         } catch (_: Exception) {
             0
         }
