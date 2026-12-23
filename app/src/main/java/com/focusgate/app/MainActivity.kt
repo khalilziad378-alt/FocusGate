@@ -1029,7 +1029,7 @@ class MainActivity : Activity() {
             })
         }
         appsCardView.addView(appSearch, matchHeight(48))
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listContainer)
         scroll.isNestedScrollingEnabled = false
@@ -1592,6 +1592,7 @@ class MainActivity : Activity() {
         val choicesScroll = ScrollView(this).apply {
             isFillViewport = false
             isNestedScrollingEnabled = true
+            isVerticalScrollBarEnabled = false
             addView(choicesContainer)
         }
         val availableHeightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()

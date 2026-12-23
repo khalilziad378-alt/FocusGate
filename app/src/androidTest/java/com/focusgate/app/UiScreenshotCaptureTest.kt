@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.Switch
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -112,6 +113,7 @@ class UiScreenshotCaptureTest {
                         assertEquals("${screen.name} must inherit the Arabic-first RTL layout", View.LAYOUT_DIRECTION_RTL, decor.layoutDirection)
                         assertEquals("${screen.name} must use first-strong text direction", View.TEXT_DIRECTION_FIRST_STRONG, decor.textDirection)
                         assertNotNull("${screen.name} must keep its content scrollable", findScrollView(decor))
+                        assertScrollbarsDisabled(decor, screen.name)
                         if (screen.name.startsWith("main_")) {
                             assertNotNull("Main screen should show a pre-session ready state", findTextContaining(decor, "جاهز للبدء"))
                             assertNotNull("Main screen should show stored sessions for today", findTextContaining(decor, "جلسات اليوم"))
@@ -150,6 +152,10 @@ class UiScreenshotCaptureTest {
                             assertTrue("Idle state must not display the timer ring", !timerRing.isShown)
                         }
                         if (screen.name == "settings") {
+                            val mixedText = findTextContaining(decor, "تحكم في طريقة عمل FocusGate")
+                                ?: throw AssertionError("Settings should cover mixed Arabic/English text")
+                            assertTrue(mixedText.text.toString().any { it in '\u0600'..'\u06FF' })
+                            assertEquals(View.LAYOUT_DIRECTION_RTL, mixedText.layoutDirection)
                             val light = findButton(decor, "فاتح")
                                 ?: throw AssertionError("Light theme option should be present")
                             instrumentation.runOnMainSync { light.performClick() }
@@ -171,13 +177,19 @@ class UiScreenshotCaptureTest {
                                 findTextContaining(decor, "لا توجد إحصائيات بعد")
                             )
                             assertNotNull(
-                                "Empty activity should not render a placeholder bar chart",
-                                findTextContaining(decor, "ستظهر بيانات النشاط هنا")
+                                "Empty statistics should show the storage limitation",
+                                findTextContaining(decor, "وليس بسجل تفصيلي لكل جلسة")
                             )
-                            val mixedText = findTextContaining(decor, "Pomodoro")
-                                ?: throw AssertionError("Statistics must show its Arabic/English explanation")
-                            assertTrue(mixedText.text.toString().any { it in '\u0600'..'\u06FF' })
-                            assertEquals(View.LAYOUT_DIRECTION_RTL, mixedText.layoutDirection)
+                            assertEquals(
+                                "Empty statistics should not render the weekly chart",
+                                null,
+                                findView(decor, FocusWeeklyChartView::class.java)
+                            )
+                            assertEquals(
+                                "Empty statistics should not render redundant performance metrics",
+                                null,
+                                findTextContaining(decor, "ملخص الأداء")
+                            )
                         }
                         if (screen.name == "profiles") {
                             assertNotNull(
@@ -195,6 +207,78 @@ class UiScreenshotCaptureTest {
                             ?: throw AssertionError("Emulator screenshot for $mode/${screen.name} was unavailable")
                         saveScreenshot(context, mode, screen.name, screenshot)
                         screenshot.recycle()
+
+                        when (screen.name) {
+                            "main_blocking" -> {
+                                val appSearch = findView(decor, EditText::class.java)
+                                    ?: throw AssertionError("Blocking screen should expose application search")
+                                instrumentation.runOnMainSync {
+                                    findScrollView(decor)?.fullScroll(View.FOCUS_DOWN)
+                                }
+                                instrumentation.waitForIdleSync()
+                                captureScreenshot(context, instrumentation, mode, "app-picker-results")
+                                instrumentation.runOnMainSync {
+                                    appSearch.setText("___focusgate_no_matching_application___")
+                                }
+                                instrumentation.waitForIdleSync()
+                                assertNotNull(
+                                    "Application picker should explain when search returns no results",
+                                    findTextContaining(decor, "لا توجد تطبيقات تطابق البحث")
+                                )
+                                captureScreenshot(context, instrumentation, mode, "app-picker-no-results")
+                            }
+                            "main_commitment" -> {
+                                val slotButton = waitForButtonContaining(
+                                    instrumentation,
+                                    decor,
+                                    "الخانة 1:"
+                                ) ?: throw AssertionError("Commitment should expose its first additional app slot")
+                                instrumentation.runOnMainSync { slotButton.performClick() }
+                                instrumentation.waitForIdleSync()
+                                captureScreenshot(context, instrumentation, mode, "commitment-app-slot")
+                            }
+                            "settings" -> {
+                                val soundToggle = findButton(decor, "إعداد أصوات كل حدث")
+                                    ?: throw AssertionError("Settings should expose the sound details control")
+                                instrumentation.runOnMainSync { soundToggle.performClick() }
+                                instrumentation.waitForIdleSync()
+                                val defaultSound = findTextContaining(decor, "الصوت الافتراضي:")
+                                assertNotNull(
+                                    "Sound details should show the default sound state",
+                                    defaultSound
+                                )
+                                defaultSound?.let { scrollIntoView(instrumentation, it) }
+                                instrumentation.waitForIdleSync()
+                                captureScreenshot(context, instrumentation, mode, "settings-sounds-default")
+                                val permissions = findTextContaining(decor, "الصلاحيات والخصوصية")
+                                    ?: throw AssertionError("Settings should group permission status")
+                                scrollIntoView(instrumentation, permissions)
+                                instrumentation.waitForIdleSync()
+                                captureScreenshot(context, instrumentation, mode, "settings-permissions")
+                            }
+                            "websites" -> {
+                                val privacyToggle = findButton(decor, "عرض تفاصيل الخصوصية وحدود الحظر")
+                                    ?: throw AssertionError("Website screen should expose the full privacy disclosure")
+                                instrumentation.runOnMainSync { privacyToggle.performClick() }
+                                instrumentation.waitForIdleSync()
+                                assertNotNull(
+                                    "Expanded website disclosure should explain HTTPS limits",
+                                    findTextContaining(decor, "لا يقرأ التطبيق محتوى الصفحات")
+                                )
+                                findTextContaining(decor, "لا يقرأ التطبيق محتوى الصفحات")?.let {
+                                    scrollIntoView(instrumentation, it)
+                                }
+                                instrumentation.waitForIdleSync()
+                                captureScreenshot(context, instrumentation, mode, "websites-privacy-details")
+                            }
+                            "profiles" -> {
+                                val scheduleButton = findButton(decor, "الجدول")
+                                    ?: throw AssertionError("Profile should expose schedule editing")
+                                instrumentation.runOnMainSync { scheduleButton.performClick() }
+                                instrumentation.waitForIdleSync()
+                                captureScreenshot(context, instrumentation, mode, "profile-schedule-editor")
+                            }
+                        }
                     } finally {
                         activity.finish()
                         instrumentation.waitForIdleSync()
@@ -409,6 +493,55 @@ class UiScreenshotCaptureTest {
         }
     }
 
+    private fun captureScreenshot(
+        context: Context,
+        instrumentation: android.app.Instrumentation,
+        theme: String,
+        screen: String
+    ) {
+        val screenshot = instrumentation.uiAutomation.takeScreenshot()
+            ?: throw AssertionError("Emulator screenshot for $theme/$screen was unavailable")
+        saveScreenshot(context, theme, screen, screenshot)
+        screenshot.recycle()
+    }
+
+    private fun assertScrollbarsDisabled(root: View, screen: String) {
+        allScrollViews(root).forEach {
+            assertTrue("$screen should not show distracting scrollbars", !it.isVerticalScrollBarEnabled)
+        }
+    }
+
+    private fun allScrollViews(root: View): List<ScrollView> {
+        val result = mutableListOf<ScrollView>()
+        fun visit(view: View) {
+            if (view is ScrollView) result += view
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) visit(view.getChildAt(index))
+            }
+        }
+        visit(root)
+        return result
+    }
+
+    private fun waitForButtonContaining(
+        instrumentation: android.app.Instrumentation,
+        root: View,
+        label: String
+    ): Button? {
+        repeat(50) {
+            instrumentation.waitForIdleSync()
+            findButtonContaining(root, label)?.takeIf { it.isEnabled }?.let { return it }
+            Thread.sleep(100)
+        }
+        return null
+    }
+
+    private fun scrollIntoView(instrumentation: android.app.Instrumentation, view: View) {
+        instrumentation.runOnMainSync {
+            view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), true)
+        }
+    }
+
     private fun assertTouchTargets(activity: Activity) {
         val density = activity.resources.displayMetrics.density
         fun visit(view: View) {
@@ -484,6 +617,17 @@ class UiScreenshotCaptureTest {
         if (root is ViewGroup) {
             for (index in 0 until root.childCount) {
                 findButton(root.getChildAt(index), label)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findButtonContaining(root: View, label: String): Button? {
+        if (!root.isShown) return null
+        if (root is Button && root.text.toString().contains(label)) return root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                findButtonContaining(root.getChildAt(index), label)?.let { return it }
             }
         }
         return null

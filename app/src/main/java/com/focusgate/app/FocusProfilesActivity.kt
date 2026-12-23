@@ -64,6 +64,7 @@ class FocusProfilesActivity : Activity() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
         }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -332,6 +333,7 @@ class FocusProfilesActivity : Activity() {
         refreshDurationEditability()
         val dialogScroll = ScrollView(this).apply {
             isFillViewport = false
+            isVerticalScrollBarEnabled = false
             addView(form)
         }
 
@@ -578,21 +580,21 @@ class FocusProfilesActivity : Activity() {
             })
 
             val primaryActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            primaryActions.addView(button("تفعيل", true) {
+            primaryActions.addView(button("تفعيل الملف", true) {
                 activateProfile(profile)
-            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
-            primaryActions.addView(button("تعديل", false) {
-                showEditProfileDialog(profile)
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }, LinearLayout.LayoutParams(-1, dp(48)))
             card.addView(primaryActions)
 
             val secondaryActions = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, dp(6), 0, 0)
             }
+            secondaryActions.addView(button("تعديل", false) {
+                showEditProfileDialog(profile)
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
             secondaryActions.addView(button("الجدول", false) {
                 showScheduleDialog(profile)
-            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
             secondaryActions.addView(button("حذف", false) {
                 AlertDialog.Builder(this@FocusProfilesActivity)
                     .setTitle("حذف الملف")
@@ -703,6 +705,7 @@ class FocusProfilesActivity : Activity() {
 
         val dialogScroll = ScrollView(this).apply {
             isFillViewport = false
+            isVerticalScrollBarEnabled = false
             addView(container)
         }
         AlertDialog.Builder(this)

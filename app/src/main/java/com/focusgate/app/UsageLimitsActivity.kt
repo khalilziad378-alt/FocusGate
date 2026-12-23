@@ -72,7 +72,10 @@ class UsageLimitsActivity : Activity() {
                 FocusPalette.backgroundGradient(dark)
             )
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+        }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
 
@@ -198,6 +201,7 @@ class UsageLimitsActivity : Activity() {
         val choicesScroll = ScrollView(this).apply {
             isFillViewport = false
             isNestedScrollingEnabled = true
+            isVerticalScrollBarEnabled = false
             addView(choices)
         }
         val availableHeightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()
@@ -315,21 +319,34 @@ class UsageLimitsActivity : Activity() {
         summaryLabel.text = "التطبيقات المختارة: ${selected.size}"
         if (selected.isEmpty()) {
             val emptyState = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(14), dp(12), dp(14))
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(12), dp(12), dp(12))
                 background = rounded(FocusPalette.accentSurface(dark), border)
             }
             emptyState.addView(ImageView(this).apply {
-                setImageResource(android.R.drawable.ic_menu_add)
+                setImageResource(android.R.drawable.ic_menu_manage)
                 imageTintList = android.content.res.ColorStateList.valueOf(FocusPalette.accentText(dark))
                 contentDescription = null
-            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(10) })
-            emptyState.addView(TextView(this).apply {
-                text = "لم تضف تطبيقات بعد. استخدم «إضافة تطبيق» لاختيار ما تريد متابعته."
-                textSize = 13f
-                setTextColor(secondaryText)
+            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+                gravity = Gravity.CENTER
+                bottomMargin = dp(5)
             })
+            emptyState.addView(TextView(this).apply {
+                text = "لم تختر تطبيقات بعد"
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+                gravity = Gravity.CENTER
+            })
+            emptyState.addView(TextView(this).apply {
+                text = "اختر التطبيقات التي تريد متابعة حدودها اليومية."
+                textSize = 12f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(3), 0, dp(7))
+            })
+            emptyState.addView(button("+ إضافة تطبيق", true) { showAppPicker() })
             list.addView(emptyState)
             return
         }

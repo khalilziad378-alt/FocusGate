@@ -26,6 +26,8 @@ class CommitmentHomeActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var timerText: TextView
     private lateinit var phaseText: TextView
+    private lateinit var serviceDetailText: TextView
+    private lateinit var serviceAction: android.widget.Button
     private lateinit var timerRing: FocusTimerRingView
     private var dark = false
 
@@ -42,14 +44,17 @@ class CommitmentHomeActivity : Activity() {
                 prefs.getInt(KEY_DURATION, 25) * 60
             ).coerceAtLeast(1) * 1000L
             timerRing.progress = (remaining.toFloat() / planned.toFloat()).coerceIn(0f, 1f)
+            val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(this@CommitmentHomeActivity)
             phaseText.text = when {
                 remaining <= 0L && !SessionClock.isExpired(this@CommitmentHomeActivity) ->
                     "بيانات المؤقت غير مكتملة؛ جارٍ إنهاء الجلسة بأمان"
                 remaining <= 0L -> "انتهى الوقت"
-                !FocusServiceReadiness.isAccessibilityReady(this@CommitmentHomeActivity) ->
-                    "خدمة الحظر غير متصلة؛ ستتوقف الجلسة"
-                else -> "الالتزام مستمر · حد زمني للتطبيقات المحددة"
+                !accessibilityReady -> "الجلسة نشطة · خدمة إمكانية الوصول غير متصلة"
+                else -> "الجلسة نشطة · حد زمني للتطبيقات المحددة"
             }
+            val serviceUnavailable = remaining > 0L && !accessibilityReady
+            serviceDetailText.visibility = if (serviceUnavailable) View.VISIBLE else View.GONE
+            serviceAction.visibility = if (serviceUnavailable) View.VISIBLE else View.GONE
             handler.postDelayed(this, 1000L)
         }
     }
@@ -172,6 +177,34 @@ class CommitmentHomeActivity : Activity() {
         }
         root.addView(phaseText, LinearLayout.LayoutParams(-1, -2))
 
+        serviceDetailText = TextView(this).apply {
+            text = "جلسة الالتزام ما زالت نشطة. إذا بقيت خدمة إمكانية الوصول غير متصلة، سينهي FocusGate الجلسة."
+            textSize = 12f
+            setTextColor(secondary)
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(5), dp(8), dp(3))
+            visibility = View.GONE
+        }
+        root.addView(serviceDetailText, LinearLayout.LayoutParams(-1, -2))
+        serviceAction = android.widget.Button(this).apply {
+            text = "مراجعة خدمة إمكانية الوصول"
+            textSize = 12f
+            FocusUiComponents.styleButton(this@CommitmentHomeActivity, this, dark, false)
+            setOnClickListener {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this@CommitmentHomeActivity,
+                        "تعذر فتح إعدادات إمكانية الوصول.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            visibility = View.GONE
+        }
+        root.addView(serviceAction, LinearLayout.LayoutParams(-1, dp(48)))
+
         root.addView(TextView(this).apply {
             text = "واتساب والتطبيقات الإضافية: ساعة استخدام متراكمة لكل تطبيق طوال الجلسة. الهاتف والرسائل والمكالمات والطوارئ غير محدودة بهذا المؤقت."
             textSize = 12f
@@ -228,6 +261,7 @@ class CommitmentHomeActivity : Activity() {
         val gridScroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
+            isVerticalScrollBarEnabled = false
         }
         gridScroll.addView(grid, android.view.ViewGroup.LayoutParams(-1, -2))
         root.addView(gridScroll, LinearLayout.LayoutParams(-1, 0, 1f))
