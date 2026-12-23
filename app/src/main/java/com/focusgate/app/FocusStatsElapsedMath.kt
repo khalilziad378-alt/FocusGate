@@ -23,23 +23,27 @@ internal object FocusStatsElapsedMath {
             ?.coerceAtMost(MAX_SESSION_DURATION_MILLIS)
             ?: MAX_SESSION_DURATION_MILLIS
 
-        val elapsed = if (
-            savedBootCount >= 0 &&
-            currentBootCount >= 0 &&
-            savedBootCount == currentBootCount
-        ) {
-            // A same-boot monotonic clock cannot move backwards. Treat corrupt
-            // monotonic metadata as zero rather than trusting a mutable clock.
-            if (startedAtElapsedMillis <= 0L || finishedAtElapsedMillis < startedAtElapsedMillis) {
+        val elapsed = when {
+            savedBootCount >= 0 && currentBootCount < 0 -> {
+                // SessionClock also fails closed when a known boot count cannot
+                // be verified at read time. Do not trust wall time in this state.
                 0L
-            } else {
-                finishedAtElapsedMillis - startedAtElapsedMillis
             }
-        } else {
-            // A reboot resets elapsedRealtime. The wall-clock fallback is only
-            // an estimate, and the planned total duration prevents unbounded
-            // inflation if the device clock changed while the process was down.
-            (finishedAtWallMillis - startedAtWallMillis).coerceAtLeast(0L)
+            savedBootCount >= 0 && savedBootCount == currentBootCount -> {
+                // A same-boot monotonic clock cannot move backwards. Treat corrupt
+                // monotonic metadata as zero rather than trusting a mutable clock.
+                if (startedAtElapsedMillis <= 0L || finishedAtElapsedMillis < startedAtElapsedMillis) {
+                    0L
+                } else {
+                    finishedAtElapsedMillis - startedAtElapsedMillis
+                }
+            }
+            else -> {
+                // A reboot resets elapsedRealtime. The wall-clock fallback is only
+                // an estimate, and the planned total duration prevents unbounded
+                // inflation if the device clock changed while the process was down.
+                (finishedAtWallMillis - startedAtWallMillis).coerceAtLeast(0L)
+            }
         }
 
         return elapsed.coerceAtMost(maximum)
