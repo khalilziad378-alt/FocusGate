@@ -184,7 +184,16 @@ class FocusSessionService : Service() {
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(time))
                 return START_STICKY
             }
-            FocusStatsManager.finish(this, completed = false)
+            val sessionCompleted = PomodoroSessionCompletionPolicy.isCompleted(
+                deadlineExpired = SessionClock.isExpired(this),
+                pomodoroEnabled = prefs.getBoolean("pomodoro_enabled", false),
+                currentRound = prefs.getInt("pomodoro_current_round", 1),
+                isBreak = prefs.getBoolean("pomodoro_is_break", false),
+                totalRounds = prefs.getInt("pomodoro_rounds", 4),
+                focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25),
+                breakMinutes = prefs.getInt("pomodoro_break_minutes", 5)
+            )
+            FocusStatsManager.finish(this, completed = sessionCompleted)
             prefs.edit().remove(KEY_ACTIVE_SESSION_MODE).apply()
             handler.removeCallbacks(tick)
             stopForeground(STOP_FOREGROUND_REMOVE)
