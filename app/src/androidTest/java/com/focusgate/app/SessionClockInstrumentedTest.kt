@@ -77,8 +77,19 @@ class SessionClockInstrumentedTest {
         statsPrefs.edit().putLong("session_end_at", startedAt + 20_000L).commit()
 
         FocusStatsManager.start(statsContext, startedAt)
-        FocusStatsManager.finish(statsContext, completed = false, finishedAt = startedAt + 8_000L)
-        FocusStatsManager.finish(statsContext, completed = true, finishedAt = startedAt + 12_000L)
+        val startedElapsed = statsPrefs.getLong("stats_session_start_elapsed_realtime", 0L)
+        FocusStatsManager.finish(
+            statsContext,
+            completed = false,
+            finishedAt = startedAt + 8_000L,
+            finishedAtElapsedMillis = startedElapsed + 8_000L
+        )
+        FocusStatsManager.finish(
+            statsContext,
+            completed = true,
+            finishedAt = startedAt + 12_000L,
+            finishedAtElapsedMillis = startedElapsed + 12_000L
+        )
 
         val stats = FocusStatsManager.read(statsContext)
         assertEquals(1, stats.sessionsStarted)
@@ -94,16 +105,19 @@ class SessionClockInstrumentedTest {
     fun finishCountsACompletedSessionExactlyOnce() {
         val startedAt = System.currentTimeMillis() - 10_000L
         FocusStatsManager.start(statsContext, startedAt)
+        val startedElapsed = statsPrefs.getLong("stats_session_start_elapsed_realtime", 0L)
 
         FocusStatsManager.finish(
             statsContext,
             completed = true,
-            finishedAt = startedAt + 9_000L
+            finishedAt = startedAt + 9_000L,
+            finishedAtElapsedMillis = startedElapsed + 9_000L
         )
         FocusStatsManager.finish(
             statsContext,
             completed = false,
-            finishedAt = startedAt + 10_000L
+            finishedAt = startedAt + 10_000L,
+            finishedAtElapsedMillis = startedElapsed + 10_000L
         )
 
         val stats = FocusStatsManager.read(statsContext)
@@ -122,10 +136,12 @@ class SessionClockInstrumentedTest {
         statsPrefs.edit().remove("session_end_at").commit()
 
         FocusStatsManager.start(statsContext, startedAt)
+        val startedElapsed = statsPrefs.getLong("stats_session_start_elapsed_realtime", 0L)
         FocusStatsManager.finish(
             statsContext,
             completed = false,
-            finishedAt = startedAt + 8_000L
+            finishedAt = startedAt + 8_000L,
+            finishedAtElapsedMillis = startedElapsed + 8_000L
         )
 
         val stats = FocusStatsManager.read(statsContext)
