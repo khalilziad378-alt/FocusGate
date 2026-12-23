@@ -92,3 +92,21 @@
 ## Merge recommendation
 
 Do not merge based only on emulator and CI results. The current branch remains a review candidate until the physical-device lifecycle and VPN checks above are completed. No PR merge or Release package was produced by this review.
+
+## Statistics duration clock hardening — 2026-12-23
+
+A functional issue was identified during the follow-up review: session enforcement used `elapsedRealtime`, but `FocusStatsManager` previously derived recorded duration by subtracting wall-clock timestamps. A manual device-clock change during a session could therefore distort the statistics even while the actual countdown remained correct.
+
+The isolated correction on branch `fix/monotonic-session-statistics` changes the statistics duration calculation as follows:
+
+1. At session start, persist the wall-clock start (for calendar-day attribution), monotonic `elapsedRealtime`, the Android boot count, and the planned **total** session duration.
+2. For a verified same-boot session, calculate elapsed duration only from `elapsedRealtime`; moving the device clock forward or backward no longer changes the recorded duration.
+3. For a confirmed reboot, use wall-clock elapsed time only as a bounded estimate, capped at the planned total duration. A reboot resets `elapsedRealtime`, so exact cross-boot elapsed time cannot be reconstructed from the current persisted data.
+4. If the start boot count was known but the current boot count cannot be read, fail closed for the statistics interval rather than trust mutable wall time.
+5. Legacy sessions without monotonic metadata retain a bounded wall-clock fallback. The fallback is capped by the maximum supported session duration.
+6. Pomodoro statistics use the planned duration of all focus and break rounds, not the current phase deadline. The same total-duration metadata is passed for manual and scheduled starts.
+7. On finish, all statistics clock metadata is removed in the same preferences editor as the existing start marker and finalized counters, preserving the existing idempotent finish behavior.
+
+Pure unit tests cover forward/backward wall-clock changes, reboot fallback, missing boot metadata, invalid monotonic state, and total-duration clamping. An Android instrumentation test covers persistence and one-time cleanup of the new metadata.
+
+**Validation note:** this section records the code change and intended behavior. Build, lint, unit-test, and API 29/35 instrumentation results must be attached to this branch after CI runs. No physical Infinix/XOS test is claimed.
