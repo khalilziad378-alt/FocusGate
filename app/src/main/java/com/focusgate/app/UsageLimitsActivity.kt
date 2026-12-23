@@ -160,7 +160,7 @@ class UsageLimitsActivity : Activity() {
         listCard.addView(list)
         content.addView(listCard)
         content.addView(TextView(this).apply {
-            text = "خدمة إمكانية الوصول مطلوبة لمراقبة التطبيق وتطبيق كلا النوعين من الحدود. صلاحية إحصائيات الاستخدام مطلوبة لقياس مدة الاستخدام."
+            text = "خدمة إمكانية الوصول مطلوبة لمراقبة التطبيق وتطبيق كلا النوعين من الحدود. يُحتسب الفتح عند رصد انتقال التطبيق إلى المقدمة، وقد يفوت Android بعض الأحداث عند توقف الخدمة. صلاحية إحصائيات الاستخدام مطلوبة لقياس مدة الاستخدام."
             textSize = 12f
             setTextColor(secondaryText)
             setPadding(dp(3), dp(2), dp(3), dp(12))
