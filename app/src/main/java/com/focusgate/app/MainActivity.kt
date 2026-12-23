@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private var allLaunchableApps = listOf<LaunchableApp>()
     private var appListLoaded = false
     private var appListLoadInProgress = false
+    private var appListLoadError: String? = null
     private val appIconCache = android.util.LruCache<String, android.graphics.drawable.Drawable>(48)
     private lateinit var appSearch: EditText
     private lateinit var root: LinearLayout
@@ -39,6 +40,11 @@ class MainActivity : Activity() {
     private lateinit var heroCard: FrameLayout
     private lateinit var heroArt: FocusHeroArtworkView
     private lateinit var heroCaption: TextView
+    private lateinit var todaySessionsValue: TextView
+    private lateinit var todaySessionDurationValue: TextView
+    private lateinit var modeTitle: TextView
+    private lateinit var modeDescription: TextView
+    private lateinit var sessionCardTitle: TextView
     private lateinit var durationUnitButtons: List<Button>
     private lateinit var pomodoroPanel: LinearLayout
     private lateinit var timerSettingsPanel: LinearLayout
@@ -49,6 +55,10 @@ class MainActivity : Activity() {
     private lateinit var commitmentSlotsPanel: LinearLayout
     private lateinit var commitmentSlotButtons: List<Button>
     private lateinit var timerRing: FocusTimerRingView
+    private lateinit var timerFrame: FrameLayout
+    private lateinit var readySummary: LinearLayout
+    private lateinit var readySummaryTitle: TextView
+    private lateinit var readySummaryDetails: TextView
     private var selectedDurationUnit = "minutes"
     private lateinit var durationInput: EditText
     private lateinit var pomodoroCheck: CheckBox
@@ -138,6 +148,7 @@ class MainActivity : Activity() {
                 loadedSettingsSnapshot = currentSnapshot
             }
             restoreSession()
+            if (::todaySessionsValue.isInitialized) renderTodaySummary()
             updateBlockPermissionUi()
             showMissedScheduleReminders()
             handleStrictExitIntent()
@@ -304,54 +315,89 @@ class MainActivity : Activity() {
             }
         })
         root.addView(header)
-        root.addView(TextView(this).apply {
-            text = when (activeMode) {
-                MODE_STUDY -> "وضع بومودورو"
-                MODE_DETERMINED -> "مركز الحظر"
-                else -> "وضع الالتزام"
-            }
+        modeTitle = TextView(this).apply {
             textSize = 23f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
             letterSpacing = -0.025f
-            setPadding(0, dp(12), 0, dp(3))
-        })
-        root.addView(TextView(this).apply {
-            text = when (activeMode) {
-                MODE_STUDY -> "تركيز وراحة بجولات تلقائية."
-                MODE_DETERMINED -> "اختر القيود التي تريد تشغيلها."
-                else -> "التطبيقات الأساسية متاحة حتى ينتهي المؤقت."
-            }
+            setPadding(0, dp(8), 0, dp(2))
+        }
+        root.addView(modeTitle)
+        modeDescription = TextView(this).apply {
             textSize = 13f
             setTextColor(secondaryText)
-            setPadding(0, dp(1), 0, dp(11))
-        })
+            setPadding(0, dp(1), 0, dp(8))
+        }
+        root.addView(modeDescription)
         heroArt = FocusHeroArtworkView(this).apply {
             contentDescription = "رسم توضيحي لوضع التركيز"
         }
         heroCaption = TextView(this).apply {
-            textSize = 14f
+            textSize = 13f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(0xFFFFFFFF.toInt())
-            maxWidth = dp(170)
+            setTextColor(primaryText)
+            maxWidth = dp(190)
         }
         heroCard = FrameLayout(this).apply {
-            elevation = dp(5).toFloat()
+            elevation = 0f
             addView(heroCaption, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply {
                 marginStart = dp(20)
             })
-            addView(heroArt, FrameLayout.LayoutParams(dp(112), dp(112), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                marginEnd = dp(14)
+            addView(heroArt, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = dp(12)
             })
         }
-        root.addView(heroCard, LinearLayout.LayoutParams(-1, dp(132)).apply { bottomMargin = dp(14) })
+        root.addView(heroCard, LinearLayout.LayoutParams(-1, dp(92)).apply { bottomMargin = dp(12) })
         updateModeHero()
+
+        val todaySummary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun dailyMetric(label: String, valueColor: Int): Pair<LinearLayout, TextView> {
+            val value = TextView(this).apply {
+                textSize = 19f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(valueColor)
+                gravity = Gravity.CENTER
+            }
+            val title = TextView(this).apply {
+                text = label
+                textSize = 11f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+            }
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                background = GradientDrawable().apply {
+                    setColor(FocusPalette.elevatedSurface(dark))
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), line)
+                }
+                addView(value)
+                addView(title)
+            } to value
+        }
+        val (todaySessionsTile, sessionsValue) = dailyMetric("جلسات اليوم", accent)
+        val (todayDurationTile, durationValue) = dailyMetric("مدة الجلسات اليوم", FocusPalette.purple(dark))
+        todaySessionsValue = sessionsValue
+        todaySessionDurationValue = durationValue
+        todaySummary.addView(todaySessionsTile, LinearLayout.LayoutParams(0, dp(64), 1f).apply {
+            marginEnd = dp(6)
+        })
+        todaySummary.addView(todayDurationTile, LinearLayout.LayoutParams(0, dp(64), 1f))
+        root.addView(todaySummary, LinearLayout.LayoutParams(-1, dp(64)).apply {
+            bottomMargin = dp(12)
+        })
+        renderTodaySummary()
 
         // The session card is the primary action, following the quick-start pattern
         // used by focus apps. Configuration stays below it instead of dominating
         // the first screen.
         val sessionCard = card()
-        sessionCard.addView(TextView(this).apply {
+        sessionCardTitle = TextView(this).apply {
             text = when (activeMode) {
                 MODE_STUDY -> "جلسة بومودورو"
                 MODE_DETERMINED -> "جلسة الحظر المركبة"
@@ -361,27 +407,50 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(secondaryText)
             gravity = Gravity.CENTER
-        })
+        }
+        sessionCard.addView(sessionCardTitle)
         countLabel = TextView(this).apply {
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             gravity = Gravity.CENTER
-            setPadding(0, dp(7), 0, 0)
+            setPadding(0, dp(4), 0, dp(4))
         }
         sessionCard.addView(countLabel)
-        timerRing = FocusTimerRingView(this)
-        val timerFrame = FrameLayout(this).apply {
+        readySummary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(12), dp(8), dp(14))
+        }
+        readySummaryTitle = TextView(this).apply {
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+            gravity = Gravity.CENTER
+        }
+        readySummaryDetails = TextView(this).apply {
+            textSize = 13f
+            setTextColor(secondaryText)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+        }
+        readySummary.addView(readySummaryTitle)
+        readySummary.addView(readySummaryDetails)
+        sessionCard.addView(readySummary, matchHeight(-2))
+        timerRing = FocusTimerRingView(this).apply {
+            elevation = 0f
+        }
+        timerFrame = FrameLayout(this).apply {
             addView(timerRing, FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER))
             sessionLabel = TextView(this@MainActivity).apply {
-                textSize = 29f
+                textSize = 38f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(primaryText)
                 gravity = Gravity.CENTER
-                setPadding(dp(18), dp(8), dp(18), dp(8))
+                setPadding(dp(10), dp(4), dp(10), dp(4))
                 includeFontPadding = false
             }
-            addView(sessionLabel, FrameLayout.LayoutParams(dp(178), dp(126), Gravity.CENTER))
+            addView(sessionLabel, FrameLayout.LayoutParams(dp(150), -2, Gravity.CENTER))
         }
         sessionCard.addView(timerFrame, matchHeight(196))
         sessionButton = Button(this).apply {
@@ -441,7 +510,7 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(sectionLabel("وضع التركيز"))
         val modeValues = listOf(MODE_STUDY, MODE_DETERMINED, MODE_STRICT)
-        val modeLabels = listOf("مذاكرة", "الحظر", "الالتزام")
+        val modeLabels = listOf("بومودورو", "الحظر", "الالتزام")
         val modeIcons = listOf(R.drawable.ic_nav_study, R.drawable.ic_nav_block, R.drawable.ic_nav_commit)
         modeChoiceButtons = modeLabels.mapIndexed { index, label ->
             Button(this).apply {
@@ -478,7 +547,7 @@ class MainActivity : Activity() {
                 textSize = 12f
                 minWidth = 0
                 setOnClickListener { showCommitmentAppPicker(slot) }
-                commitmentSlotsPanel.addView(this, matchHeight(44))
+                commitmentSlotsPanel.addView(this, matchHeight(48))
             }
         }
         updateCommitmentSlotButtons()
@@ -505,6 +574,7 @@ class MainActivity : Activity() {
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = activeMode == MODE_STUDY
         }
@@ -562,7 +632,7 @@ class MainActivity : Activity() {
         durationUnitButtons.forEachIndexed { index, button ->
             durationUnitRow.addView(
                 button,
-                LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                LinearLayout.LayoutParams(0, dp(48), 1f).apply {
                     if (index < durationUnitButtons.lastIndex) marginEnd = dp(6)
                 }
             )
@@ -645,9 +715,9 @@ class MainActivity : Activity() {
                 pomodoroCheck.isChecked = true
             }
         }
-        presetRow.addView(presetButton("25 / 5", 25, 5), LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
-        presetRow.addView(presetButton("50 / 10", 50, 10), LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
-        presetRow.addView(presetButton("90 / 15", 90, 15), LinearLayout.LayoutParams(0, dp(42), 1f))
+        presetRow.addView(presetButton("25 / 5", 25, 5), LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+        presetRow.addView(presetButton("50 / 10", 50, 10), LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+        presetRow.addView(presetButton("90 / 15", 90, 15), LinearLayout.LayoutParams(0, dp(48), 1f))
         pomoOptions.addView(presetRow)
         pomodoroPanel.addView(pomoOptions)
 
@@ -705,16 +775,23 @@ class MainActivity : Activity() {
 
         // Blocking mode is a configurable bundle. Pomodoro can run on top of
         // the same restriction session rather than replacing the blocking mode.
-        blockOptionsPanel = card()
-        blockOptionsPanel.addView(sectionLabel("مكوّنات جلسة الحظر"))
-        blockOptionsPanel.addView(TextView(this).apply {
+        blockOptionsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val blockSummaryCard = card()
+        blockSummaryCard.addView(sectionLabel("ملخص الحظر"))
+        blockSummaryCard.addView(TextView(this).apply {
             text = "اختر قيود الجلسة، وأضف بومودورو عند الحاجة."
             textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(3), 0, dp(9))
         })
+        val blockAppsCard = card().apply { addView(sectionLabel("التطبيقات")) }
+        val blockSitesCard = card().apply { addView(sectionLabel("المواقع")) }
+        val blockNotificationsCard = card().apply { addView(sectionLabel("الإشعارات")) }
+        val blockPomodoroCard = card().apply { addView(sectionLabel("بومودورو الاختياري")) }
 
-        fun addBlockSwitch(control: Switch, description: String) {
+        fun addBlockSwitch(target: LinearLayout, control: Switch, description: String) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(5), 0, dp(5))
@@ -726,13 +803,14 @@ class MainActivity : Activity() {
                 setTextColor(secondaryText)
                 setPadding(0, 0, 0, dp(2))
             })
-            blockOptionsPanel.addView(row)
+            target.addView(row)
         }
 
         blockAppsSwitch = Switch(this).apply {
             text = "حظر التطبيقات"
             textSize = 13f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true)
             setOnCheckedChangeListener { _, checked ->
@@ -746,14 +824,16 @@ class MainActivity : Activity() {
             }
         }
         addBlockSwitch(
+            blockAppsCard,
             blockAppsSwitch,
-            "قائمة التطبيقات تحتاج إذن إمكانية الوصول."
+            "تحتاج خدمة إمكانية الوصول. اختر التطبيقات في قسم القائمة أدناه."
         )
 
         blockSitesSwitch = Switch(this).apply {
             text = "استخدام قائمة المواقع"
             textSize = 13f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_BLOCK_WEBSITES_ENABLED, false)
             setOnCheckedChangeListener { _, checked ->
@@ -762,6 +842,7 @@ class MainActivity : Activity() {
             }
         }
         addBlockSwitch(
+            blockSitesCard,
             blockSitesSwitch,
             "يستخدم قائمة النطاقات عبر VPN. الحظر لا يشمل مسارات صفحات الويب."
         )
@@ -770,6 +851,7 @@ class MainActivity : Activity() {
             text = "تأجيل إشعارات التطبيقات المحظورة"
             textSize = 13f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_FILTER_NOTIFICATIONS, false) &&
                 blockAppsSwitch.isChecked
@@ -814,6 +896,7 @@ class MainActivity : Activity() {
             }
         }
         addBlockSwitch(
+            blockNotificationsCard,
             blockNotificationsSwitch,
             "يؤجل إشعارات التطبيقات المحظورة حتى نهاية الجلسة."
         )
@@ -822,6 +905,7 @@ class MainActivity : Activity() {
             text = "تشغيل بومودورو داخل جلسة الحظر"
             textSize = 13f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = prefs.getBoolean(KEY_BLOCK_POMODORO_ENABLED, false)
             setOnCheckedChangeListener { _, checked ->
@@ -832,8 +916,9 @@ class MainActivity : Activity() {
             }
         }
         addBlockSwitch(
+            blockPomodoroCard,
             blockPomodoroSwitch,
-            "تتبدل فترات التركيز والراحة مع استمرار الحظر."
+            "تتبدل فترات التركيز والراحة، وتظل قيود الحظر مستمرة أثناء الراحة."
         )
 
         blockOptionsStatus = TextView(this).apply {
@@ -841,7 +926,7 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(5))
         }
-        blockOptionsPanel.addView(blockOptionsStatus)
+        blockSummaryCard.addView(blockOptionsStatus)
 
         val blockToolsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -856,11 +941,16 @@ class MainActivity : Activity() {
         }
         blockToolsRow.addView(blockToolButton("إدارة المواقع") {
             startActivity(Intent(this@MainActivity, WebsiteBlockerActivity::class.java))
-        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) })
+        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
         blockToolsRow.addView(blockToolButton("حدود الاستخدام") {
             startActivity(Intent(this@MainActivity, UsageLimitsActivity::class.java))
-        }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        blockOptionsPanel.addView(blockToolsRow)
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        blockSitesCard.addView(blockToolsRow)
+        blockOptionsPanel.addView(blockSummaryCard)
+        blockOptionsPanel.addView(blockAppsCard)
+        blockOptionsPanel.addView(blockSitesCard)
+        blockOptionsPanel.addView(blockNotificationsCard)
+        blockOptionsPanel.addView(blockPomodoroCard)
 
         pomodoroCheck.isChecked = activeMode == MODE_STUDY ||
             (activeMode == MODE_DETERMINED && blockPomodoroSwitch.isChecked)
@@ -917,14 +1007,13 @@ class MainActivity : Activity() {
                 }
             }
         }
-        appsCardView.addView(blockPermissionButton, matchHeight(44))
+        appsCardView.addView(blockPermissionButton, matchHeight(48))
         appsCountLabel = TextView(this).apply {
-    text = "التطبيقات المختارة: 0"
-    textSize = 12f
-    setTextColor(secondaryText)
-    setPadding(0, dp(8), 0, dp(8))
-}
-appsCardView.addView(appsCountLabel)
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        appsCardView.addView(appsCountLabel)
         appSearch = EditText(this).apply {
             hint = "ابحث عن تطبيق..."
             textSize = 13f
@@ -939,8 +1028,8 @@ appsCardView.addView(appsCountLabel)
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
-        appsCardView.addView(appSearch, matchHeight(46))
-        val scroll = ScrollView(this)
+        appsCardView.addView(appSearch, matchHeight(48))
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listContainer)
         scroll.isNestedScrollingEnabled = false
@@ -972,6 +1061,7 @@ appsCardView.addView(appsCountLabel)
         updateConfigurationVisibility()
         val pageScroll = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -986,10 +1076,8 @@ appsCardView.addView(appsCountLabel)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(6), dp(5), dp(6), dp(5))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
+            background = GradientDrawable().apply {
+                setColor(FocusPalette.elevatedSurface(dark))
                 cornerRadius = dp(20).toFloat()
                 setStroke(dp(1), line)
             }
@@ -1032,15 +1120,13 @@ appsCardView.addView(appsCountLabel)
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(17), dp(16), dp(17), dp(16))
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            FocusPalette.cardGradient(dark)
-        ).apply {
-            cornerRadius = dp(25).toFloat()
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = GradientDrawable().apply {
+            setColor(surface)
+            cornerRadius = dp(20).toFloat()
             setStroke(dp(1), line)
         }
-        elevation = dp(4).toFloat()
+        elevation = dp(1).toFloat()
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.bottomMargin = dp(14)
         layoutParams = lp
@@ -1062,18 +1148,21 @@ appsCardView.addView(appsCountLabel)
     private fun styleButton(button: Button, primary: Boolean) {
         button.apply {
             isAllCaps = false
-            setTextColor(if (primary) 0xFFFFFFFF.toInt() else accent)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (primary) FocusPalette.primaryButtonGradient(dark)
-                else FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
+            setTextColor(
+                if (primary) FocusPalette.primaryButtonText(dark)
+                else FocusPalette.accentText(dark)
+            )
+            background = GradientDrawable().apply {
+                setColor(
+                    if (primary) FocusPalette.primaryButton(dark)
+                    else FocusPalette.elevatedSurface(dark)
+                )
                 cornerRadius = dp(if (primary) 18 else 15).toFloat()
                 setStroke(dp(1), if (primary) FocusPalette.primaryButton(dark) else line)
             }
             stateListAnimator = null
             elevation = if (primary) dp(2).toFloat() else 0f
-            minimumHeight = dp(if (primary) 54 else 44)
+            minimumHeight = dp(if (primary) 54 else 48)
             setPadding(dp(16), dp(8), dp(16), dp(8))
         }
     }
@@ -1084,15 +1173,26 @@ appsCardView.addView(appsCountLabel)
         if (!::blockOptionsStatus.isInitialized) return
         val domains = prefs.getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.size ?: 0
         val vpnActive = FocusServiceReadiness.isVpnReady(this)
+        val runtimeEnabled = FocusRuntimeManager.isEnabled(this)
+        val accessibilityEnabled = isAccessibilityBlockingEnabled()
+        val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(this)
         val pieces = mutableListOf<String>()
-        pieces.add(if (blockAppsSwitch.isChecked) "التطبيقات: مفعّل" else "التطبيقات: متوقف")
         pieces.add(
             when {
-                !blockSitesSwitch.isChecked && vpnActive -> "المواقع: خدمة مستقلة نشطة خارج إعداد هذه الجلسة"
-                !blockSitesSwitch.isChecked -> "المواقع: غير مطلوبة لهذه الجلسة"
-                domains == 0 -> "المواقع: أضف نطاقاً أولاً"
-                !vpnActive -> "المواقع: شغّل VPN"
-                else -> "المواقع: جاهزة ($domains)"
+                !blockAppsSwitch.isChecked -> "التطبيقات: متوقفة · ${selectedPackages.size} محددة"
+                !runtimeEnabled -> "التطبيقات: خدمات FocusGate متوقفة · ${selectedPackages.size} محددة"
+                !accessibilityEnabled -> "التطبيقات: إذن إمكانية الوصول غير ممنوح · ${selectedPackages.size} محددة"
+                !accessibilityReady -> "التطبيقات: الخدمة غير متصلة · ${selectedPackages.size} محددة"
+                else -> "التطبيقات: جاهزة · ${selectedPackages.size} محددة"
+            }
+        )
+        pieces.add(
+            when {
+                !blockSitesSwitch.isChecked && vpnActive -> "المواقع: $domains نطاقًا · خدمة مستقلة نشطة خارج إعداد هذه الجلسة"
+                !blockSitesSwitch.isChecked -> "المواقع: $domains نطاقًا · غير مطلوبة لهذه الجلسة"
+                domains == 0 -> "المواقع: لا توجد نطاقات محفوظة"
+                !vpnActive -> "المواقع: $domains نطاقًا · نفق VPN غير جاهز"
+                else -> "المواقع: $domains نطاقًا · VPN جاهز"
             }
         )
         val notificationFilterRequested =
@@ -1112,8 +1212,9 @@ appsCardView.addView(appsCountLabel)
         blockOptionsStatus.text = pieces.joinToString("\n")
         val sitesNeedSetup = blockSitesSwitch.isChecked && (domains == 0 || !vpnActive)
         val notificationsNeedSetup = notificationFilterRequested && !notificationFilterReady
+        val appsNeedSetup = blockAppsSwitch.isChecked && (!runtimeEnabled || !accessibilityEnabled || !accessibilityReady)
         blockOptionsStatus.setTextColor(
-            if (sitesNeedSetup || notificationsNeedSetup) FocusPalette.warning(dark) else secondaryText
+            if (sitesNeedSetup || notificationsNeedSetup || appsNeedSetup) FocusPalette.warning(dark) else secondaryText
         )
         val editable = prefs.getLong(KEY_END_AT, 0L) <= 0L
         blockAppsSwitch.isEnabled = editable
@@ -1127,31 +1228,55 @@ appsCardView.addView(appsCountLabel)
 
     private fun updateModeHero() {
         if (!::heroCard.isInitialized) return
-        val colors: IntArray
         val caption: String
+        val title: String
+        val description: String
+        val backgroundColor: Int
+        val textColor: Int
         when (activeMode) {
             MODE_DETERMINED -> {
-                colors = intArrayOf(0xFF0A8BAA.toInt(), 0xFF6B36E8.toInt())
-                caption = "درع الحظر\nيبعد المشتتات"
+                caption = "حظر المشتتات · تطبيقات ومواقع"
+                title = "مركز الحظر"
+                description = "اختر القيود التي تريد تشغيلها."
+                backgroundColor = FocusPalette.blockingModeSurface(dark)
+                textColor = FocusPalette.blockingMode(dark)
             }
             MODE_STRICT -> {
-                colors = intArrayOf(0xFF101B3A.toInt(), 0xFF6938D9.toInt())
-                caption = "التزام كامل\nحتى ينتهي الوقت"
+                caption = "الالتزام · أساسياتك طوال المدة"
+                title = "وضع الالتزام"
+                description = "التطبيقات الأساسية متاحة حتى ينتهي المؤقت."
+                backgroundColor = FocusPalette.commitmentModeSurface(dark)
+                textColor = FocusPalette.commitmentMode(dark)
             }
             else -> {
-                colors = intArrayOf(0xFF00AFCB.toInt(), 0xFF6D35E8.toInt())
-                caption = "جلسة بومودورو\nتركيز ثم راحة"
+                caption = "بومودورو · تركيز وراحة بجولات"
+                title = "وضع بومودورو"
+                description = "تركيز وراحة بجولات تلقائية."
+                backgroundColor = FocusPalette.accentSurface(dark)
+                textColor = FocusPalette.accentText(dark)
+            }
+        }
+        modeTitle.text = title
+        modeDescription.text = description
+        if (::sessionCardTitle.isInitialized) {
+            sessionCardTitle.text = when (activeMode) {
+                MODE_DETERMINED -> "جلسة الحظر المركبة"
+                MODE_STRICT -> "جلسة الالتزام"
+                else -> "جلسة بومودورو"
             }
         }
         heroArt.mode = activeMode
         heroArt.contentDescription = when (activeMode) {
-            MODE_DETERMINED -> "درع ثلاثي الأبعاد يرمز إلى الحظر"
-            MODE_STRICT -> "قفل ثلاثي الأبعاد يرمز إلى وضع الالتزام"
-            else -> "مؤقت ثلاثي الأبعاد يرمز إلى بومودورو"
+            MODE_DETERMINED -> "رسم توضيحي لدرع يرمز إلى الحظر"
+            MODE_STRICT -> "رسم توضيحي لقفل يرمز إلى وضع الالتزام"
+            else -> "رسم توضيحي لمؤقت يرمز إلى بومودورو"
         }
         heroCaption.text = caption
-        heroCard.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
-            cornerRadius = dp(24).toFloat()
+        heroCaption.setTextColor(textColor)
+        heroCard.background = GradientDrawable().apply {
+            setColor(backgroundColor)
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), line)
         }
     }
 
@@ -1164,6 +1289,19 @@ appsCardView.addView(appsCountLabel)
             "إعدادات الوضع والتطبيقات"
         }
         configurationToggleButton.contentDescription = configurationToggleButton.text
+    }
+
+    private fun renderTodaySummary() {
+        val stats = FocusStatsManager.read(this)
+        todaySessionsValue.text = stats.todaySessions.toString()
+        todaySessionDurationValue.text = formatSessionDuration(stats.todayElapsedSeconds)
+    }
+
+    private fun formatSessionDuration(seconds: Long): String {
+        val totalMinutes = seconds.coerceAtLeast(0L) / 60L
+        val hours = totalMinutes / 60L
+        val minutes = totalMinutes % 60L
+        return if (hours > 0) "${hours} س ${minutes} د" else "$minutes دقيقة"
     }
 
     private fun updateModeInfo() {
@@ -1197,9 +1335,7 @@ appsCardView.addView(appsCountLabel)
                 else -> View.GONE
             }
         }
-        if (::quickActionsPanel.isInitialized) {
-            quickActionsPanel.visibility = if (activeMode == MODE_DETERMINED) View.VISIBLE else View.GONE
-        }
+        if (::quickActionsPanel.isInitialized) quickActionsPanel.visibility = View.VISIBLE
         if (::pomodoroCheck.isInitialized && pomodoroCheck.isChecked != pomodoroForMode) {
             pomodoroCheck.isChecked = pomodoroForMode
         }
@@ -1225,6 +1361,8 @@ appsCardView.addView(appsCountLabel)
         if (appListLoadInProgress) return
 
         appListLoadInProgress = true
+        appListLoadError = null
+        updateCommitmentSlotButtons()
         listContainer.removeAllViews()
         listContainer.addView(TextView(this).apply {
             text = "جارٍ تجهيز قائمة التطبيقات..."
@@ -1248,13 +1386,22 @@ appsCardView.addView(appsCountLabel)
                         )
                     }
                     .sortedBy { it.label.lowercase(Locale.getDefault()) }
-            } catch (_: Exception) {
-                emptyList()
+            } catch (error: Exception) {
+                android.util.Log.e("FocusGate", "تعذر تجهيز قائمة التطبيقات", error)
+                null
             }
 
             runOnUiThread {
                 appListLoadInProgress = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                if (loaded == null) {
+                    appListLoadError = "تعذر تحميل التطبيقات."
+                    if (activeMode == MODE_DETERMINED) renderAppList(
+                        if (::appSearch.isInitialized) appSearch.text.toString() else ""
+                    )
+                    updateCommitmentSlotButtons()
+                    return@runOnUiThread
+                }
                 allLaunchableApps = loaded
                 appListLoaded = true
                 if (activeMode == MODE_DETERMINED) {
@@ -1268,13 +1415,67 @@ appsCardView.addView(appsCountLabel)
     private fun renderAppList(query: String) {
         if (!::listContainer.isInitialized) return
         listContainer.removeAllViews()
+        val loadError = appListLoadError
+        if (loadError != null) {
+            val errorState = TextView(this).apply {
+                text = loadError
+                textSize = 13f
+                setTextColor(FocusPalette.warning(dark))
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(12), dp(12), dp(8))
+            }
+            listContainer.addView(errorState, matchHeight(-2))
+            listContainer.addView(Button(this).apply {
+                styleButton(this, false)
+                text = "إعادة المحاولة"
+                setOnClickListener {
+                    appListLoadError = null
+                    loadLaunchableApps()
+                }
+            }, matchHeight(48))
+            return
+        }
         val apps = allLaunchableApps.filter { it.label.contains(query.trim(), ignoreCase = true) }
+        if (apps.isEmpty()) {
+            listContainer.addView(TextView(this).apply {
+                text = when {
+                    allLaunchableApps.isEmpty() -> "لا توجد تطبيقات قابلة للاختيار."
+                    query.isNotBlank() -> "لا توجد تطبيقات تطابق البحث."
+                    else -> "لا توجد تطبيقات متاحة."
+                }
+                textSize = 13f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(20), dp(12), dp(20))
+            })
+            updateCount()
+            return
+        }
         val essentialPackages = EssentialAppPackages.resolve(this)
         for (info in apps) {
             val pkg = info.packageName
-            val icon = appIconCache.get(pkg) ?: info.resolveInfo.loadIcon(packageManager).also { appIconCache.put(pkg, it) }
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(7), dp(2), dp(7)) }
-            row.addView(ImageView(this).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(34), dp(34)))
+            val icon = appIconCache.get(pkg) ?: try {
+                info.resolveInfo.loadIcon(packageManager).also { appIconCache.put(pkg, it) }
+            } catch (error: Exception) {
+                android.util.Log.w("FocusGate", "تعذر تحميل أيقونة $pkg", error)
+                packageManager.defaultActivityIcon
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(52)
+                setPadding(dp(6), dp(4), dp(6), dp(4))
+            }
+            val isSelected = selectedPackages.contains(pkg)
+            row.background = GradientDrawable().apply {
+                setColor(if (isSelected) FocusPalette.accentSurface(dark) else surface)
+                cornerRadius = dp(12).toFloat()
+            }
+            row.addView(ImageView(this).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = null
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
             val essential = FocusBlockPolicy.isEssentialPackage(pkg, packageName, essentialPackages)
             val label = TextView(this).apply {
                 text = if (essential) info.label + " · أساسي مستثنى" else info.label
@@ -1284,7 +1485,8 @@ appsCardView.addView(appsCountLabel)
             }
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             val check = CheckBox(this).apply {
-                isChecked = selectedPackages.contains(pkg)
+                isChecked = isSelected
+                minHeight = dp(48)
                 contentDescription = if (essential) {
                     "تطبيق أساسي مستثنى: ${info.label}"
                 } else if (isBlockListMode()) {
@@ -1296,8 +1498,13 @@ appsCardView.addView(appsCountLabel)
                 buttonTintList = android.content.res.ColorStateList.valueOf(accent)
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
+                    row.background = GradientDrawable().apply {
+                        setColor(if (checked) FocusPalette.accentSurface(dark) else surface)
+                        cornerRadius = dp(12).toFloat()
+                    }
                     if (canEditSelection()) prefs.edit().putStringSet(KEY_ALLOWED, selectedPackages.toSet()).apply()
                     updateCount()
+                    updateBlockOptionsStatus()
                 }
             }
             row.addView(check)
@@ -1307,7 +1514,6 @@ appsCardView.addView(appsCountLabel)
             listContainer.addView(row)
             listContainer.addView(View(this).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
-        if (apps.isEmpty()) listContainer.addView(TextView(this).apply { text = "لا توجد تطبيقات مطابقة"; setTextColor(secondaryText); gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)) })
         updateCount()
     }
 
@@ -1318,13 +1524,15 @@ appsCardView.addView(appsCountLabel)
         commitmentSlotButtons.forEachIndexed { slot, button ->
             val selectedPackage = prefs.getString(CommitmentAppSlots.key(slot), null).orEmpty()
             val label = when {
-                !appListLoaded -> "جارٍ تجهيز قائمة التطبيقات"
+                appListLoadError != null -> "تعذر التحميل · اضغط لإعادة المحاولة"
+                !appListLoaded && appListLoadInProgress -> "جارٍ تجهيز قائمة التطبيقات"
+                !appListLoaded -> "تعذر تحميل قائمة التطبيقات"
                 selectedPackage.isBlank() -> "فارغة"
                 else -> allLaunchableApps.firstOrNull { it.packageName == selectedPackage }?.label
                     ?: "التطبيق غير مثبت"
             }
             button.text = "الخانة ${slot + 1}: $label"
-            button.isEnabled = appListLoaded && !sessionActive
+            button.isEnabled = !sessionActive && (appListLoaded || appListLoadError != null)
         }
     }
 
@@ -1332,6 +1540,10 @@ appsCardView.addView(appsCountLabel)
         if (slot !in 0 until CommitmentAppSlots.SLOT_COUNT) return
         if (SessionClock.isActive(this)) {
             Toast.makeText(this, "لا يمكن تغيير التطبيقات أثناء جلسة الالتزام.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (appListLoadError != null) {
+            loadLaunchableApps()
             return
         }
         if (!appListLoaded) {
@@ -1348,19 +1560,128 @@ appsCardView.addView(appsCountLabel)
             return
         }
 
-        AlertDialog.Builder(this)
-            .setTitle("اختيار التطبيق — الخانة ${slot + 1}")
-            .setItems(choices.map { it.label }.toTypedArray()) { _, which ->
-                val chosen = choices.getOrNull(which) ?: return@setItems
-                prefs.edit().putString(CommitmentAppSlots.key(slot), chosen.packageName).apply()
-                updateCommitmentSlotButtons()
+        val currentLabel = currentPackage?.let { selected ->
+            allLaunchableApps.firstOrNull { it.packageName == selected }?.label ?: "التطبيق غير مثبت"
+        }
+        val pickerContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(4))
+        }
+        val search = EditText(this).apply {
+            hint = "ابحث عن تطبيق..."
+            isSingleLine = true
+            textSize = 14f
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                setColor(bg)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), line)
             }
+        }
+        pickerContent.addView(search, LinearLayout.LayoutParams(-1, dp(48)))
+        val selectionSummary = TextView(this).apply {
+            text = currentLabel?.let { "الخانة ${slot + 1} · $it" } ?: "الخانة ${slot + 1} · لم يُحدّد تطبيق"
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        pickerContent.addView(selectionSummary)
+        val choicesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val choicesScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isNestedScrollingEnabled = true
+            isVerticalScrollBarEnabled = false
+            addView(choicesContainer)
+        }
+        val availableHeightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()
+        pickerContent.addView(
+            choicesScroll,
+            LinearLayout.LayoutParams(-1, dp((availableHeightDp - 260).coerceIn(180, 420)))
+        )
+
+        lateinit var dialog: AlertDialog
+        fun renderChoices(query: String) {
+            choicesContainer.removeAllViews()
+            val visible = choices.filter { it.label.contains(query.trim(), ignoreCase = true) }
+            if (visible.isEmpty()) {
+                choicesContainer.addView(TextView(this).apply {
+                    text = if (query.isBlank()) "لا توجد تطبيقات إضافية متاحة." else "لا توجد تطبيقات تطابق البحث."
+                    textSize = 13f
+                    setTextColor(secondaryText)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(12), dp(24), dp(12), dp(24))
+                })
+                return
+            }
+            visible.forEach { app ->
+                val chosen = app.packageName == currentPackage
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(56)
+                    setPadding(dp(8), dp(5), dp(8), dp(5))
+                    background = GradientDrawable().apply {
+                        setColor(if (chosen) FocusPalette.accentSurface(dark) else surface)
+                        cornerRadius = dp(12).toFloat()
+                    }
+                }
+                val icon = try {
+                    app.resolveInfo.loadIcon(packageManager)
+                } catch (error: Exception) {
+                    android.util.Log.w("FocusGate", "تعذر تحميل أيقونة ${app.packageName}", error)
+                    getDrawable(android.R.drawable.sym_def_app_icon)
+                }
+                item.addView(ImageView(this).apply {
+                    setImageDrawable(icon)
+                    contentDescription = null
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                item.addView(TextView(this).apply {
+                    text = app.label
+                    textSize = 14f
+                    setTextColor(primaryText)
+                    setPadding(dp(10), 0, dp(6), 0)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                item.addView(TextView(this).apply {
+                    text = if (chosen) "محدد" else "اختيار"
+                    textSize = 12f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(FocusPalette.accentText(dark))
+                    gravity = Gravity.CENTER
+                    minWidth = dp(56)
+                })
+                item.contentDescription = "${app.label}، " + if (chosen) "محدد" else "اختيار التطبيق"
+                item.setOnClickListener {
+                    prefs.edit().putString(CommitmentAppSlots.key(slot), app.packageName).apply()
+                    updateCommitmentSlotButtons()
+                    dialog.dismiss()
+                }
+                choicesContainer.addView(item, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(4)
+                })
+            }
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderChoices(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        renderChoices("")
+
+        dialog = AlertDialog.Builder(this)
+            .setTitle("اختيار التطبيق — الخانة ${slot + 1}")
+            .setView(pickerContent)
             .setNeutralButton("إفراغ الخانة") { _, _ ->
                 prefs.edit().remove(CommitmentAppSlots.key(slot)).apply()
                 updateCommitmentSlotButtons()
             }
             .setNegativeButton("إلغاء", null)
-            .show()
+            .create()
+        dialog.show()
     }
 
     private fun isAccessibilityBlockingEnabled(): Boolean {
@@ -1471,7 +1792,14 @@ appsCardView.addView(appsCountLabel)
         return !active || activeMode == MODE_STUDY
     }
 
-    private fun updateCount() { if (::appsCountLabel.isInitialized) appsCountLabel.text = "التطبيقات المختارة: ${selectedPackages.size}" }
+    private fun updateCount() {
+        if (!::appsCountLabel.isInitialized) return
+        appsCountLabel.text = if (selectedPackages.isEmpty()) {
+            "لا توجد تطبيقات محددة · 0"
+        } else {
+            "التطبيقات المحددة: ${selectedPackages.size}"
+        }
+    }
 
     private fun saveSelection() {
         if (prefs.getLong(KEY_END_AT, 0L) > 0L) return
@@ -1479,6 +1807,7 @@ appsCardView.addView(appsCountLabel)
             .putStringSet(KEY_ALLOWED, selectedPackages.toSet())
             .putString(KEY_APP_LIST_MODE, if (isBlockListMode()) MODE_BLOCK_LIST else MODE_ALLOW_LIST)
             .apply()
+        updateBlockOptionsStatus()
         Toast.makeText(this, "تم حفظ قائمة التطبيقات", Toast.LENGTH_SHORT).show()
     }
 
@@ -2020,24 +2349,16 @@ appsCardView.addView(appsCountLabel)
                     MODE_STRICT -> "جلسة الالتزام نشطة"
                     else -> "جلسة بومودورو نشطة"
                 }
-            } else if (pomoEnabled) {
-                val focus = pomoFocusInput.text.toString().toIntOrNull() ?: 25
-                val rest = pomoBreakInput.text.toString().toIntOrNull() ?: 5
-                val rounds = pomoRoundsInput.text.toString().toIntOrNull() ?: 4
-                "$rounds جولات · تركيز $focus د / راحة $rest د"
             } else {
-                "جاهز"
+                ""
             }
         }
         val remainingForDisplay = SessionClock.remainingMillis(this)
         val isPomodoroBreak = active && pomoEnabled && prefs.getBoolean(KEY_POMODORO_IS_BREAK, false)
         sessionLabel.text = if (active) {
-            (if (pomoEnabled) (if (isPomodoroBreak) "وقت الراحة" else "وقت التركيز") else "الوقت المتبقي") +
-                "\n" + SessionDuration.formatCountdown(remainingForDisplay)
-        } else if (pomoEnabled) {
-            "جاهز للجولة الأولى\nابدأ التركيز"
+            SessionDuration.formatCountdown(remainingForDisplay)
         } else {
-            "جاهز\nابدأ وقتك"
+            ""
         }
         val plannedSeconds = if (active) {
             if (pomoEnabled) {
@@ -2051,6 +2372,25 @@ appsCardView.addView(appsCountLabel)
         } else {
             currentDurationSeconds() ?: 25 * 60
         }
+        readySummaryTitle.text = "جاهز للبدء"
+        readySummaryDetails.text = if (pomoEnabled) {
+            val focus = pomoFocusInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_POMODORO_FOCUS, 25)
+            val rest = pomoBreakInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_POMODORO_BREAK, 5)
+            val rounds = pomoRoundsInput.text.toString().toIntOrNull() ?: prefs.getInt(KEY_POMODORO_ROUNDS, 4)
+            if (focus !in 1..180 || rest !in 1..60 || rounds !in 1..12 ||
+                focus * rounds + rest * (rounds - 1) > 720
+            ) {
+                "راجع مدة التركيز والراحة وعدد الجولات."
+            } else {
+                val total = focus * rounds + rest * (rounds - 1)
+                "$rounds جولات · تركيز $focus د · راحة $rest د\nالإجمالي المخطط: $total دقيقة"
+            }
+        } else {
+            "مدة الجلسة المخططة: ${SessionDuration.formatLabel(plannedSeconds)}"
+        }
+        readySummary.visibility = if (active) View.GONE else View.VISIBLE
+        timerFrame.visibility = if (active) View.VISIBLE else View.GONE
+        countLabel.textSize = if (active && pomoEnabled) 14f else 12f
         timerRing.isRestPhase = isPomodoroBreak
         timerRing.progress = if (active && plannedSeconds > 0) {
             (remainingForDisplay.toFloat() / (plannedSeconds * 1000f)).coerceIn(0f, 1f)
@@ -2133,17 +2473,21 @@ appsCardView.addView(appsCountLabel)
         modeChoiceButtons.forEachIndexed { index, button ->
             val isSelected = index == selected
             button.isEnabled = prefs.getLong(KEY_END_AT, 0L) <= 0L
-            button.setTextColor(if (isSelected) 0xFFFFFFFF.toInt() else accent)
-            button.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
-                if (isSelected) 0xFFFFFFFF.toInt() else accent
+            button.setTextColor(
+                if (isSelected) FocusPalette.accentText(dark)
+                else FocusPalette.accentText(dark)
             )
-            button.background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (isSelected) FocusPalette.primaryButtonGradient(dark)
-                else FocusPalette.secondaryButtonGradient(dark)
-            ).apply {
+            button.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
+                if (isSelected) FocusPalette.accentText(dark)
+                else FocusPalette.accentText(dark)
+            )
+            button.background = GradientDrawable().apply {
+                setColor(
+                    if (isSelected) FocusPalette.accentSurface(dark)
+                    else FocusPalette.elevatedSurface(dark)
+                )
                 cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), if (isSelected) FocusPalette.primaryButton(dark) else line)
+                setStroke(dp(1), if (isSelected) FocusPalette.accent(dark) else line)
             }
             button.alpha = if (button.isEnabled) 1f else 0.62f
         }

@@ -61,6 +61,7 @@ class WebsiteBlockerActivity : Activity() {
     private fun buildScreen() {
         val scrollPage = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
         }
         val content = LinearLayout(this).apply {
@@ -102,7 +103,7 @@ class WebsiteBlockerActivity : Activity() {
         statusTop.addView(statusLabel, LinearLayout.LayoutParams(0, -2, 1f))
         countLabel = TextView(this).apply {
             textSize = 11f
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             setPadding(dp(9), dp(5), dp(9), dp(5))
             background = rounded(FocusPalette.accentSurface(dark), accent)
         }
@@ -129,7 +130,7 @@ class WebsiteBlockerActivity : Activity() {
             styleButton(this, false)
             text = "اختبار الحظر الآن"
             setOnClickListener { testBlockedDomain() }
-        }, matchHeight(44))
+        }, matchHeight(48))
         content.addView(statusCard)
 
         val entryCard = card()
@@ -161,7 +162,7 @@ class WebsiteBlockerActivity : Activity() {
             text = "إضافة إلى قائمة الحظر"
             setOnClickListener { addDomain() }
         }
-        entryCard.addView(addButton, matchHeight(46))
+        entryCard.addView(addButton, matchHeight(48))
         val entryLp = LinearLayout.LayoutParams(-1, -2)
         entryLp.topMargin = dp(2)
         content.addView(entryCard, entryLp)
@@ -192,24 +193,34 @@ class WebsiteBlockerActivity : Activity() {
 
         val privacyCard = card()
         privacyCard.addView(TextView(this).apply {
-            text = "الخصوصية وحدود الحظر"
+            text = "تفاصيل الخصوصية وحدود الحظر"
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(primaryText)
         })
         privacyCard.addView(TextView(this).apply {
+            text = "يعتمد الحظر على طلبات DNS عبر VPN محلي؛ لا يفحص محتوى HTTPS ولا يضمن حجب كل اتصال."
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, dp(8))
+        })
+        val privacyDetails = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = android.view.View.GONE
+        }
+        privacyDetails.addView(TextView(this).apply {
             text = "تُرسل استعلامات DNS العادية غير المحظورة إلى Cloudflare (1.1.1.1). ويُسقط النفق الاتصالات المباشرة إلى عناوين ثابتة لخوادم DNS عامة شائعة من Cloudflare وGoogle وQuad9 وAdGuard وOpenDNS وCleanBrowsing، بما يشمل بعض اتصالات DoT وDoH. لا يقرأ التطبيق محتوى الصفحات ولا يسجل أسماء النطاقات المطلوبة. هذه القائمة ليست شاملة؛ قد تتجاوزها خوادم مخصصة أو غير مدرجة أو VPN أو اتصال مباشر بعنوان IP."
             textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, 0)
         })
-        privacyCard.addView(TextView(this).apply {
+        privacyDetails.addView(TextView(this).apply {
             text = "لأفضل تغطية، أوقف DNS الخاص في Android وخيار Secure DNS داخل المتصفح قبل الجلسة. ملاحظة: عناوين خوادم DNS نفسها تُوجَّه إلى النفق ويُسقط اتصالها؛ قد تتعطل خدمة أخرى تستخدم عنوان IP نفسه. لا يستطيع هذا الأسلوب ضمان منع كل DoH أو كل اتصال مشفّر."
             textSize = 12f
             setTextColor(secondaryText)
             setPadding(0, dp(8), 0, dp(6))
         })
-        privacyCard.addView(Button(this).apply {
+        privacyDetails.addView(Button(this).apply {
             styleButton(this, false)
             text = "فتح إعدادات الشبكة وDNS الخاص"
             textSize = 12f
@@ -220,9 +231,23 @@ class WebsiteBlockerActivity : Activity() {
                     startActivity(Intent(Settings.ACTION_SETTINGS))
                 }
             }
-        }, matchHeight(44))
+        }, matchHeight(48))
+        val privacyToggle = Button(this).apply {
+            styleButton(this, false)
+            text = "عرض تفاصيل الخصوصية وحدود الحظر"
+            contentDescription = text
+            setOnClickListener {
+                val expanded = privacyDetails.visibility != android.view.View.VISIBLE
+                privacyDetails.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                text = if (expanded) "إخفاء التفاصيل" else "عرض تفاصيل الخصوصية وحدود الحظر"
+                contentDescription = text
+            }
+        }
+        privacyCard.addView(privacyToggle, matchHeight(48))
+        privacyCard.addView(privacyDetails)
         content.addView(privacyCard)
 
+        ThemeMode.applySystemBarInsets(scrollPage)
         setContentView(scrollPage)
         refreshList()
     }

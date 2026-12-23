@@ -80,7 +80,10 @@ class ScheduledStartActivity : Activity() {
                 FocusPalette.backgroundGradient(dark)
             )
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -91,7 +94,7 @@ class ScheduledStartActivity : Activity() {
             text = "FOCUSGATE"
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(4))
         })
@@ -132,7 +135,7 @@ class ScheduledStartActivity : Activity() {
         hero.addView(TextView(this).apply {
             text = modeName
             textSize = 12f
-            setTextColor(accent)
+            setTextColor(FocusPalette.accentText(dark))
             setPadding(0, dp(5), 0, dp(12))
         })
         val usesPomodoro = usesPomodoro(item)
@@ -246,6 +249,7 @@ class ScheduledStartActivity : Activity() {
         content.addView(cancel, cancelLp)
 
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        ThemeMode.applySystemBarInsets(page)
         setContentView(page)
     }
 

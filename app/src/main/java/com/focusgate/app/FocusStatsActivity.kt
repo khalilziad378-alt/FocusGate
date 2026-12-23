@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -53,6 +54,7 @@ class FocusStatsActivity : Activity() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
         }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -73,6 +75,58 @@ class FocusStatsActivity : Activity() {
             setTextColor(secondaryText)
             setPadding(0, dp(5), 0, dp(15))
         })
+
+        val hasRecordedActivity = stats.sessionsStarted > 0 ||
+            stats.totalElapsedSeconds > 0L || stats.todaySessions > 0 ||
+            dailyStats.any { it.sessions > 0 || it.elapsedSeconds > 0L }
+        if (!hasRecordedActivity) {
+            val emptyState = card()
+            emptyState.gravity = Gravity.CENTER
+            emptyState.setPadding(dp(20), dp(24), dp(20), dp(24))
+            emptyState.addView(android.widget.ImageView(this).apply {
+                setImageResource(android.R.drawable.ic_menu_recent_history)
+                imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                contentDescription = null
+            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                gravity = Gravity.CENTER
+                bottomMargin = dp(10)
+            })
+            emptyState.addView(TextView(this).apply {
+                text = "لا توجد إحصائيات بعد"
+                textSize = 17f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+                gravity = Gravity.CENTER
+            })
+            emptyState.addView(TextView(this).apply {
+                text = "ستظهر هنا ملخصات الجلسات والرسوم بعد تسجيل أول جلسة."
+                textSize = 13f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(6), 0, dp(10))
+            })
+            emptyState.addView(TextView(this).apply {
+                text = "يحتفظ FocusGate بإجماليات يومية ومجمعة فقط، وليس بسجل تفصيلي لكل جلسة."
+                textSize = 11f
+                setTextColor(secondaryText)
+                gravity = Gravity.CENTER
+            })
+            val emptyStateHost = FrameLayout(this).apply {
+                addView(
+                    emptyState,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.CENTER
+                    )
+                )
+            }
+            content.addView(emptyStateHost, LinearLayout.LayoutParams(-1, 0, 1f))
+            page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+            ThemeMode.applySystemBarInsets(page)
+            setContentView(page)
+            return
+        }
 
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -146,7 +200,7 @@ class FocusStatsActivity : Activity() {
                     text = day.dayLabel
                     textSize = 10f
                     gravity = Gravity.CENTER
-                    setTextColor(if (index == dailyStats.lastIndex) accent else secondaryText)
+                    setTextColor(if (index == dailyStats.lastIndex) FocusPalette.accentText(dark) else secondaryText)
                 }, LinearLayout.LayoutParams(0, dp(22), 1f))
             }
             weeklyCard.addView(weekLabels)
@@ -218,6 +272,21 @@ class FocusStatsActivity : Activity() {
         progressCard.addView(completionRow)
         content.addView(progressCard)
 
+        val historyCard = card()
+        historyCard.addView(TextView(this).apply {
+            text = "سجل الجلسات"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryText)
+        })
+        historyCard.addView(TextView(this).apply {
+            text = "يحتفظ FocusGate بملخصات مجمعة وإجماليات يومية فقط، ولا يخزن سجلًا تفصيليًا لكل جلسة. الأرقام والرسوم أعلاه مبنية على البيانات المحفوظة فعلًا."
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(0, dp(5), 0, 0)
+        })
+        content.addView(historyCard)
+
         val note = card()
         note.addView(TextView(this).apply {
             text = "كيف تُحسب الأرقام؟"
@@ -234,6 +303,7 @@ class FocusStatsActivity : Activity() {
         content.addView(note)
 
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        ThemeMode.applySystemBarInsets(page)
         setContentView(page)
     }
 
@@ -266,7 +336,7 @@ class FocusStatsActivity : Activity() {
         this.text = text
         textSize = 15f
         setTypeface(null, Typeface.BOLD)
-        setTextColor(accent)
+        setTextColor(FocusPalette.accentText(dark))
         setPadding(0, 0, 0, dp(7))
     }
 

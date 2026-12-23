@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/focus-modes-product-spec
+      - fix/session-clock-stop-race
     paths:
       - "app/**"
       - "build.gradle.kts"
@@ -41,6 +42,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         api-level: [29, 35]
     steps:
@@ -76,10 +78,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            ./gradlew --no-daemon testDebugUnitTest
+            ./gradlew --no-daemon testDebugUnitTest lintDebug lintRelease assembleDebug
             ./gradlew --no-daemon installDebug
             adb shell pm grant com.focusgate.app android.permission.POST_NOTIFICATIONS || true
             ./gradlew --no-daemon connectedDebugAndroidTest
+            mkdir -p app/build/ui-screenshots/api-${{ matrix.api-level }}
+            for theme in light dark; do for screen in main_pomodoro main_blocking main_commitment commitment-session settings profiles websites usage-limits statistics app-picker-results app-picker-no-results commitment-app-slot settings-sounds-default settings-permissions websites-privacy-details profile-schedule-editor; do image="${theme}_${screen}.png"; adb pull "/sdcard/Pictures/FocusGate/$image" "app/build/ui-screenshots/api-${{ matrix.api-level }}/$image" || exit 1; done; done
 
       - name: Upload emulator test results
         if: always()
@@ -90,3 +94,11 @@ jobs:
             app/build/outputs/androidTest-results/connected/
             app/build/reports/androidTests/connected/
           if-no-files-found: ignore
+
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: FocusGate-ui-screenshots-api-${{ matrix.api-level }}
+          path: app/build/ui-screenshots/
+          if-no-files-found: warn

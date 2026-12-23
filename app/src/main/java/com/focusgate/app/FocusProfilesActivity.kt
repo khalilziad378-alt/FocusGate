@@ -18,6 +18,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -63,6 +64,7 @@ class FocusProfilesActivity : Activity() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, FocusPalette.backgroundGradient(dark))
         }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -162,6 +164,7 @@ class FocusProfilesActivity : Activity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        ThemeMode.applySystemBarInsets(page)
         setContentView(page)
     }
 
@@ -248,6 +251,133 @@ class FocusProfilesActivity : Activity() {
             .show()
     }
 
+    private fun showEditProfileDialog(profile: FocusProfile) {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(6), dp(18), dp(4))
+        }
+        fun fieldLabel(text: String) = TextView(this).apply {
+            this.text = text
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(dp(2), dp(8), dp(2), dp(4))
+        }
+        val nameInput = EditText(this).apply {
+            setText(profile.name)
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            maxLines = 1
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(surface, border)
+        }
+        form.addView(fieldLabel("اسم الملف"))
+        form.addView(nameInput, LinearLayout.LayoutParams(-1, dp(48)))
+
+        val modes = listOf("بومودورو", "الحظر", "الالتزام")
+        val modeValues = listOf("study", "determined", "strict")
+        val modePicker = Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@FocusProfilesActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                modes
+            )
+            setSelection(modeValues.indexOf(profile.mode).coerceAtLeast(0))
+        }
+        form.addView(fieldLabel("الوضع"))
+        form.addView(modePicker, LinearLayout.LayoutParams(-1, dp(48)))
+
+        val initialMinutes = ((profile.durationSeconds + 59) / 60).coerceAtLeast(1)
+        val durationInput = EditText(this).apply {
+            setText(initialMinutes.toString())
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setTextColor(primaryText)
+            setHintTextColor(secondaryText)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(surface, border)
+        }
+        form.addView(fieldLabel("مدة الجلسة بالدقائق"))
+        form.addView(durationInput, LinearLayout.LayoutParams(-1, dp(48)))
+        val durationHelp = TextView(this).apply {
+            text = "تبقى إعدادات التطبيقات والمواقع والجولات والجدول كما هي."
+            textSize = 12f
+            setTextColor(secondaryText)
+            setPadding(dp(2), dp(8), dp(2), dp(2))
+        }
+        form.addView(durationHelp)
+        fun refreshDurationEditability() {
+            val mode = modeValues.getOrNull(modePicker.selectedItemPosition) ?: profile.mode
+            val usesPomodoro = when (mode) {
+                "study" -> profile.pomodoroEnabled
+                "determined" -> profile.blockPomodoroEnabled
+                else -> false
+            }
+            durationInput.isEnabled = !usesPomodoro
+            durationInput.alpha = if (usesPomodoro) 0.55f else 1f
+            durationHelp.text = if (usesPomodoro) {
+                "مدة بومودورو تُحسب من الجولات والتركيز والاستراحة. بقية إعدادات الملف محفوظة."
+            } else {
+                "تبقى إعدادات التطبيقات والمواقع والجولات والجدول كما هي."
+            }
+        }
+        modePicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: android.view.View?,
+                position: Int,
+                id: Long
+            ) {
+                refreshDurationEditability()
+            }
+        }
+        refreshDurationEditability()
+        val dialogScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            addView(form)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("تعديل الملف")
+            .setView(dialogScroll)
+            .setPositiveButton("حفظ") { _, _ ->
+                val name = nameInput.text.toString().trim()
+                val minutes = durationInput.text.toString().toIntOrNull()
+                if (name.isBlank() || minutes == null || minutes !in 1..720) {
+                    Toast.makeText(this, "أدخل اسمًا ومدة بين دقيقة و12 ساعة.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val durationSeconds = if (minutes == initialMinutes) {
+                    profile.durationSeconds
+                } else {
+                    minutes * 60
+                }
+                val candidate = profile.copy(
+                    name = name.take(32),
+                    mode = modeValues[modePicker.selectedItemPosition],
+                    durationMinutes = (durationSeconds + 59) / 60,
+                    durationSeconds = durationSeconds
+                )
+                val conflict = if (candidate.scheduleEnabled) {
+                    FocusScheduleManager.findOverlappingProfile(this, candidate)
+                } else null
+                if (conflict != null) {
+                    Toast.makeText(
+                        this,
+                        "يتعارض التعديل مع موعد الملف «${conflict.name}». راجع الجدول قبل الحفظ.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@setPositiveButton
+                }
+                FocusProfileStore.update(this, candidate)
+                FocusScheduleManager.scheduleNext(this)
+                renderProfiles()
+                Toast.makeText(this, "تم تحديث الملف.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
     private fun renderProfiles() {
         list.removeAllViews()
         val profiles = FocusProfileStore.all(this).sortedBy { it.name }
@@ -325,6 +455,29 @@ class FocusProfilesActivity : Activity() {
             return
         }
 
+        if (scheduledCount == 0) {
+            val noSchedules = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(surface, border)
+            }
+            noSchedules.addView(TextView(this).apply {
+                text = "لا توجد جداول محفوظة"
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryText)
+            })
+            noSchedules.addView(TextView(this).apply {
+                text = "اختر «الجدول» في أي ملف لتحديد الأيام والوقت. حالة الإذن والبدء التلقائي موضحة أعلاه."
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(4), 0, 0)
+            })
+            list.addView(noSchedules, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(10)
+            })
+        }
+
         profiles.forEach { profile ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -353,7 +506,7 @@ class FocusProfilesActivity : Activity() {
             card.addView(TextView(this).apply {
                 text = modeName
                 textSize = 12f
-                setTextColor(accent)
+                setTextColor(FocusPalette.accentText(dark))
                 setPadding(0, dp(5), 0, dp(10))
             })
 
@@ -426,14 +579,23 @@ class FocusProfilesActivity : Activity() {
                 setPadding(0, dp(9), 0, dp(11))
             })
 
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            actions.addView(button("تفعيل", true) {
+            val primaryActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            primaryActions.addView(button("تفعيل الملف", true) {
                 activateProfile(profile)
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
-            actions.addView(button("الجدول", false) {
+            }, LinearLayout.LayoutParams(-1, dp(48)))
+            card.addView(primaryActions)
+
+            val secondaryActions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(6), 0, 0)
+            }
+            secondaryActions.addView(button("تعديل", false) {
+                showEditProfileDialog(profile)
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
+            secondaryActions.addView(button("الجدول", false) {
                 showScheduleDialog(profile)
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
-            actions.addView(button("حذف", false) {
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
+            secondaryActions.addView(button("حذف", false) {
                 AlertDialog.Builder(this@FocusProfilesActivity)
                     .setTitle("حذف الملف")
                     .setMessage("هل تريد حذف ملف «" + profile.name + "»؟")
@@ -443,8 +605,8 @@ class FocusProfilesActivity : Activity() {
                     }
                     .setNegativeButton("إلغاء", null)
                     .show()
-            }, LinearLayout.LayoutParams(0, dp(44), 0.8f))
-            card.addView(actions)
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            card.addView(secondaryActions)
             val lp = LinearLayout.LayoutParams(-1, -2)
             lp.bottomMargin = dp(10)
             list.addView(card, lp)
@@ -488,7 +650,7 @@ class FocusProfilesActivity : Activity() {
         text = label
         textSize = 11f
         setTypeface(null, Typeface.BOLD)
-        setTextColor(tint)
+        setTextColor(if (tint == accent) FocusPalette.accentText(dark) else tint)
         setPadding(dp(9), dp(5), dp(9), dp(5))
         background = rounded(FocusPalette.accentSurface(dark), tint)
     }
@@ -502,6 +664,7 @@ class FocusProfilesActivity : Activity() {
             text = "تفعيل الجدولة الأسبوعية"
             textSize = 14f
             setTextColor(primaryText)
+            minHeight = dp(48)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
             isChecked = profile.scheduleEnabled
         }
@@ -529,7 +692,10 @@ class FocusProfilesActivity : Activity() {
             }
         }
         val days = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        checks.forEach { days.addView(it) }
+        checks.forEach { check ->
+            check.minHeight = dp(48)
+            days.addView(check, LinearLayout.LayoutParams(-1, -2))
+        }
         container.addView(TextView(this).apply {
             text = "أيام التكرار"
             textSize = 13f
@@ -537,9 +703,14 @@ class FocusProfilesActivity : Activity() {
         })
         container.addView(days)
 
+        val dialogScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            addView(container)
+        }
         AlertDialog.Builder(this)
             .setTitle("جدولة " + profile.name)
-            .setView(container)
+            .setView(dialogScroll)
             .setPositiveButton("حفظ الجدول") { _, _ ->
                 val mask = checks.mapIndexedNotNull { index, check ->
                     if (check.isChecked) 1 shl index else null

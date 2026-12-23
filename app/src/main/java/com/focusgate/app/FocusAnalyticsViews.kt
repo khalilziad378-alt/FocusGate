@@ -4,8 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.LinearGradient
 import android.view.View
 import kotlin.math.max
 import kotlin.math.min
@@ -41,6 +39,9 @@ internal class FocusWeeklyChartView(
     private fun dp(value: Float) = value * resources.displayMetrics.density
     private fun sp(value: Float) = value * resources.displayMetrics.scaledDensity
 
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        (color and 0x00FFFFFF) or ((alpha.coerceIn(0, 255)) shl 24)
+
     private fun formatAxisDuration(seconds: Long): String {
         val safeSeconds = seconds.coerceAtLeast(0L)
         if (safeSeconds < 60L) return "${safeSeconds}ث"
@@ -66,7 +67,7 @@ internal class FocusWeeklyChartView(
         val chartHeight = (bottom - top).coerceAtLeast(dp(1f))
         val maxSeconds = max(1L, items.maxOfOrNull { it.elapsedSeconds } ?: 0L)
 
-        gridPaint.color = if (dark) 0x334D7776 else 0x558C9B93
+        gridPaint.color = withAlpha(FocusPalette.border(dark), if (dark) 160 else 190)
         axisLabelPaint.color = FocusPalette.secondaryText(dark)
         for (line in 0..3) {
             val y = top + chartHeight * line / 3f
@@ -90,23 +91,13 @@ internal class FocusWeeklyChartView(
                 centerX + barWidth / 2f,
                 bottom
             )
-            val startColor = if (index == items.lastIndex) {
+            barPaint.color = if (index == items.lastIndex) {
                 FocusPalette.heroPurple(dark)
             } else {
                 FocusPalette.timerStart(dark)
             }
-            val endColor = if (index == items.lastIndex) {
-                FocusPalette.heroTeal(dark)
-            } else {
-                FocusPalette.heroPurple(dark)
-            }
-            barPaint.shader = LinearGradient(
-                rect.left, rect.top, rect.right, rect.bottom,
-                startColor, endColor, Shader.TileMode.CLAMP
-            )
             canvas.drawRoundRect(rect, dp(7f), dp(7f), barPaint)
         }
-        barPaint.shader = null
     }
 }
 

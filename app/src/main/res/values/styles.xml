@@ -1,25 +1,25 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#087FAF</item>
-        <item name="android:statusBarColor">#F3F7FF</item>
-        <item name="android:navigationBarColor">#F3F7FF</item>
+        <item name="android:colorAccent">#14A7D0</item>
+        <item name="android:statusBarColor">#F1F5FD</item>
+        <item name="android:navigationBarColor">#F1F5FD</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
     <style name="AppTheme.Light" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#087FAF</item>
-        <item name="android:statusBarColor">#F3F7FF</item>
-        <item name="android:navigationBarColor">#F3F7FF</item>
+        <item name="android:colorAccent">#14A7D0</item>
+        <item name="android:statusBarColor">#F1F5FD</item>
+        <item name="android:navigationBarColor">#F1F5FD</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
     <style name="AppTheme.Dark" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#38E5F5</item>
-        <item name="android:statusBarColor">#070D20</item>
-        <item name="android:navigationBarColor">#070D20</item>
+        <item name="android:colorAccent">#36D9F5</item>
+        <item name="android:statusBarColor">#071225</item>
+        <item name="android:navigationBarColor">#071225</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -595,7 +596,7 @@ class FocusBlockPolicyTest {
             assertNotNull("Pomodoro focus input should be visible", findEditText(activity.window.decorView, "تركيز"))
             assertNotNull("Pomodoro break input should be visible", findEditText(activity.window.decorView, "راحة"))
             assertNotNull("Pomodoro rounds input should be visible", findEditText(activity.window.decorView, "جولات"))
-            assertNotNull("Study mode selector should be visible", findText(activity.window.decorView, "مذاكرة"))
+            assertNotNull("Pomodoro mode selector should be visible", findText(activity.window.decorView, "بومودورو"))
             assertNotNull("Block mode selector should be visible", findText(activity.window.decorView, "حظر"))
             assertNotNull("Commitment mode selector should be visible", findText(activity.window.decorView, "التزام"))
 
@@ -809,7 +810,14 @@ class FocusBlockPolicyTest {
             assertNotNull(findText(screen, "إدارة المواقع"))
             assertNotNull(findText(screen, "إعدادات الإشعارات"))
             assertNotNull(findText(screen, "تفعيل جميع أصوات FocusGate"))
-            assertNotNull(findText(screen, "يمكنك التحكم في كل حدث بصورة مستقلة."))
+            assertNotNull(findText(screen, "إعدادات مستقلة لكل حدث، مع أصوات محلية اختيارية."))
+            assertNotNull(findButton(screen, "إعداد أصوات كل حدث"))
+            assertNull(findText(screen, "تجربة الأصوات المفعّلة"))
+            instrumentation.runOnMainSync {
+                findButton(activity.window.decorView, "إعداد أصوات كل حدث")!!.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            screen = activity.window.decorView
             assertNotNull(findText(screen, "تجربة الأصوات المفعّلة"))
 
             instrumentation.runOnMainSync {
@@ -1148,18 +1156,36 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun focusStatisticsScreenIsRegisteredAndRendersLocalSessionCounts() {
+    fun focusStatisticsScreenShowsOneEmptyStateWhenNoActivityExists() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+        val oldStats = prefs.all.filterKeys { it.startsWith("stats_") }
+        prefs.edit().apply {
+            oldStats.keys.forEach { remove(it) }
+        }.commit()
         val intent = Intent(context, FocusStatsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as FocusStatsActivity
         try {
             instrumentation.waitForIdleSync()
             assertNotNull(findText(activity.window.decorView, "إحصائيات التركيز"))
-            assertNotNull(findText(activity.window.decorView, "إجمالي الجلسات التي بدأت"))
-            assertNotNull(findText(activity.window.decorView, "جلسات اكتملت"))
+            assertNotNull(findText(activity.window.decorView, "لا توجد إحصائيات بعد"))
+            assertNotNull(findText(activity.window.decorView, "وليس بسجل تفصيلي لكل جلسة"))
+            assertNull(findText(activity.window.decorView, "إجمالي الجلسات التي بدأت"))
+            assertNull(findText(activity.window.decorView, "نشاط آخر 7 أيام"))
         } finally {
             activity.finish()
+            prefs.edit().apply {
+                prefs.all.keys.filter { it.startsWith("stats_") }.forEach { remove(it) }
+                oldStats.forEach { (key, value) ->
+                    when (value) {
+                        is String -> putString(key, value)
+                        is Int -> putInt(key, value)
+                        is Long -> putLong(key, value)
+                        else -> error("Unexpected statistics preference type for $key")
+                    }
+                }
+            }.commit()
             instrumentation.waitForIdleSync()
         }
     }
