@@ -2291,14 +2291,23 @@ class MainActivity : Activity() {
             showStrictEndDialog()
             return
         }
+        val sessionCompleted = PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = timerReachedEnd,
+            pomodoroEnabled = prefs.getBoolean(KEY_POMODORO_ENABLED, false),
+            currentRound = prefs.getInt(KEY_POMODORO_CURRENT_ROUND, 1),
+            isBreak = prefs.getBoolean(KEY_POMODORO_IS_BREAK, false),
+            totalRounds = prefs.getInt(KEY_POMODORO_ROUNDS, 4),
+            focusMinutes = prefs.getInt(KEY_POMODORO_FOCUS, 25),
+            breakMinutes = prefs.getInt(KEY_POMODORO_BREAK, 5)
+        )
         timer?.cancel()
         timer = null
         phaseBoundaryCheck?.let { if (::sessionLabel.isInitialized) sessionLabel.removeCallbacks(it) }
         phaseBoundaryCheck = null
         remainingMs = 0L
-        // A verified elapsed deadline is a completed session in every mode.
-        // Manual stops before the deadline remain interrupted sessions.
-        FocusStatsManager.finish(this, completed = timerReachedEnd)
+        // An expired Pomodoro phase is only a completed session when it was
+        // the final focus phase. Intermediate focus/rest phases remain incomplete.
+        FocusStatsManager.finish(this, completed = sessionCompleted)
         prefs.edit()
             .remove(KEY_SESSION_STARTED_AT)
             .remove(KEY_ACTIVE_SESSION_MODE)
@@ -2310,7 +2319,7 @@ class MainActivity : Activity() {
         Toast.makeText(
             this,
             when {
-                !timerReachedEnd -> "تم إيقاف الجلسة."
+                !sessionCompleted -> "تم إيقاف الجلسة."
                 strictSession -> "انتهى وقت الالتزام."
                 else -> "انتهى وقت التركيز."
             },
