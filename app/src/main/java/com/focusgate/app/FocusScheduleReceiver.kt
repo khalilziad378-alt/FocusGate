@@ -385,8 +385,21 @@ class FocusScheduleReceiver : BroadcastReceiver() {
             profile.durationSeconds.coerceIn(1, SessionDuration.MAX_SECONDS)
         }
         if (profile.mode == "strict") CommitmentUsageStore.reset(context)
+        val plannedStatisticsDurationMillis = if (pomodoro) {
+            val rounds = profile.rounds.coerceIn(1, 12)
+            (
+                profile.focusMinutes.coerceIn(1, 180).toLong() * rounds +
+                    profile.breakMinutes.coerceIn(1, 60).toLong() * (rounds - 1)
+                ) * 60_000L
+        } else {
+            durationSeconds.toLong() * 1_000L
+        }
         val sessionStartedAt = System.currentTimeMillis()
-        FocusStatsManager.start(context)
+        FocusStatsManager.start(
+            context,
+            startedAt = sessionStartedAt,
+            plannedMaximumMillis = plannedStatisticsDurationMillis
+        )
         prefs.edit()
             .putString("active_session_mode", profile.mode)
             .putBoolean("block_apps_enabled", requiresAppBlocking(profile))
