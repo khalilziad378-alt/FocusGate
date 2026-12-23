@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feature/focus-modes-product-spec
+      - copilot/focusgate-ui-completion
   schedule:
     - cron: "23 2 * * 1"
 
