@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -110,7 +111,17 @@ class FocusStatsActivity : Activity() {
                 setTextColor(secondaryText)
                 gravity = Gravity.CENTER
             })
-            content.addView(emptyState)
+            val emptyStateHost = FrameLayout(this).apply {
+                addView(
+                    emptyState,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.CENTER
+                    )
+                )
+            }
+            content.addView(emptyStateHost, LinearLayout.LayoutParams(-1, 0, 1f))
             page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
             ThemeMode.applySystemBarInsets(page)
             setContentView(page)

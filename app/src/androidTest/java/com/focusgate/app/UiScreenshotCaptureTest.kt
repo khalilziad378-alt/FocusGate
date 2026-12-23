@@ -14,6 +14,7 @@ import android.view.WindowInsets
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.Switch
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -212,28 +213,36 @@ class UiScreenshotCaptureTest {
                             "main_blocking" -> {
                                 val appSearch = findEditTextWithHint(decor, "ابحث عن تطبيق...")
                                     ?: throw AssertionError("Blocking screen should expose application search")
+                                val appListScroll = (appSearch.parent as? View)?.let(::findScrollView)
+                                    ?: throw AssertionError("Application picker should keep results scrollable")
                                 instrumentation.runOnMainSync {
                                     findScrollView(decor)?.fullScroll(View.FOCUS_DOWN)
                                 }
+                                val noMatchQuery = "___focusgate_no_matching_application___"
                                 instrumentation.runOnMainSync {
-                                    appSearch.setText("___focusgate_no_matching_application___")
+                                    appSearch.setText(noMatchQuery)
                                 }
                                 waitForTextContaining(
                                     instrumentation,
                                     decor,
                                     "لا توجد تطبيقات تطابق البحث"
                                 ) ?: throw AssertionError("Application picker should explain when search returns no results")
+                                assertEquals(noMatchQuery, appSearch.text.toString())
+                                assertEquals(0, countViews(appListScroll, ImageView::class.java))
                                 instrumentation.runOnMainSync { appSearch.setText("") }
                                 instrumentation.waitForIdleSync()
+                                assertTrue(countViews(appListScroll, ImageView::class.java) > 0)
                                 captureScreenshot(context, instrumentation, mode, "app-picker-results")
                                 instrumentation.runOnMainSync {
-                                    appSearch.setText("___focusgate_no_matching_application___")
+                                    appSearch.setText(noMatchQuery)
                                 }
                                 waitForTextContaining(
                                     instrumentation,
                                     decor,
                                     "لا توجد تطبيقات تطابق البحث"
                                 ) ?: throw AssertionError("Empty app search result should be rendered")
+                                assertEquals(noMatchQuery, appSearch.text.toString())
+                                assertEquals(0, countViews(appListScroll, ImageView::class.java))
                                 captureScreenshot(context, instrumentation, mode, "app-picker-no-results")
                             }
                             "main_commitment" -> {
@@ -530,6 +539,16 @@ class UiScreenshotCaptureTest {
         }
         visit(root)
         return result
+    }
+
+    private fun <T : View> countViews(root: View, viewClass: Class<T>): Int {
+        var count = if (viewClass.isInstance(root)) 1 else 0
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                count += countViews(root.getChildAt(index), viewClass)
+            }
+        }
+        return count
     }
 
     private fun waitForButtonContaining(
