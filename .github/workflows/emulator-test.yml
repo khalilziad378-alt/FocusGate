@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/focus-modes-product-spec
+      - fix/monotonic-session-statistics
     paths:
       - "app/**"
       - "build.gradle.kts"
@@ -20,6 +21,7 @@ on:
   push:
     branches:
       - main
+      - fix/monotonic-session-statistics
     paths:
       - "app/**"
       - "build.gradle.kts"
