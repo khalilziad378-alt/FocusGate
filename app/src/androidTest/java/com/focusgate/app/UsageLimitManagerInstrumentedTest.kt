@@ -40,12 +40,17 @@ class UsageLimitManagerInstrumentedTest {
     @Test
     fun disabledFeatureDoesNotPersistLaunchObservations() {
         UsageLimitManager.save(context, AppUsageLimit(APP_ONE, launchesPerDay = 2))
-        preferences.edit().putBoolean(KEY_ENABLED, false).commit()
+        preferences.edit()
+            .putBoolean(KEY_ENABLED, false)
+            .putString(KEY_COUNTS_DAY, UsageLimitDayClock.dayKey(context))
+            .putString(KEY_COUNTS, JSONObject().put(APP_ONE, 9).toString())
+            .commit()
 
         UsageLimitManager.recordLaunch(context, APP_ONE)
 
         assertEquals(0, UsageLimitManager.launchesToday(context, APP_ONE))
         assertFalse(preferences.contains(KEY_COUNTS))
+        assertFalse(preferences.contains(KEY_COUNTS_DAY))
     }
 
     @Test
@@ -56,13 +61,16 @@ class UsageLimitManagerInstrumentedTest {
 
         UsageLimitManager.recordLaunch(context, APP_ONE)
         UsageLimitManager.recordLaunch(context, APP_TWO)
+        UsageLimitManager.recordLaunch(context, APP_THREE)
 
         assertEquals(1, UsageLimitManager.launchesToday(context, APP_ONE))
         assertEquals(0, UsageLimitManager.launchesToday(context, APP_TWO))
+        assertEquals(0, UsageLimitManager.launchesToday(context, APP_THREE))
         val stored = JSONObject(preferences.getString(KEY_COUNTS, "{}") ?: "{}")
         assertEquals(1, stored.length())
         assertTrue(stored.has(APP_ONE))
         assertFalse(stored.has(APP_TWO))
+        assertFalse(stored.has(APP_THREE))
     }
 
     @Test
@@ -132,5 +140,6 @@ class UsageLimitManagerInstrumentedTest {
         const val KEY_COUNTS_DAY = "app_launch_counts_day"
         const val APP_ONE = "com.example.limit.one"
         const val APP_TWO = "com.example.limit.two"
+        const val APP_THREE = "com.example.unconfigured"
     }
 }
