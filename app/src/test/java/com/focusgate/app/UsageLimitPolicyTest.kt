@@ -23,4 +23,14 @@ class UsageLimitPolicyTest {
         assertTrue(UsageLimitPolicy.isLaunchLimitReached(launchesToday = 3, launchesPerDay = 2))
         assertFalse(UsageLimitPolicy.isLaunchLimitReached(launchesToday = 100, launchesPerDay = 0))
     }
+
+    @Test
+    fun nextLaunchCountSaturatesAtOneOverTheQuota() {
+        assertEquals(1, UsageLimitPolicy.nextLaunchCount(0, 3))
+        assertEquals(3, UsageLimitPolicy.nextLaunchCount(2, 3))
+        assertEquals(4, UsageLimitPolicy.nextLaunchCount(3, 3))
+        assertEquals(4, UsageLimitPolicy.nextLaunchCount(Int.MAX_VALUE, 3))
+        assertEquals(1, UsageLimitPolicy.nextLaunchCount(-20, 3))
+        assertEquals(0, UsageLimitPolicy.nextLaunchCount(10, 0))
+    }
 }
