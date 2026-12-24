@@ -7,6 +7,7 @@ on:
       - main
       - feature/focus-modes-product-spec
       - copilot/focusgate-ui-completion
+      - fix/session-clock-stop-race
       - fix/usage-limits-privacy-readiness
   push:
     branches:
