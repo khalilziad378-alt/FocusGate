@@ -1232,7 +1232,7 @@ class FocusBlockPolicyTest {
     }
 
     @Test
-    fun profilesAndUsageLimitScreensAreRegisteredAndRender() {
+    fun profilesScreenIsRegisteredAndRenders() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val profileIntent = Intent(context, FocusProfilesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1251,15 +1251,96 @@ class FocusBlockPolicyTest {
             PackageManager.MATCH_ALL
         )
 
-        val limitsIntent = Intent(context, UsageLimitsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val limitsActivity = instrumentation.startActivitySync(limitsIntent) as UsageLimitsActivity
+    }
+
+    @Test
+    fun usageLimitsScreenRequestsPermissionsOnlyWhenFeatureIsEnabled() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences("focusgate_settings", android.content.Context.MODE_PRIVATE)
+
+        val oldUsageEnabled = prefs.contains("usage_limits_enabled") to
+            prefs.getBoolean("usage_limits_enabled", false)
+        val oldRuntimeEnabled = prefs.contains(FocusRuntimeManager.KEY_ENABLED) to
+            prefs.getBoolean(FocusRuntimeManager.KEY_ENABLED, true)
+
+        fun restoreBoolean(key: String, oldValue: Pair<Boolean, Boolean>, editor: android.content.SharedPreferences.Editor) {
+            if (oldValue.first) editor.putBoolean(key, oldValue.second) else editor.remove(key)
+        }
+
         try {
-            instrumentation.waitForIdleSync()
-            assertNotNull(findText(limitsActivity.window.decorView, "حدود الاستخدام اليومية"))
-            assertNotNull(findText(limitsActivity.window.decorView, "تفعيل حدود الاستخدام"))
-            assertNotNull(findText(limitsActivity.window.decorView, "فتح صلاحية إحصائيات الاستخدام"))
+            // Keep the global runtime available so this test isolates the Usage Limits
+            // setting rather than the app-wide pause state.
+            prefs.edit()
+                .putBoolean(FocusRuntimeManager.KEY_ENABLED, true)
+                .putBoolean("usage_limits_enabled", false)
+                .commit()
+
+            val disabledIntent = Intent(context, UsageLimitsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val disabledActivity = instrumentation.startActivitySync(disabledIntent) as UsageLimitsActivity
+            try {
+                instrumentation.waitForIdleSync()
+                assertNotNull(findText(disabledActivity.window.decorView, "حدود الاستخدام اليومية"))
+                assertNotNull(findText(disabledActivity.window.decorView, "تفعيل حدود الاستخدام"))
+                assertNotNull(
+                    findText(
+                        disabledActivity.window.decorView,
+                        "لن يتم طلب صلاحية إحصائيات الاستخدام قبل تفعيل حدود الاستخدام."
+                    )
+                )
+                assertNull(
+                    "Usage Access must not be requested while Usage Limits is disabled",
+                    findText(disabledActivity.window.decorView, "فتح صلاحية إحصائيات الاستخدام")
+                )
+                assertNull(
+                    "Accessibility must not be requested while Usage Limits is disabled",
+                    findText(disabledActivity.window.decorView, "فتح إعدادات إمكانية الوصول")
+                )
+            } finally {
+                disabledActivity.finish()
+                instrumentation.waitForIdleSync()
+            }
+
+            prefs.edit().putBoolean("usage_limits_enabled", true).commit()
+            val enabledIntent = Intent(context, UsageLimitsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val enabledActivity = instrumentation.startActivitySync(enabledIntent) as UsageLimitsActivity
+            try {
+                instrumentation.waitForIdleSync()
+                assertNotNull(findText(enabledActivity.window.decorView, "حدود الاستخدام اليومية"))
+                assertNotNull(findText(enabledActivity.window.decorView, "تفعيل حدود الاستخدام"))
+
+                val usageAccessGranted = UsageLimitManager.isUsageAccessGranted(context)
+                val usageAccessButton = findText(
+                    enabledActivity.window.decorView,
+                    "فتح صلاحية إحصائيات الاستخدام"
+                )
+                if (usageAccessGranted) {
+                    assertNull("Usage Access action must be hidden when permission is already granted", usageAccessButton)
+                } else {
+                    assertNotNull("Usage Access action must be shown when time limits need its permission", usageAccessButton)
+                }
+
+                val accessibilityReady = FocusServiceReadiness.isAccessibilityReady(context)
+                val accessibilityButton = findText(
+                    enabledActivity.window.decorView,
+                    "فتح إعدادات إمكانية الوصول"
+                )
+                if (accessibilityReady) {
+                    assertNull("Accessibility action must be hidden when the service is ready", accessibilityButton)
+                } else {
+                    assertNotNull("Accessibility action must be shown when limits are enabled but service is not ready", accessibilityButton)
+                }
+            } finally {
+                enabledActivity.finish()
+                instrumentation.waitForIdleSync()
+            }
         } finally {
-            limitsActivity.finish()
+            val restore = prefs.edit()
+            restoreBoolean("usage_limits_enabled", oldUsageEnabled, restore)
+            restoreBoolean(FocusRuntimeManager.KEY_ENABLED, oldRuntimeEnabled, restore)
+            restore.commit()
             instrumentation.waitForIdleSync()
         }
     }
