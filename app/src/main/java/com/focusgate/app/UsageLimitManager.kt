@@ -12,6 +12,23 @@ data class AppUsageLimit(
     val launchesPerDay: Int = 0
 )
 
+internal object UsageLimitPolicy {
+    /** Launch counters are collected only for explicitly configured limits. */
+    fun shouldRecordLaunch(featureEnabled: Boolean, launchesPerDay: Int): Boolean =
+        featureEnabled && launchesPerDay > 0
+
+    /** The configured number is the allowed count; the next launch exceeds it. */
+    fun isLaunchLimitReached(launchesToday: Int, launchesPerDay: Int): Boolean =
+        launchesPerDay > 0 && launchesToday > launchesPerDay
+
+    /** Saturate at one over the quota so corrupt/extreme counts cannot overflow. */
+    fun nextLaunchCount(launchesToday: Int, launchesPerDay: Int): Int {
+        if (launchesPerDay <= 0) return 0
+        return if (launchesToday >= launchesPerDay) launchesPerDay + 1
+        else launchesToday.coerceAtLeast(0) + 1
+    }
+}
+
 object UsageLimitManager {
     private const val PREFS = "focusgate_settings"
     private const val KEY_LIMITS = "app_usage_limits"
@@ -56,6 +73,9 @@ object UsageLimitManager {
         val json = try { JSONObject(prefs.getString(KEY_LIMITS, "{}") ?: "{}") }
         catch (_: Exception) { JSONObject() }
 
+        val previousLaunchLimit = all(context)
+            .firstOrNull { it.packageName == limit.packageName }
+            ?.launchesPerDay ?: 0
         val minutes = limit.minutesPerDay.coerceIn(0, 1440)
         val launches = limit.launchesPerDay.coerceIn(0, 500)
         if (minutes == 0 && launches == 0) {
@@ -65,11 +85,37 @@ object UsageLimitManager {
                 .put("minutes", minutes)
                 .put("launches", launches))
         }
-        prefs.edit().putString(KEY_LIMITS, json.toString()).apply()
+
+        val editor = prefs.edit().putString(KEY_LIMITS, json.toString())
+        // A new launch limit must start from zero; historical observations made
+        // before the owner selected this app are not part of its quota.
+        if (launches == 0 || previousLaunchLimit == 0) {
+            removeLaunchCount(editor, prefs, limit.packageName)
+        }
+        editor.apply()
+        if (prefs.getBoolean("usage_limits_enabled", false)) {
+            pruneLaunchCounts(context, all(context))
+        }
     }
 
     fun recordLaunch(context: Context, packageName: String) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("usage_limits_enabled", false)) {
+            // Also erase unscoped counters left by older versions, but avoid a
+            // write on every foreground transition once the data is gone.
+            if (prefs.contains(KEY_COUNTS) || prefs.contains(KEY_COUNTS_DAY)) {
+                prefs.edit().remove(KEY_COUNTS).remove(KEY_COUNTS_DAY).apply()
+            }
+            return
+        }
+
+        val limits = all(context)
+        // Prune any legacy/unselected package counters before deciding whether
+        // the package which just entered foreground has a launch limit.
+        pruneLaunchCounts(context, limits)
+        val launchLimit = limits.firstOrNull { it.packageName == packageName }?.launchesPerDay ?: 0
+        if (!UsageLimitPolicy.shouldRecordLaunch(true, launchLimit)) return
+
         val today = todayKey(context)
         val currentDay = prefs.getString(KEY_COUNTS_DAY, null)
         val counts = if (currentDay == today) {
@@ -77,11 +123,70 @@ object UsageLimitManager {
             catch (_: Exception) { JSONObject() }
         } else JSONObject()
 
-        counts.put(packageName, counts.optInt(packageName, 0) + 1)
+        counts.put(
+            packageName,
+            UsageLimitPolicy.nextLaunchCount(counts.optInt(packageName, 0), launchLimit)
+        )
         prefs.edit()
             .putString(KEY_COUNTS_DAY, today)
             .putString(KEY_COUNTS, counts.toString())
             .apply()
+    }
+
+    private fun removeLaunchCount(
+        editor: android.content.SharedPreferences.Editor,
+        prefs: android.content.SharedPreferences,
+        packageName: String
+    ) {
+        val counts = try {
+            JSONObject(prefs.getString(KEY_COUNTS, "{}") ?: "{}")
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        counts.remove(packageName)
+        if (counts.length() == 0) {
+            editor.remove(KEY_COUNTS).remove(KEY_COUNTS_DAY)
+        } else {
+            editor.putString(KEY_COUNTS, counts.toString())
+        }
+    }
+
+    private fun pruneLaunchCounts(
+        context: Context,
+        configuredLimits: List<AppUsageLimit> = all(context)
+    ) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val currentDay = prefs.getString(KEY_COUNTS_DAY, null)
+        if (currentDay != todayKey(context)) {
+            if (prefs.contains(KEY_COUNTS) || prefs.contains(KEY_COUNTS_DAY)) {
+                prefs.edit().remove(KEY_COUNTS).remove(KEY_COUNTS_DAY).apply()
+            }
+            return
+        }
+        val allowedPackages = configuredLimits.asSequence()
+            .filter { it.launchesPerDay > 0 }
+            .map { it.packageName }
+            .toSet()
+        val counts = try {
+            JSONObject(prefs.getString(KEY_COUNTS, "{}") ?: "{}")
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        val staleKeys = mutableListOf<String>()
+        val keys = counts.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (key !in allowedPackages) staleKeys.add(key)
+        }
+        if (staleKeys.isEmpty()) return
+        staleKeys.forEach(counts::remove)
+        val editor = prefs.edit()
+        if (counts.length() == 0) {
+            editor.remove(KEY_COUNTS).remove(KEY_COUNTS_DAY)
+        } else {
+            editor.putString(KEY_COUNTS, counts.toString())
+        }
+        editor.apply()
     }
 
     fun launchesToday(context: Context, packageName: String): Int {
@@ -90,6 +195,8 @@ object UsageLimitManager {
         return try {
             JSONObject(prefs.getString(KEY_COUNTS, "{}") ?: "{}")
                 .optInt(packageName, 0)
+                .coerceAtLeast(0)
+                .coerceAtMost(501)
         } catch (_: Exception) {
             0
         }
@@ -115,8 +222,10 @@ object UsageLimitManager {
                 .getBoolean("usage_limits_enabled", false)
         ) return false
         val limit = all(context).firstOrNull { it.packageName == packageName } ?: return false
-        return limit.launchesPerDay > 0 &&
-            launchesToday(context, packageName) > limit.launchesPerDay
+        return UsageLimitPolicy.isLaunchLimitReached(
+            launchesToday(context, packageName),
+            limit.launchesPerDay
+        )
     }
 
     fun isDailyTimeLimitReached(context: Context, packageName: String): Boolean {
@@ -135,8 +244,14 @@ object UsageLimitManager {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         val app = context.applicationContext
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean("usage_limits_enabled", enabled).apply()
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val editor = prefs.edit().putBoolean("usage_limits_enabled", enabled)
+        if (!enabled) {
+            // Disabling collection also removes the daily usage observations.
+            editor.remove(KEY_COUNTS).remove(KEY_COUNTS_DAY)
+        }
+        editor.apply()
+        if (enabled) pruneLaunchCounts(app)
         // Wake the connected service only when the setting changes; it will
         // schedule or remove its polling callback based on the new preference.
         app.sendBroadcast(
