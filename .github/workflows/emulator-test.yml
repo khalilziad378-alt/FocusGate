@@ -82,9 +82,7 @@ jobs:
           script: |
             ./gradlew --no-daemon testDebugUnitTest lintDebug lintRelease assembleDebug
             ./gradlew --no-daemon installDebug
-            if [ "${{ matrix.api-level }}" -ge 33 ]; then
-              adb shell pm grant com.focusgate.app android.permission.POST_NOTIFICATIONS
-            fi
+            [ "${{ matrix.api-level }}" -lt 33 ] || adb shell pm grant com.focusgate.app android.permission.POST_NOTIFICATIONS
             ./gradlew --no-daemon connectedDebugAndroidTest
             mkdir -p app/build/ui-screenshots/api-${{ matrix.api-level }}
             for theme in light dark; do for screen in main_pomodoro main_blocking main_commitment commitment-session settings profiles websites usage-limits statistics app-picker-results app-picker-no-results commitment-app-slot settings-sounds-default settings-permissions websites-privacy-details profile-schedule-editor; do image="${theme}_${screen}.png"; adb pull "/sdcard/Pictures/FocusGate/$image" "app/build/ui-screenshots/api-${{ matrix.api-level }}/$image" || exit 1; done; done
