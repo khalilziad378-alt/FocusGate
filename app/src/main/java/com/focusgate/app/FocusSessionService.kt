@@ -70,16 +70,29 @@ class FocusSessionService : Service() {
                     handler.postDelayed(this, 1_000L)
                     return
                 }
-                FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
-                FocusStatsManager.finish(this@FocusSessionService, completed = true)
+                val sessionCompleted = PomodoroSessionCompletionPolicy.isCompleted(
+                    deadlineExpired = SessionClock.isExpired(this@FocusSessionService),
+                    pomodoroEnabled = prefs.getBoolean("pomodoro_enabled", false),
+                    currentRound = prefs.getInt("pomodoro_current_round", 1),
+                    isBreak = prefs.getBoolean("pomodoro_is_break", false),
+                    totalRounds = prefs.getInt("pomodoro_rounds", 4),
+                    focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25),
+                    breakMinutes = prefs.getInt("pomodoro_break_minutes", 5)
+                )
+                if (sessionCompleted) {
+                    FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
+                }
+                FocusStatsManager.finish(this@FocusSessionService, completed = sessionCompleted)
                 if (isStrictSession()) CommitmentUsageStore.reset(this@FocusSessionService)
                 prefs.edit()
                     .remove("session_start_at")
                     .remove(KEY_ACTIVE_SESSION_MODE)
                     .remove("strict_exit_unlock_at")
                     .apply()
-                val manager = getSystemService(NotificationManager::class.java)
-                manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
+                if (sessionCompleted) {
+                    val manager = getSystemService(NotificationManager::class.java)
+                    manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
+                }
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 SessionClock.clear(this@FocusSessionService)
                 stopSelf()
