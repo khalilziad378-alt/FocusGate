@@ -65,7 +65,8 @@ internal object PomodoroSessionCompletionPolicy {
         // Completion is valid only for the exact final focus round.
         // Do not let PomodoroPhaseLogic's input clamping turn corrupt persisted
         // round values into a completed session.
-        val rounds = totalRounds.coerceIn(1, 12)
+        if (totalRounds !in 1..12) return false
+        val rounds = totalRounds
         if (isBreak || currentRound != rounds) return false
         return PomodoroPhaseLogic.next(
             currentRound = currentRound,
