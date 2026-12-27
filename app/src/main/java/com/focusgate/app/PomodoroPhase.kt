@@ -44,3 +44,30 @@ internal object PomodoroPhaseLogic {
         )
     }
 }
+
+/**
+ * A phase deadline is not necessarily the end of the whole Pomodoro session.
+ * Only the final focus phase completes the session; an expired intermediate
+ * focus/rest phase must remain an interrupted session if the user stops there.
+ */
+internal object PomodoroSessionCompletionPolicy {
+    fun isCompleted(
+        deadlineExpired: Boolean,
+        pomodoroEnabled: Boolean,
+        currentRound: Int,
+        isBreak: Boolean,
+        totalRounds: Int,
+        focusMinutes: Int,
+        breakMinutes: Int
+    ): Boolean {
+        if (!deadlineExpired) return false
+        if (!pomodoroEnabled) return true
+        return PomodoroPhaseLogic.next(
+            currentRound = currentRound,
+            isBreak = isBreak,
+            totalRounds = totalRounds,
+            focusMinutes = focusMinutes,
+            breakMinutes = breakMinutes
+        ) == null
+    }
+}

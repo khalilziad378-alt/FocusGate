@@ -1,7 +1,9 @@
 package com.focusgate.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PomodoroPhaseTest {
@@ -79,4 +81,54 @@ class PomodoroPhaseTest {
             )
         )
     }
+
+
+    @Test
+    fun anExpiredIntermediateFocusPhaseDoesNotCompleteTheWholeSession() {
+        assertFalse(PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = true, pomodoroEnabled = true, currentRound = 1,
+            isBreak = false, totalRounds = 3, focusMinutes = 25, breakMinutes = 5
+        ))
+    }
+
+    @Test
+    fun anExpiredBreakDoesNotCompleteTheWholeSession() {
+        assertFalse(PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = true, pomodoroEnabled = true, currentRound = 2,
+            isBreak = true, totalRounds = 3, focusMinutes = 25, breakMinutes = 5
+        ))
+    }
+
+    @Test
+    fun onlyTheExpiredFinalFocusPhaseCompletesPomodoro() {
+        assertTrue(PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = true, pomodoroEnabled = true, currentRound = 3,
+            isBreak = false, totalRounds = 3, focusMinutes = 25, breakMinutes = 5
+        ))
+    }
+
+    @Test
+    fun oneRoundPomodoroCompletesAfterItsOnlyFocusPhase() {
+        assertTrue(PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = true, pomodoroEnabled = true, currentRound = 1,
+            isBreak = false, totalRounds = 1, focusMinutes = 25, breakMinutes = 5
+        ))
+    }
+
+    @Test
+    fun manualStopBeforeDeadlineIsNeverACompletedSession() {
+        assertFalse(PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = false, pomodoroEnabled = false, currentRound = 1,
+            isBreak = false, totalRounds = 1, focusMinutes = 25, breakMinutes = 5
+        ))
+    }
+
+    @Test
+    fun ordinarySessionCompletesWhenItsDeadlineExpires() {
+        assertTrue(PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = true, pomodoroEnabled = false, currentRound = 1,
+            isBreak = false, totalRounds = 1, focusMinutes = 25, breakMinutes = 5
+        ))
+    }
+
 }
