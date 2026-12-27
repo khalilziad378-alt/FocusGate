@@ -140,4 +140,21 @@ class PomodoroPhaseTest {
         ))
     }
 
+
+    @Test
+    fun anExpiredRoundBeyondTheConfiguredCountDoesNotCompletePomodoro() {
+        assertFalse(PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = true, pomodoroEnabled = true, currentRound = 99,
+            isBreak = false, totalRounds = 3, focusMinutes = 25, breakMinutes = 5
+        ))
+    }
+
+    @Test
+    fun anExpiredRoundBelowTheConfiguredFinalRoundDoesNotCompletePomodoro() {
+        assertFalse(PomodoroSessionCompletionPolicy.isCompleted(
+            deadlineExpired = true, pomodoroEnabled = true, currentRound = 2,
+            isBreak = false, totalRounds = 3, focusMinutes = 25, breakMinutes = 5
+        ))
+    }
+
 }
