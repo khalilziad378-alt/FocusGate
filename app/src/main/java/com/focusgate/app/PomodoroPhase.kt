@@ -62,13 +62,15 @@ internal object PomodoroSessionCompletionPolicy {
     ): Boolean {
         if (!deadlineExpired) return false
         if (!pomodoroEnabled) return true
-        // A rest phase can never complete the session, including an invalid
-        // persisted final-round break state.
-        if (isBreak) return false
+        // Completion is valid only for the exact final focus round.
+        // Do not let PomodoroPhaseLogic's input clamping turn corrupt persisted
+        // round values into a completed session.
+        val rounds = totalRounds.coerceIn(1, 12)
+        if (isBreak || currentRound != rounds) return false
         return PomodoroPhaseLogic.next(
             currentRound = currentRound,
             isBreak = false,
-            totalRounds = totalRounds,
+            totalRounds = rounds,
             focusMinutes = focusMinutes,
             breakMinutes = breakMinutes
         ) == null
