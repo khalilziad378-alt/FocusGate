@@ -62,9 +62,12 @@ internal object PomodoroSessionCompletionPolicy {
     ): Boolean {
         if (!deadlineExpired) return false
         if (!pomodoroEnabled) return true
+        // A rest phase can never complete the session, including an invalid
+        // persisted final-round break state.
+        if (isBreak) return false
         return PomodoroPhaseLogic.next(
             currentRound = currentRound,
-            isBreak = isBreak,
+            isBreak = false,
             totalRounds = totalRounds,
             focusMinutes = focusMinutes,
             breakMinutes = breakMinutes
