@@ -9,6 +9,7 @@ on:
       - fix/session-clock-stop-race
       - copilot/focusgate-ui-completion
       - fix/usage-limits-privacy-readiness
+      - fix/pomodoro-session-completion-accounting
     paths:
       - "app/**"
       - "build.gradle.kts"
