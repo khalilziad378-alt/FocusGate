@@ -11,6 +11,11 @@ import android.provider.Settings
  * A reboot intentionally ends an active session rather than trusting a mutable
  * wall clock to reconstruct its remaining duration.
  */
+internal data class SessionClockDeadline(
+    val wallClockEndAt: Long,
+    val elapsedRealtimeEndAt: Long
+)
+
 internal object SessionClockMath {
     fun remainingMillis(
         deadlineElapsed: Long,
@@ -79,6 +84,46 @@ internal object SessionClockMath {
         deadlineElapsed > 0L &&
         savedBootCount >= 0 &&
         savedBootCount == currentBootCount
+    fun appendPhaseDuration(
+        wallClockEndAt: Long,
+        elapsedRealtimeEndAt: Long,
+        durationMillis: Long,
+        nowElapsedRealtime: Long,
+        nowWallClock: Long,
+        savedBootCount: Int,
+        currentBootCount: Int
+    ): SessionClockDeadline? {
+        val duration = durationMillis.coerceAtLeast(0L)
+        if (wallClockEndAt <= 0L || duration <= 0L) return null
+
+        // Legacy sessions created when BOOT_COUNT was unavailable use the
+        // existing wall-clock deadline. Never rebase an overdue phase on "now".
+        if (savedBootCount < 0) {
+            val nextWallEndAt = safeAdd(wallClockEndAt, duration) ?: return null
+            return SessionClockDeadline(nextWallEndAt, elapsedRealtimeEndAt)
+        }
+
+        // For current sessions, extend the monotonic deadline itself. This
+        // preserves the original phase boundary even if the device slept.
+        if (
+            elapsedRealtimeEndAt <= 0L ||
+            currentBootCount < 0 ||
+            savedBootCount != currentBootCount
+        ) return null
+
+        val nextElapsedEndAt = safeAdd(elapsedRealtimeEndAt, duration) ?: return null
+        val remainingFromNow = nextElapsedEndAt - nowElapsedRealtime
+        val nextWallEndAt = safeAdd(nowWallClock, remainingFromNow) ?: return null
+        if (nextWallEndAt <= 0L) return null
+        return SessionClockDeadline(nextWallEndAt, nextElapsedEndAt)
+    }
+
+    private fun safeAdd(left: Long, right: Long): Long? {
+        if (right > 0L && left > Long.MAX_VALUE - right) return null
+        if (right < 0L && left < Long.MIN_VALUE - right) return null
+        return left + right
+    }
+
 }
 
 internal object SessionClock {
@@ -97,6 +142,33 @@ internal object SessionClock {
             .putLong(KEY_END_ELAPSED, SystemClock.elapsedRealtime() + duration)
             .putInt(KEY_BOOT_COUNT, currentBootCount(app))
             .apply()
+    }
+
+    @Synchronized
+    fun appendPhaseDuration(
+        context: Context,
+        durationMillis: Long,
+        additionalEdits: ((SharedPreferences.Editor) -> Unit)? = null
+    ): Boolean {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val savedBoot = prefs.getInt(KEY_BOOT_COUNT, -1)
+        val nextDeadline = SessionClockMath.appendPhaseDuration(
+            wallClockEndAt = prefs.getLong(KEY_END_AT, 0L),
+            elapsedRealtimeEndAt = prefs.getLong(KEY_END_ELAPSED, 0L),
+            durationMillis = durationMillis,
+            nowElapsedRealtime = SystemClock.elapsedRealtime(),
+            nowWallClock = System.currentTimeMillis(),
+            savedBootCount = savedBoot,
+            currentBootCount = currentBootCount(app)
+        ) ?: return false
+
+        val editor = prefs.edit()
+            .putLong(KEY_END_AT, nextDeadline.wallClockEndAt)
+            .putLong(KEY_END_ELAPSED, nextDeadline.elapsedRealtimeEndAt)
+        additionalEdits?.invoke(editor)
+        editor.apply()
+        return true
     }
 
     @Synchronized
