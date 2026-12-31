@@ -176,4 +176,83 @@ class SessionClockTest {
         assertEquals(0L, SessionClockMath.remainingMillis(oldDeadline, now, 3, 3))
         assertEquals(1_480_000L, SessionClockMath.remainingMillis(newDeadline, now, 3, 3))
     }
+
+    @Test
+    fun appendingPhaseDurationKeepsTheOriginalDeadlineAcrossDeepSleep() {
+        val originalElapsedDeadline = 25L * 60_000L
+        val nowElapsed = 35L * 60_000L
+        val nowWall = 1_800_000_000_000L
+        val result = SessionClockMath.appendPhaseDuration(
+            wallClockEndAt = nowWall - 10L * 60_000L,
+            elapsedRealtimeEndAt = originalElapsedDeadline,
+            durationMillis = 5L * 60_000L,
+            nowElapsedRealtime = nowElapsed,
+            nowWallClock = nowWall,
+            savedBootCount = 8,
+            currentBootCount = 8
+        )
+
+        assertEquals(30L * 60_000L, result?.elapsedRealtimeEndAt)
+        assertEquals(nowWall - 5L * 60_000L, result?.wallClockEndAt)
+    }
+
+    @Test
+    fun repeatedPhaseAdvancesRemainAnchoredToThePreviousPhaseBoundary() {
+        val first = SessionClockMath.appendPhaseDuration(
+            wallClockEndAt = 1_800_000_000_000L,
+            elapsedRealtimeEndAt = 25L * 60_000L,
+            durationMillis = 5L * 60_000L,
+            nowElapsedRealtime = 35L * 60_000L,
+            nowWallClock = 1_800_000_000_000L,
+            savedBootCount = 2,
+            currentBootCount = 2
+        )!!
+
+        val second = SessionClockMath.appendPhaseDuration(
+            wallClockEndAt = first.wallClockEndAt,
+            elapsedRealtimeEndAt = first.elapsedRealtimeEndAt,
+            durationMillis = 25L * 60_000L,
+            nowElapsedRealtime = 35L * 60_000L,
+            nowWallClock = 1_800_000_000_000L,
+            savedBootCount = 2,
+            currentBootCount = 2
+        )
+
+        assertEquals(55L * 60_000L, second?.elapsedRealtimeEndAt)
+        assertEquals(20L * 60_000L, second!!.elapsedRealtimeEndAt - 35L * 60_000L)
+    }
+
+    @Test
+    fun phaseDeadlineCannotBeExtendedAcrossAnUnverifiedBoot() {
+        assertEquals(
+            null,
+            SessionClockMath.appendPhaseDuration(
+                wallClockEndAt = 1_800_000_000_000L,
+                elapsedRealtimeEndAt = 25L * 60_000L,
+                durationMillis = 5L * 60_000L,
+                nowElapsedRealtime = 35L * 60_000L,
+                nowWallClock = 1_800_000_000_000L,
+                savedBootCount = 2,
+                currentBootCount = -1
+            )
+        )
+    }
+
+    @Test
+    fun legacyPhaseDeadlineUsesItsSavedWallBoundary() {
+        val savedWallDeadline = 1_800_000_000_000L + 25L * 60_000L
+        val result = SessionClockMath.appendPhaseDuration(
+            wallClockEndAt = savedWallDeadline,
+            elapsedRealtimeEndAt = 0L,
+            durationMillis = 5L * 60_000L,
+            nowElapsedRealtime = 90L * 60_000L,
+            nowWallClock = savedWallDeadline + 10L * 60_000L,
+            savedBootCount = -1,
+            currentBootCount = 8
+        )
+
+        assertEquals(savedWallDeadline + 5L * 60_000L, result?.wallClockEndAt)
+        assertEquals(0L, result?.elapsedRealtimeEndAt)
+    }
+
 }
