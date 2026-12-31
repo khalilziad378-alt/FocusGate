@@ -21,7 +21,7 @@ class FocusSessionService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             val endAt = prefs.getLong("session_end_at", 0L)
-            val remaining = SessionClock.remainingMillis(this@FocusSessionService)
+            var remaining = SessionClock.remainingMillis(this@FocusSessionService)
             if (endAt <= 0L) {
                 // Missing deadline means this is not a live session. Run the
                 // same idempotent cleanup as other invalid-clock states so a
@@ -61,42 +61,69 @@ class FocusSessionService : Service() {
                     stopSessionForInvalidClock()
                     return
                 }
-                if (advancePomodoroPhase()) {
-                    lastNotificationMinute = -1L
-                    val seconds = SessionClock.remainingMillis(this@FocusSessionService) / 1000L
-                    val nextTime = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
-                    getSystemService(NotificationManager::class.java)
-                        .notify(NOTIFICATION_ID, buildNotification(nextTime))
-                    handler.postDelayed(this, 1_000L)
+
+                // A Handler callback can be delayed by deep sleep. Advance every
+                // elapsed phase from its previous monotonic deadline, not from
+                // the moment the device wakes.
+                var advancedTransitions = 0
+                val maximumTransitions = prefs.getInt("pomodoro_rounds", 4)
+                    .coerceIn(1, 12) * 2
+                while (remaining <= 0L && advancedTransitions < maximumTransitions) {
+                    if (!SessionClock.isExpired(this@FocusSessionService)) {
+                        stopSessionForInvalidClock()
+                        return
+                    }
+                    if (!advancePomodoroPhase(playCue = false)) break
+
+                    advancedTransitions++
+                    remaining = SessionClock.remainingMillis(this@FocusSessionService)
+                }
+
+                if (remaining > 0L) {
+                    if (advancedTransitions > 0) {
+                        lastNotificationMinute = -1L
+                        FocusSoundController.play(
+                            this@FocusSessionService,
+                            if (prefs.getBoolean("pomodoro_is_break", false)) {
+                                FocusSoundController.Cue.BREAK
+                            } else {
+                                FocusSoundController.Cue.FOCUS
+                            }
+                        )
+                    }
+                } else {
+                    if (!SessionClock.isExpired(this@FocusSessionService)) {
+                        stopSessionForInvalidClock()
+                        return
+                    }
+                    val sessionCompleted = PomodoroSessionCompletionPolicy.isCompleted(
+                        deadlineExpired = SessionClock.isExpired(this@FocusSessionService),
+                        pomodoroEnabled = prefs.getBoolean("pomodoro_enabled", false),
+                        currentRound = prefs.getInt("pomodoro_current_round", 1),
+                        isBreak = prefs.getBoolean("pomodoro_is_break", false),
+                        totalRounds = prefs.getInt("pomodoro_rounds", 4),
+                        focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25),
+                        breakMinutes = prefs.getInt("pomodoro_break_minutes", 5)
+                    )
+                    if (sessionCompleted) {
+                        FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
+                    }
+                    FocusStatsManager.finish(this@FocusSessionService, completed = sessionCompleted)
+                    if (isStrictSession()) CommitmentUsageStore.reset(this@FocusSessionService)
+                    prefs.edit()
+                        .remove("session_start_at")
+                        .remove(KEY_ACTIVE_SESSION_MODE)
+                        .remove("strict_exit_unlock_at")
+                        .apply()
+                    if (sessionCompleted) {
+                        val manager = getSystemService(NotificationManager::class.java)
+                        manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
+                    }
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    SessionClock.clear(this@FocusSessionService)
+                    stopSelf()
                     return
                 }
-                val sessionCompleted = PomodoroSessionCompletionPolicy.isCompleted(
-                    deadlineExpired = SessionClock.isExpired(this@FocusSessionService),
-                    pomodoroEnabled = prefs.getBoolean("pomodoro_enabled", false),
-                    currentRound = prefs.getInt("pomodoro_current_round", 1),
-                    isBreak = prefs.getBoolean("pomodoro_is_break", false),
-                    totalRounds = prefs.getInt("pomodoro_rounds", 4),
-                    focusMinutes = prefs.getInt("pomodoro_focus_minutes", 25),
-                    breakMinutes = prefs.getInt("pomodoro_break_minutes", 5)
-                )
-                if (sessionCompleted) {
-                    FocusSoundController.play(this@FocusSessionService, FocusSoundController.Cue.COMPLETE)
-                }
-                FocusStatsManager.finish(this@FocusSessionService, completed = sessionCompleted)
-                if (isStrictSession()) CommitmentUsageStore.reset(this@FocusSessionService)
-                prefs.edit()
-                    .remove("session_start_at")
-                    .remove(KEY_ACTIVE_SESSION_MODE)
-                    .remove("strict_exit_unlock_at")
-                    .apply()
-                if (sessionCompleted) {
-                    val manager = getSystemService(NotificationManager::class.java)
-                    manager.notify(COMPLETION_NOTIFICATION_ID, buildCompletionNotification())
-                }
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                SessionClock.clear(this@FocusSessionService)
-                stopSelf()
-                return
             }
 
             val sessionStartedAt = prefs.getLong("session_start_at", 0L)
@@ -131,7 +158,7 @@ class FocusSessionService : Service() {
         }
     }
 
-    private fun advancePomodoroPhase(): Boolean {
+    private fun advancePomodoroPhase(playCue: Boolean = true): Boolean {
         if (!prefs.getBoolean("pomodoro_enabled", false)) return false
 
         val next = PomodoroPhaseLogic.next(
@@ -142,15 +169,22 @@ class FocusSessionService : Service() {
             breakMinutes = prefs.getInt("pomodoro_break_minutes", 5)
         ) ?: return false
 
-        prefs.edit()
-            .putBoolean("pomodoro_is_break", next.isBreak)
-            .putInt("pomodoro_current_round", next.round)
-            .apply()
-        SessionClock.start(this, next.durationMinutes * 60_000L)
-        FocusSoundController.play(
-            this,
-            if (next.isBreak) FocusSoundController.Cue.BREAK else FocusSoundController.Cue.FOCUS
-        )
+        val advanced = SessionClock.appendPhaseDuration(
+            context = this,
+            durationMillis = next.durationMinutes * 60_000L
+        ) { editor ->
+            editor
+                .putBoolean("pomodoro_is_break", next.isBreak)
+                .putInt("pomodoro_current_round", next.round)
+        }
+        if (!advanced) return false
+
+        if (playCue) {
+            FocusSoundController.play(
+                this,
+                if (next.isBreak) FocusSoundController.Cue.BREAK else FocusSoundController.Cue.FOCUS
+            )
+        }
         return true
     }
 
