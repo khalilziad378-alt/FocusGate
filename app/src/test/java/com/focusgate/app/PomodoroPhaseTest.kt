@@ -166,4 +166,35 @@ class PomodoroPhaseTest {
         ))
     }
 
+
+    @Test
+    fun deepSleepCatchUpSkipsAllElapsedPhasesWithoutRestartingAtWakeTime() {
+        var round = 1
+        var isBreak = false
+        var deadlineElapsed = 25L * 60_000L
+        val nowElapsed = 35L * 60_000L
+        var transitions = 0
+
+        while (deadlineElapsed <= nowElapsed && transitions < 24) {
+            val next = PomodoroPhaseLogic.next(
+                currentRound = round,
+                isBreak = isBreak,
+                totalRounds = 4,
+                focusMinutes = 25,
+                breakMinutes = 5
+            ) ?: break
+
+            round = next.round
+            isBreak = next.isBreak
+            deadlineElapsed += next.durationMinutes * 60_000L
+            transitions++
+        }
+
+        assertEquals(2, round)
+        assertFalse(isBreak)
+        assertEquals(55L * 60_000L, deadlineElapsed)
+        assertEquals(2, transitions)
+        assertEquals(20L * 60_000L, deadlineElapsed - nowElapsed)
+    }
+
 }
