@@ -37,7 +37,7 @@ object UsageLimitManager {
     private const val KEY_COUNTS = "app_launch_counts"
     private const val KEY_COUNTS_DAY = "app_launch_counts_day"
     // Finds an app that was already open when the day began.
-    private const val EVENT_LOOKBACK_MS = 12 * 60 * 60 * 1000L
+    private const val EVENT_LOOKBACK_MS = 24 * 60 * 60 * 1000L
     private const val REREAD_MS = 2_000L
     private const val CLOCK_JITTER_MS = 60_000L
     private val readers = HashMap<String, Pair<ForegroundTime, Long>>()
