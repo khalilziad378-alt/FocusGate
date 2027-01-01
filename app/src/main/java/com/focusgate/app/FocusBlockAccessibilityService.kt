@@ -179,6 +179,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         val invalidCommitmentClock = FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
             sessionMode = sessionMode,
             sessionStartedAt = sessionPrefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+            hasSessionEndMarker = sessionPrefs.getLong("session_end_at", 0L) > 0L,
             sessionRemainingMillis = sessionRemaining,
             deadlineExpired = SessionClock.isExpired(this)
         )
