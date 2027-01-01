@@ -109,4 +109,13 @@ class DnsSessionTest {
         subject.stop()
         assertEquals(3 to 0, saved)
     }
+
+    @Test
+    fun repeatedStopClosesTheTunnelExactlyOnce() {
+        val closes = AtomicInteger()
+        val subject = session(Closeable { closes.incrementAndGet() })
+        subject.stop()
+        subject.stop()
+        assertEquals(1, closes.get())
+    }
 }
