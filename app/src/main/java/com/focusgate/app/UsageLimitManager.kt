@@ -270,8 +270,11 @@ object UsageLimitManager {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val editor = prefs.edit().putBoolean("usage_limits_enabled", enabled)
         if (!enabled) {
-            // Disabling collection also removes the daily usage observations.
+            // Disabling collection also removes the daily launch observations.
             editor.remove(KEY_COUNTS).remove(KEY_COUNTS_DAY)
+            // Drop incremental cursors; re-enabling reconstructs today's totals
+            // from the day boundary instead of resuming a stale in-memory reader.
+            synchronized(readers) { readers.clear() }
         }
         editor.apply()
         if (enabled) pruneLaunchCounts(app)
