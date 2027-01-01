@@ -126,22 +126,22 @@ class FocusProfilesActivity : Activity() {
         scheduleCard.addView(TextView(this).apply {
             text = when {
                 exactGranted && Build.VERSION.SDK_INT < Build.VERSION_CODES.S ->
-                    "التشغيل التلقائي متاح على هذا الإصدار دون إذن منبّهات إضافي."
+                    "الجداول وتنبيهات مراحل جلسات التركيز الدقيقة متاحة دون إذن إضافي على هذا الإصدار."
                 exactGranted && notificationPermissionGranted ->
-                    "التشغيل التلقائي الدقيق مسموح. ستبدأ الجلسات عند الموعد مع مراعاة قيود البطارية."
+                    "المنبّهات الدقيقة متاحة للجداول ومراحل التركيز. يظل التوقيت خاضعًا لقيود الجهاز والبطارية."
                 exactGranted ->
-                    "التشغيل التلقائي مسموح، لكن إشعارات الجلسات تحتاج إذن الإشعارات."
+                    "المنبّهات الدقيقة متاحة، لكن إشعارات الجلسات تحتاج إذن الإشعارات."
                 notificationPermissionGranted ->
-                    "المنبّهات الدقيقة غير مسموحة. سيصلك تذكير، وتبدأ الجلسة عند الضغط عليه."
+                    "المنبّهات الدقيقة غير مسموحة؛ قد تتأخر تنبيهات مراحل التركيز أثناء نوم الهاتف، وستعمل الجداول كتذكيرات."
                 else ->
-                    "المنبّهات الدقيقة والإشعارات غير مفعّلة؛ ستحتاج إلى منح أحد الإذنين حتى يعمل الجدول بصورة مفيدة."
+                    "المنبّهات الدقيقة والإشعارات غير مفعّلة؛ قد تتأخر تنبيهات المراحل ولن تعمل الجداول إلا بعد منح الإذن المناسب."
             }
             textSize = 11f
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(8))
         })
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactGranted) {
-            scheduleCard.addView(button("السماح بالتشغيل التلقائي", false) {
+            scheduleCard.addView(button("السماح بالمنبّهات الدقيقة", false) {
                 try {
                     startActivity(
                         Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
