@@ -40,27 +40,26 @@ internal object SessionAlarms {
     fun schedule(context: Context, remainingMillis: Long): Boolean {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return false
         val exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
-        val endAt = System.currentTimeMillis() + SessionAlarmPlan.endDelayMillis(remainingMillis)
+        val endAt = SystemClock.elapsedRealtime() + SessionAlarmPlan.endDelayMillis(remainingMillis)
         val end = broadcast(context, ACTION_END)
         val warning = broadcast(context, ACTION_WARNING)
         val warningDelay = SessionAlarmPlan.warningDelayMillis(remainingMillis)
         val endScheduled = try {
             if (exact) {
-                // A Pomodoro phase boundary is a user-requested timer alarm.
-                // AlarmClock delivery is not subject to the idle alarm quota.
-                val show = PendingIntent.getActivity(
-                    context, 31, Intent(context, MainActivity::class.java), FLAGS
+                // The phase deadline is based on elapsedRealtime, so a manual
+                // wall-clock or timezone change cannot move this timer.
+                alarms.setExactAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP, endAt, end
                 )
-                alarms.setAlarmClock(AlarmManager.AlarmClockInfo(endAt, show), end)
             } else {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, end)
+                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endAt, end)
             }
             true
         } catch (_: SecurityException) {
             // Exact access can be revoked between canScheduleExactAlarms() and
             // scheduling. Keep a best-effort wakeup rather than losing the phase.
             try {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, end)
+                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endAt, end)
                 true
             } catch (_: SecurityException) {
                 false
