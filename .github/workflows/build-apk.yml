@@ -9,6 +9,8 @@ on:
       - copilot/focusgate-ui-completion
       - fix/session-clock-stop-race
       - fix/usage-limits-privacy-readiness
+      - fix/pomodoro-session-completion-accounting
+      - fix/pomodoro-deep-sleep-catchup
   push:
     branches:
       - main
