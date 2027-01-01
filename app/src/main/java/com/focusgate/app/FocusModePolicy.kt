@@ -24,16 +24,20 @@ internal object FocusModePolicy {
     }
 
     /**
-     * Keep Commitment restrictions active while a corrupt/missing session clock is
-     * being cleaned up. A genuinely expired deadline is allowed to complete normally.
+     * Keep Commitment restrictions active only when an actual session deadline
+     * was persisted but its clock state is temporarily inconsistent. A missing
+     * deadline means startup was interrupted before the session became enforceable;
+     * never turn that partial state into an indefinite app lockout.
      */
     fun shouldHoldCommitmentDuringInvalidClock(
         sessionMode: String,
         sessionStartedAt: Long,
+        hasSessionEndMarker: Boolean,
         sessionRemainingMillis: Long,
         deadlineExpired: Boolean
     ): Boolean = sessionMode == MODE_COMMITMENT &&
         sessionStartedAt > 0L &&
+        hasSessionEndMarker &&
         sessionRemainingMillis <= 0L &&
         !deadlineExpired
 
