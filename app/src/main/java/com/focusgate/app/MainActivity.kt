@@ -1850,6 +1850,7 @@ class MainActivity : Activity() {
         return remaining > 0L || FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
             sessionMode = sessionMode,
             sessionStartedAt = prefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+            hasSessionEndMarker = prefs.getLong(KEY_END_AT, 0L) > 0L,
             sessionRemainingMillis = remaining,
             deadlineExpired = SessionClock.isExpired(this)
         )
