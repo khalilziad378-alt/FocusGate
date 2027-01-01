@@ -40,11 +40,18 @@ internal object SessionAlarms {
     fun schedule(context: Context, remainingMillis: Long): Boolean {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return false
         val exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
-        val endAt = System.currentTimeMillis() + SessionAlarmPlan.endDelayMillis(remainingMillis)
-        val end = broadcast(context, ACTION_END)
-        val warning = broadcast(context, ACTION_WARNING)
         val warningDelay = SessionAlarmPlan.warningDelayMillis(remainingMillis)
-        val endScheduled = try {
+        // Arm one signal at a time: the final-minute warning first, then the
+        // phase-end alarm when the warning wakes and restarts the service.
+        val operation = if (warningDelay != null) {
+            broadcast(context, ACTION_WARNING)
+        } else {
+            broadcast(context, ACTION_END)
+        }
+        val delay = warningDelay ?: SessionAlarmPlan.endDelayMillis(remainingMillis)
+        val triggerAt = System.currentTimeMillis() + delay
+
+        return try {
             if (exact) {
                 // A user-started Pomodoro timer must remain punctual between
                 // short focus/rest phases, even after the device enters Doze.
@@ -52,36 +59,21 @@ internal object SessionAlarms {
                 val show = PendingIntent.getActivity(
                     context, 31, Intent(context, MainActivity::class.java), FLAGS
                 )
-                alarms.setAlarmClock(AlarmManager.AlarmClockInfo(endAt, show), end)
+                alarms.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, show), operation)
             } else {
                 // Best-effort fallback. Android may defer inexact idle alarms.
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, end)
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
             }
             true
         } catch (_: SecurityException) {
-            // Exact access can be revoked between canScheduleExactAlarms() and
-            // scheduling. Keep a best-effort wakeup rather than losing the phase.
+            // Exact access can be revoked between the check and scheduling.
             try {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, end)
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
                 true
             } catch (_: SecurityException) {
                 false
             }
         }
-
-        if (warningDelay == null) {
-            alarms.cancel(warning)
-        } else {
-            val at = SystemClock.elapsedRealtime() + warningDelay
-            val type = AlarmManager.ELAPSED_REALTIME_WAKEUP
-            try {
-                if (exact) alarms.setExactAndAllowWhileIdle(type, at, warning)
-                else alarms.setAndAllowWhileIdle(type, at, warning)
-            } catch (_: SecurityException) {
-                try { alarms.setAndAllowWhileIdle(type, at, warning) } catch (_: SecurityException) {}
-            }
-        }
-        return endScheduled
     }
 
     fun cancel(context: Context) {
