@@ -43,11 +43,11 @@ internal object SessionAlarms {
         val warningDelay = SessionAlarmPlan.warningDelayMillis(remainingMillis)
         // Arm one signal at a time: the final-minute warning first, then the
         // phase-end alarm when the warning wakes and restarts the service.
-        val operation = if (warningDelay != null) {
-            broadcast(context, ACTION_WARNING)
-        } else {
-            broadcast(context, ACTION_END)
-        }
+        val warning = broadcast(context, ACTION_WARNING)
+        val end = broadcast(context, ACTION_END)
+        val operation = if (warningDelay != null) warning else end
+        // Remove the previous stage's PendingIntent so only one alarm remains.
+        if (warningDelay != null) alarms.cancel(end) else alarms.cancel(warning)
         val delay = warningDelay ?: SessionAlarmPlan.endDelayMillis(remainingMillis)
         val triggerAt = System.currentTimeMillis() + delay
 
