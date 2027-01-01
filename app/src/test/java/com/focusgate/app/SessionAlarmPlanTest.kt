@@ -22,6 +22,21 @@ class SessionAlarmPlanTest {
     }
 
     @Test
+    fun activeSessionAlarmRefreshUsesCurrentMonotonicRemainingTime() {
+        assertEquals(42_000L, SessionAlarmPlan.refreshRemainingMillis(true, 42_000L))
+    }
+
+    @Test
+    fun expiredButPersistedSessionGetsImmediateAlarmForServiceCleanup() {
+        assertEquals(0L, SessionAlarmPlan.refreshRemainingMillis(true, -10L))
+    }
+
+    @Test
+    fun noPersistedSessionDoesNotArmAnAlarm() {
+        assertNull(SessionAlarmPlan.refreshRemainingMillis(false, 42_000L))
+    }
+
+    @Test
     fun samePhaseDeadlineIsNotRearmedByRoutineTicks() {
         assertTrue(SessionAlarmPlan.needsRearm(-1L, 90_000L))
         assertFalse(SessionAlarmPlan.needsRearm(90_000L, 90_005L))
