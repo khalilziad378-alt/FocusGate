@@ -31,6 +31,20 @@ class FocusModePolicyTest {
             FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
                 sessionMode = FocusModePolicy.MODE_COMMITMENT,
                 sessionStartedAt = 10_000L,
+                hasSessionEndMarker = true,
+                sessionRemainingMillis = 0L,
+                deadlineExpired = false
+            )
+        )
+    }
+
+    @Test
+    fun interruptedCommitmentStartupWithoutDeadlineDoesNotKeepAppsBlocked() {
+        assertFalse(
+            FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
+                sessionMode = FocusModePolicy.MODE_COMMITMENT,
+                sessionStartedAt = 10_000L,
+                hasSessionEndMarker = false,
                 sessionRemainingMillis = 0L,
                 deadlineExpired = false
             )
@@ -42,12 +56,14 @@ class FocusModePolicyTest {
         val invalidClock = FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
             sessionMode = FocusModePolicy.MODE_COMMITMENT,
             sessionStartedAt = 10_000L,
+            hasSessionEndMarker = true,
             sessionRemainingMillis = 0L,
             deadlineExpired = false
         )
         val expiredClock = FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
             sessionMode = FocusModePolicy.MODE_COMMITMENT,
             sessionStartedAt = 10_000L,
+            hasSessionEndMarker = true,
             sessionRemainingMillis = 0L,
             deadlineExpired = true
         )
@@ -61,6 +77,7 @@ class FocusModePolicyTest {
             FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
                 sessionMode = FocusModePolicy.MODE_COMMITMENT,
                 sessionStartedAt = 10_000L,
+                hasSessionEndMarker = true,
                 sessionRemainingMillis = 0L,
                 deadlineExpired = true
             )
@@ -69,6 +86,7 @@ class FocusModePolicyTest {
             FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
                 sessionMode = FocusModePolicy.MODE_COMMITMENT,
                 sessionStartedAt = 0L,
+                hasSessionEndMarker = true,
                 sessionRemainingMillis = 0L,
                 deadlineExpired = false
             )
@@ -77,6 +95,7 @@ class FocusModePolicyTest {
             FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
                 sessionMode = FocusModePolicy.MODE_BLOCKING,
                 sessionStartedAt = 10_000L,
+                hasSessionEndMarker = true,
                 sessionRemainingMillis = 0L,
                 deadlineExpired = false
             )
