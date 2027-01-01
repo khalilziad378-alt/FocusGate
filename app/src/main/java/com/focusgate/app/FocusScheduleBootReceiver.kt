@@ -41,6 +41,12 @@ class FocusScheduleBootReceiver : BroadcastReceiver() {
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> {
+                // Session alarms use RTC_WAKEUP for AlarmClock visibility, while
+                // SessionClock keeps the authoritative deadline in elapsed time.
+                // Refresh the AlarmManager trigger after clock/time-zone edits.
+                // Android broadcasts the exact-alarm action on grant; the helper
+                // rechecks permission and safely falls back if access is absent.
+                SessionAlarms.rescheduleActiveSession(context)
                 FocusScheduleManager.scheduleNext(context)
             }
         }

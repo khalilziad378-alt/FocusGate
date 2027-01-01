@@ -6,6 +6,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.provider.Settings
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -24,6 +26,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedPackage: String? = null
     private var lastBlockedAt = 0L
     @Volatile private var lastForegroundPackage: String? = null
+    private var homePackage: String? = null
+    private var inputMethodPackage: String? = null
+    private var transientPackagesReadAt = -1L
     private val handler = Handler(Looper.getMainLooper())
     private var readinessHeartbeatStarted = false
     private val readinessHeartbeat = object : Runnable {
@@ -162,9 +167,9 @@ class FocusBlockAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!FocusRuntimeManager.isEnabled(this)) return
         val eventType = event?.eventType ?: return
-        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        ) return
+        // TYPE_WINDOWS_CHANGED describes system window-management changes;
+        // its packageName is not a reliable foreground-application transition.
+        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
         val sessionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val sessionRemaining = SessionClock.remainingMillis(this)
@@ -174,6 +179,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         val invalidCommitmentClock = FocusModePolicy.shouldHoldCommitmentDuringInvalidClock(
             sessionMode = sessionMode,
             sessionStartedAt = sessionPrefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+            hasSessionEndMarker = sessionPrefs.getLong("session_end_at", 0L) > 0L,
             sessionRemainingMillis = sessionRemaining,
             deadlineExpired = SessionClock.isExpired(this)
         )
@@ -187,13 +193,20 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         )
 
         val foregroundPackage = event.packageName?.toString() ?: return
-        if (foregroundPackage != lastForegroundPackage) {
+        // Keyboards, panels and popups cover an app without leaving it.
+        val transientWindow = isTransientWindow(foregroundPackage)
+        if (TransientWindowPolicy.isNewEntry(
+                lastForegroundPackage, foregroundPackage, transientWindow
+            )
+        ) {
             lastForegroundPackage = foregroundPackage
             UsageLimitManager.recordLaunch(applicationContext, foregroundPackage)
         }
 
         val safetyExempt = isSafetyExempt(foregroundPackage)
-        val commitmentTimeLimitBlocked = if (
+        val commitmentTimeLimitBlocked = if (transientWindow) {
+            false // Keep counting the app underneath, for example while typing in it.
+        } else if (
             sessionActive && sessionMode == MODE_STRICT && !invalidCommitmentClock
         ) {
             handleCommitmentAppUsage(foregroundPackage)
@@ -205,7 +218,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             commitmentLimitPackages = null
             false
         }
-        val launchLimitBlocked = !safetyExempt &&
+        val launchLimitBlocked = !transientWindow && !safetyExempt &&
             UsageLimitManager.isDailyLaunchLimitReached(applicationContext, foregroundPackage)
         val selectedPackages: Set<String> = if (sessionMode == MODE_STRICT) {
             CommitmentAllowedPackages.resolve(this)
@@ -216,7 +229,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         // optional owner-selected slots. It never inherits the ordinary blocklist.
         val blockSelectedPackages = if (sessionMode == MODE_STRICT) false
             else sessionPrefs.getString(KEY_APP_LIST_MODE, MODE_ALLOW_LIST) == MODE_BLOCK_LIST
-        val sessionBlocked = sessionActive && FocusBlockPolicy.shouldBlockFromSelection(
+        val sessionBlocked = !transientWindow && sessionActive && FocusBlockPolicy.shouldBlockFromSelection(
             foregroundPackage,
             packageName,
             selectedPackages,
@@ -235,8 +248,32 @@ class FocusBlockAccessibilityService : AccessibilityService() {
             )
         } else {
             lastBlockedPackage = null
-            if (!safetyExempt) checkDailyTimeLimitInBackground(foregroundPackage)
+            if (!transientWindow && !safetyExempt) checkDailyTimeLimitInBackground(foregroundPackage)
         }
+    }
+
+    private fun isTransientWindow(packageName: String): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (transientPackagesReadAt < 0L || now - transientPackagesReadAt > HOME_REFRESH_MS) {
+            transientPackagesReadAt = now
+            homePackage = resolveHomePackage()
+            inputMethodPackage = resolveInputMethodPackage()
+        }
+        return TransientWindowPolicy.isTransient(packageName, homePackage, inputMethodPackage)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveHomePackage(): String? = packageManager.resolveActivity(
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+        PackageManager.MATCH_DEFAULT_ONLY
+    )?.activityInfo?.packageName
+
+    private fun resolveInputMethodPackage(): String? {
+        val component = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.DEFAULT_INPUT_METHOD
+        ) ?: return null
+        return component.substringBefore('/').takeIf { it.isNotBlank() }
     }
 
     private fun handleCommitmentAppUsage(foregroundPackage: String): Boolean {
@@ -404,6 +441,7 @@ class FocusBlockAccessibilityService : AccessibilityService() {
         const val ACTION_REFRESH_USAGE_LIMITS = "com.focusgate.app.REFRESH_USAGE_LIMITS"
         private const val PERMISSION_INTERNAL_BROADCAST = "com.focusgate.app.permission.INTERNAL_BROADCAST"
         private const val USAGE_LIMIT_POLL_MS = 15_000L
+        private const val HOME_REFRESH_MS = 60_000L
         private const val COMMITMENT_USAGE_TICK_MS = 5_000L
     }
 }

@@ -18,8 +18,11 @@ class FocusSessionService : Service() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var lastNotificationMinute = -1L
     private var accessibilityUnavailableSinceElapsed = -1L
+    private var armedEndElapsed = -1L
     private val tick = object : Runnable {
         override fun run() {
+            // Keep the CPU awake until the alarm-triggered tick has actually begun.
+            SessionAlarmWakeLock.release()
             val endAt = prefs.getLong("session_end_at", 0L)
             var remaining = SessionClock.remainingMillis(this@FocusSessionService)
             if (endAt <= 0L) {
@@ -29,6 +32,7 @@ class FocusSessionService : Service() {
                 stopSessionForInvalidClock()
                 return
             }
+            if (remaining > 0L) armAlarms(remaining)
             if (remaining > 0L && isStrictSession()) {
                 val accessibilityReady =
                     FocusServiceReadiness.isAccessibilityReady(this@FocusSessionService) &&
@@ -80,6 +84,7 @@ class FocusSessionService : Service() {
                 }
 
                 if (remaining > 0L) {
+                    armAlarms(remaining) // The phase that is running now.
                     if (advancedTransitions > 0) {
                         lastNotificationMinute = -1L
                         FocusSoundController.play(
@@ -273,8 +278,19 @@ class FocusSessionService : Service() {
         val time = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
         startForeground(NOTIFICATION_ID, buildNotification(time))
         handler.removeCallbacks(tick)
+        armedEndElapsed = -1L // A delivered alarm is used up, so arm again.
         handler.post(tick)
         return START_STICKY
+    }
+
+    private fun armAlarms(remainingMillis: Long) {
+        val endElapsed = SystemClock.elapsedRealtime() + remainingMillis
+        if (!SessionAlarmPlan.needsRearm(armedEndElapsed, endElapsed)) return
+        armedEndElapsed = if (SessionAlarms.schedule(this, remainingMillis)) {
+            endElapsed
+        } else {
+            -1L // Retry on the next service tick if AlarmManager rejected scheduling.
+        }
     }
 
     private fun stopSessionForInvalidClock() {
@@ -402,6 +418,11 @@ class FocusSessionService : Service() {
 
     private fun notificationStatusText(time: String): String {
         val warnings = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+        ) {
+            warnings.add("تنبيه مراحل الجلسة قد يتأخر أثناء نوم الهاتف؛ إذن المنبّهات الدقيقة غير متاح")
+        }
         val mode = prefs.getString(KEY_ACTIVE_SESSION_MODE, prefs.getString("focus_mode", "study")) ?: "study"
         val appBlockingRequired = mode == MODE_STRICT ||
             (mode == MODE_BLOCKING && prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true))
@@ -447,6 +468,7 @@ class FocusSessionService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.focusgate.app.STOP_SESSION"
+        const val ACTION_TIMER_ALARM = "com.focusgate.app.SESSION_TIMER_ALARM"
         const val CHANNEL_ID = "focus_session"
         private const val NOTIFICATION_ID = 4107
         private const val COMPLETION_CHANNEL = "focus_session_complete_audio_v2"

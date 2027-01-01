@@ -18,7 +18,6 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 /**
@@ -32,15 +31,19 @@ import kotlin.concurrent.thread
  * DNS question names are not logged and page content is never inspected.
  */
 class VpnDnsBlockService : VpnService() {
-    @Volatile private var tunnel: ParcelFileDescriptor? = null
+    private val tunnelOwner = DnsTunnelOwner()
     @Volatile private var worker: Thread? = null
     private val running = AtomicBoolean(false)
-    private val dnsQueries = AtomicLong(0L)
-    private val dnsBlocked = AtomicLong(0L)
+    private val statsOwner = DnsStatsOwner { queries, blocked ->
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putInt(KEY_DNS_QUERIES, queries)
+            .putInt(KEY_DNS_BLOCKED, blocked)
+            .apply()
+    }
     private val readinessHandler = Handler(Looper.getMainLooper())
     private val readinessHeartbeat = object : Runnable {
         override fun run() {
-            if (running.get() && tunnel != null && worker?.isAlive == true) {
+            if (running.get() && tunnelOwner.isOpen && worker?.isAlive == true) {
                 FocusServiceReadiness.refreshVpnHeartbeat(this@VpnDnsBlockService)
                 readinessHandler.postDelayed(this, FocusServiceReadiness.HEARTBEAT_INTERVAL_MS)
             } else {
@@ -80,12 +83,12 @@ class VpnDnsBlockService : VpnService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (running.get() && worker?.isAlive == true && tunnel != null) {
+        if (running.get() && worker?.isAlive == true && tunnelOwner.isOpen) {
             FocusServiceReadiness.markVpnActive(this)
             startReadinessHeartbeat()
             return START_STICKY
         }
-        if (running.get() || tunnel != null) stopTunnel()
+        if (running.get() || tunnelOwner.isOpen) stopTunnel()
         // Clear persisted readiness before attempting to create a new TUN.
         FocusServiceReadiness.markVpnStarting(this)
 
@@ -107,7 +110,7 @@ class VpnDnsBlockService : VpnService() {
                 .setBlocking(true)
                 // Keep all unrelated internet traffic on Android's normal route.
                 .allowFamily(OsConstants.AF_INET6)
-                .setMtu(1500)
+                .setMtu(VPN_MTU)
                 .addAddress(VPN_CLIENT_ADDRESS, 32)
                 .addDnsServer(VPN_DNS_ADDRESS)
                 .addRoute(VPN_DNS_ADDRESS, 32)
@@ -132,23 +135,34 @@ class VpnDnsBlockService : VpnService() {
             return START_NOT_STICKY
         }
 
-        tunnel = established
         running.set(true)
-        dnsQueries.set(0L)
-        dnsBlocked.set(0L)
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putInt(KEY_DNS_QUERIES, 0)
-            .putInt(KEY_DNS_BLOCKED, 0)
-            .apply()
-
-        // Publish the worker reference before it starts so an immediate read failure
-        // cannot race with the assignment and leave a stale Thread reference.
-        val dnsWorker = thread(name = "FocusGate-DNS", isDaemon = true, start = false) {
-            processTunnel(established)
-        }
-        worker = dnsWorker
-        dnsWorker.start()
-        if (!dnsWorker.isAlive || !running.get() || tunnel !== established) {
+        try {
+            var sessionForFailure: DnsSession? = null
+            // From here the owner is responsible for closing the descriptor.
+            val started = tunnelOwner.open(established, statsOwner) {
+                val output = FileOutputStream(established.fileDescriptor)
+                DnsDispatcher(
+                    write = { response ->
+                        output.write(response)
+                        output.flush()
+                    },
+                    onWriteFailure = {
+                        readinessHandler.post { sessionForFailure?.let(::endFailedSession) }
+                    }
+                )
+            }
+            // No DNS worker starts before this assignment, so failure callbacks
+            // can now safely refer to the owning session.
+            sessionForFailure = started
+            // Publish the worker reference before it starts so an immediate read failure
+            // cannot race with the assignment and leave a stale Thread reference.
+            val dnsWorker = thread(name = "FocusGate-DNS", isDaemon = true, start = false) {
+                processTunnel(established, started)
+            }
+            worker = dnsWorker
+            dnsWorker.start()
+            check(dnsWorker.isAlive && running.get() && tunnelOwner.session === started)
+        } catch (_: Exception) {
             stopTunnel()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -159,70 +173,51 @@ class VpnDnsBlockService : VpnService() {
         return START_STICKY
     }
 
-    private fun processTunnel(descriptor: ParcelFileDescriptor) {
+    /** Main thread only. A late report from a replaced session is ignored. */
+    private fun endFailedSession(failed: DnsSession) {
+        if (!tunnelOwner.closeIfCurrent(failed)) return
+        stopTunnel()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun processTunnel(descriptor: ParcelFileDescriptor, current: DnsSession) {
         var input: FileInputStream? = null
-        var output: FileOutputStream? = null
         val packetBuffer = ByteArray(32767)
 
         try {
             val inputStream = FileInputStream(descriptor.fileDescriptor)
-            val outputStream = FileOutputStream(descriptor.fileDescriptor)
             input = inputStream
-            output = outputStream
 
-            while (running.get() && !Thread.currentThread().isInterrupted) {
+            while (running.get() && !current.dispatcher.isClosed && !Thread.currentThread().isInterrupted) {
                 val length = inputStream.read(packetBuffer)
                 // A negative result is EOF, not an empty packet. Continuing on -1
                 // would spin forever and leave the VPN marked active without a worker.
                 if (length < 0) break
                 if (length == 0) continue
 
-                val response = handleDnsPacket(packetBuffer, length) ?: continue
-                if (running.get()) {
-                    try {
-                        synchronized(outputStream) {
-                            outputStream.write(response)
-                            outputStream.flush()
-                        }
-                    } catch (_: Exception) {
-                        break
-                    }
+                current.dispatcher.submit(packetBuffer, length) { packet, size ->
+                    handleDnsPacket(packet, size, current)
                 }
             }
         } catch (_: Exception) {
             // The tunnel may be revoked, closed, or fail while a read is blocked.
         } finally {
+            current.dispatcher.close()
             try { input?.close() } catch (_: Exception) {}
-            try { output?.close() } catch (_: Exception) {}
-            persistDnsCounters(force = true)
-
-            // If the worker exits while the service still owns this tunnel, report
-            // the VPN as stopped instead of leaving a false "active" state behind.
-            if (running.get() && tunnel === descriptor) {
-                running.set(false)
-                tunnel = null
-                worker = null
-                try { descriptor.close() } catch (_: Exception) {}
-
-                readinessHandler.post {
-                    // A new start may have arrived before this callback was handled.
-                    if (!running.get() && tunnel == null) {
-                        readinessHandler.removeCallbacks(readinessHeartbeat)
-                        FocusServiceReadiness.markVpnStopped(this@VpnDnsBlockService)
-                        stopForeground(STOP_FOREGROUND_REMOVE)
-                        stopSelf()
-                    } else if (running.get() && tunnel != null && worker?.isAlive == true) {
-                        startReadinessHeartbeat()
-                    }
-                }
-            }
+            // Lifecycle state belongs to the main thread.
+            readinessHandler.post { endFailedSession(current) }
         }
     }
 
-    private fun handleDnsPacket(packet: ByteArray, length: Int): ByteArray? {
+    private fun handleDnsPacket(
+        packet: ByteArray,
+        length: Int,
+        session: DnsSession
+    ): ByteArray? {
         if (length < 28) return null
         val version = (packet[0].toInt() ushr 4) and 0x0F
-        if (version == 6) return handleIpv6DnsPacket(packet, length)
+        if (version == 6) return handleIpv6DnsPacket(packet, length, session)
         if (version != 4) return null
         val ipHeaderLength = (packet[0].toInt() and 0x0F) * 4
         if (ipHeaderLength !in 20..60 || length < ipHeaderLength + 8 + 12) return null
@@ -260,14 +255,12 @@ class VpnDnsBlockService : VpnService() {
         val blocked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet()
         val isBlocked = questions.hostnames.any { BlockedDomain.matches(it, blocked) }
-        val totalQueries = dnsQueries.incrementAndGet()
-        if (isBlocked) dnsBlocked.incrementAndGet()
-        if (isBlocked || totalQueries % 4L == 0L) persistDnsCounters(force = isBlocked)
+        session.record(isBlocked)
 
         val dnsResponse = if (isBlocked) {
             createNameError(query, questions.questionSectionEnd)
         } else {
-            forwardDnsQuery(query)
+            forwardDnsQuery(query, session)
         } ?: return null
 
         return buildIpv4UdpResponse(
@@ -279,7 +272,11 @@ class VpnDnsBlockService : VpnService() {
     }
 
     /** Handles ordinary UDP DNS queries addressed to the local IPv6 DNS endpoint. */
-    private fun handleIpv6DnsPacket(packet: ByteArray, length: Int): ByteArray? {
+    private fun handleIpv6DnsPacket(
+        packet: ByteArray,
+        length: Int,
+        session: DnsSession
+    ): ByteArray? {
         // This intentionally handles the basic IPv6 + UDP form. Extension-header
         // chains and encrypted DNS transports are not parsed by this DNS-only VPN.
         if (length < 48 || (packet[6].toInt() and 0xFF) != IP_PROTOCOL_UDP) return null
@@ -308,14 +305,12 @@ class VpnDnsBlockService : VpnService() {
         val blocked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getStringSet(KEY_BLOCKED_DOMAINS, emptySet())?.toSet() ?: emptySet()
         val isBlocked = questions.hostnames.any { BlockedDomain.matches(it, blocked) }
-        val totalQueries = dnsQueries.incrementAndGet()
-        if (isBlocked) dnsBlocked.incrementAndGet()
-        if (isBlocked || totalQueries % 4L == 0L) persistDnsCounters(force = isBlocked)
+        session.record(isBlocked)
 
         val dnsResponse = if (isBlocked) {
             createNameError(query, questions.questionSectionEnd)
         } else {
-            forwardDnsQuery(query)
+            forwardDnsQuery(query, session)
         } ?: return null
 
         return buildIpv6UdpResponse(packet, dnsResponse)
@@ -373,10 +368,11 @@ class VpnDnsBlockService : VpnService() {
         return response
     }
 
-    private fun forwardDnsQuery(query: ByteArray): ByteArray? {
+    private fun forwardDnsQuery(query: ByteArray, session: DnsSession): ByteArray? {
         var socket: DatagramSocket? = null
         return try {
             socket = DatagramSocket()
+            if (!session.dispatcher.track(socket)) return null
             if (!protect(socket)) return null
             socket.soTimeout = DNS_TIMEOUT_MS
             val resolver = InetAddress.getByName(UPSTREAM_DNS)
@@ -384,7 +380,8 @@ class VpnDnsBlockService : VpnService() {
             // kernel rejects datagrams from unrelated source addresses/ports.
             socket.connect(resolver, DNS_PORT)
             socket.send(DatagramPacket(query, query.size))
-            val buffer = ByteArray(4096)
+            // One spare byte: an oversize reply is rejected instead of being cut short.
+            val buffer = ByteArray(MAX_DNS_RESPONSE + 1)
             val response = DatagramPacket(buffer, buffer.size)
             socket.receive(response)
             if (response.length < 12) return null
@@ -395,6 +392,7 @@ class VpnDnsBlockService : VpnService() {
         } catch (_: Exception) {
             null
         } finally {
+            socket?.let(session.dispatcher::untrack)
             try { socket?.close() } catch (_: Exception) {}
         }
     }
@@ -450,15 +448,6 @@ class VpnDnsBlockService : VpnService() {
         data[offset + 1] = value.toByte()
     }
 
-    private fun persistDnsCounters(force: Boolean = false) {
-        val total = dnsQueries.get()
-        if (!force && total % 4L != 0L) return
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-            .putInt(KEY_DNS_QUERIES, total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-            .putInt(KEY_DNS_BLOCKED, dnsBlocked.get().coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-            .apply()
-    }
-
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = getSystemService(NotificationManager::class.java)
@@ -506,21 +495,27 @@ class VpnDnsBlockService : VpnService() {
         running.set(false)
         worker?.interrupt()
         worker = null
-        try { tunnel?.close() } catch (_: Exception) {}
-        tunnel = null
-        persistDnsCounters(force = true)
+        tunnelOwner.close() // Closes the descriptor with or without a session.
         FocusServiceReadiness.markVpnStopped(this)
     }
 
     override fun onRevoke() {
-        stopTunnel()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
-        super.onRevoke()
+        // Android may call this off the main thread. super.onRevoke() only calls
+        // stopSelf(), which is done below after the cleanup.
+        val revoked = tunnelOwner.session
+        readinessHandler.post {
+            // A newer tunnel started in the meantime is not the revoked one.
+            if (revoked != null && tunnelOwner.session !== revoked) return@post
+            stopTunnel()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
         stopTunnel()
+        // Drop late reports so this instance cannot touch a newer one's readiness.
+        readinessHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
@@ -592,6 +587,7 @@ class VpnDnsBlockService : VpnService() {
         private const val DNS_PORT = 53
         private const val DNS_TIMEOUT_MS = 2500
         private const val IP_PROTOCOL_UDP = 17
-        private const val MAX_DNS_RESPONSE = 1400
+        private const val MAX_DNS_RESPONSE = 4096
+        private const val VPN_MTU = MAX_DNS_RESPONSE + 48 // IPv6 and UDP headers.
     }
 }
