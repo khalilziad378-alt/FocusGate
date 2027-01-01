@@ -1,6 +1,7 @@
 package com.focusgate.app
 
 import java.io.Closeable
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /** Counters belonging to one VPN session. */
@@ -50,12 +51,17 @@ internal class DnsSession(
     val stats: DnsStats,
     private val owner: DnsStatsOwner
 ) {
+    private val stopped = AtomicBoolean()
+
     /** Never waits for workers or for an in-progress write. Safe to repeat. */
     fun stop() {
+        if (!stopped.compareAndSet(false, true)) return
         dispatcher.close() // No new work or writes; unblocks upstream sockets.
         try { tunnel.close() } catch (_: Exception) {}
         owner.retire(stats)
     }
 
-    fun record(isBlocked: Boolean) = owner.record(stats, isBlocked)
+    fun record(isBlocked: Boolean) {
+        if (!stopped.get()) owner.record(stats, isBlocked)
+    }
 }
