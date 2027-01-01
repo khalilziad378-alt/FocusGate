@@ -1,10 +1,12 @@
 package com.focusgate.app
 
 import android.app.AppOpsManager
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
 import org.json.JSONObject
+import kotlin.math.abs
 
 data class AppUsageLimit(
     val packageName: String,
@@ -34,6 +36,11 @@ object UsageLimitManager {
     private const val KEY_LIMITS = "app_usage_limits"
     private const val KEY_COUNTS = "app_launch_counts"
     private const val KEY_COUNTS_DAY = "app_launch_counts_day"
+    // Finds an app that was already open when the day began.
+    private const val EVENT_LOOKBACK_MS = 12 * 60 * 60 * 1000L
+    private const val REREAD_MS = 2_000L
+    private const val CLOCK_JITTER_MS = 60_000L
+    private val readers = HashMap<String, Pair<ForegroundTime, Long>>()
 
     fun isUsageAccessGranted(context: Context): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
@@ -205,15 +212,31 @@ object UsageLimitManager {
     fun usedMillisToday(context: Context, packageName: String): Long {
         if (!isUsageAccessGranted(context)) return 0L
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val start = UsageLimitDayClock.dayStartMillis(context)
-        val trustedNow = UsageLimitDayClock.trustedNowMillis(context)
-        return try {
-            manager.queryAndAggregateUsageStats(
-                start,
-                trustedNow
-            )[packageName]?.totalTimeInForeground ?: 0L
-        } catch (_: Exception) {
-            0L
+        val now = System.currentTimeMillis()
+        // Android moves usage records when the device clock changes, so express
+        // the trusted day in the current clock's terms.
+        val dayStart = UsageLimitDayClock.dayStartMillis(context) +
+            (now - UsageLimitDayClock.trustedNowMillis(context))
+        return synchronized(readers) {
+            // A new day or a changed clock starts again from the event history.
+            val previous = readers[packageName]?.takeIf { (reader, readUntil) ->
+                abs(reader.from - dayStart) < CLOCK_JITTER_MS && readUntil <= now
+            }
+            val reader = previous?.first ?: ForegroundTime(packageName, dayStart)
+            // Later checks read only new events, plus a little overlap for late ones.
+            val begin = previous?.second?.minus(REREAD_MS) ?: (dayStart - EVENT_LOOKBACK_MS)
+            try {
+                val events = manager.queryEvents(begin, now)
+                val event = UsageEvents.Event()
+                while (events.getNextEvent(event)) {
+                    reader.add(event.eventType, event.timeStamp, event.packageName, event.className)
+                }
+                readers[packageName] = reader to now
+                reader.total(now)
+            } catch (_: Exception) {
+                readers.remove(packageName)
+                0L
+            }
         }
     }
 
