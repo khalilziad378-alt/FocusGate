@@ -247,6 +247,7 @@ internal object SessionClock {
         durable: Boolean = false,
         additionalEdits: ((SharedPreferences.Editor) -> Unit)? = null
     ): Boolean {
+        SessionAlarms.cancel(context) // Every way of ending a session comes here.
         val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong(KEY_END_AT, 0L)
             .remove(KEY_END_ELAPSED)
