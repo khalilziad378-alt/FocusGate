@@ -21,6 +21,8 @@ class FocusSessionService : Service() {
     private var armedEndElapsed = -1L
     private val tick = object : Runnable {
         override fun run() {
+            // Keep the CPU awake until the alarm-triggered tick has actually begun.
+            SessionAlarmWakeLock.release()
             val endAt = prefs.getLong("session_end_at", 0L)
             var remaining = SessionClock.remainingMillis(this@FocusSessionService)
             if (endAt <= 0L) {
@@ -275,7 +277,6 @@ class FocusSessionService : Service() {
         val seconds = remaining.coerceAtLeast(0L) / 1000L
         val time = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
         startForeground(NOTIFICATION_ID, buildNotification(time))
-        SessionAlarmWakeLock.release()
         handler.removeCallbacks(tick)
         armedEndElapsed = -1L // A delivered alarm is used up, so arm again.
         handler.post(tick)
