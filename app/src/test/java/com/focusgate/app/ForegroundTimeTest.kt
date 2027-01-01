@@ -65,4 +65,15 @@ class ForegroundTimeTest {
             .event(RESUMED, 8_500L, pkg = "other").event(PAUSED, 9_000L, pkg = "other")
         assertEquals(0L, day.total())
     }
+
+    @Test
+    fun replayingTheWholeOverlapDoesNotDoubleCountAnInterval() {
+        val day = Timeline(0L, 10_000L).event(RESUMED, 1_000L)
+        assertEquals(4_000L, day.total(5_000L))
+
+        // The next UsageEvents query intentionally starts before its previous
+        // cursor. Both events are repeated and must be applied only once.
+        day.event(RESUMED, 1_000L).event(PAUSED, 6_000L)
+        assertEquals(5_000L, day.total(7_000L))
+    }
 }
