@@ -418,6 +418,11 @@ class FocusSessionService : Service() {
 
     private fun notificationStatusText(time: String): String {
         val warnings = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+        ) {
+            warnings.add("تنبيه مراحل الجلسة قد يتأخر أثناء نوم الهاتف؛ إذن المنبّهات الدقيقة غير متاح")
+        }
         val mode = prefs.getString(KEY_ACTIVE_SESSION_MODE, prefs.getString("focus_mode", "study")) ?: "study"
         val appBlockingRequired = mode == MODE_STRICT ||
             (mode == MODE_BLOCKING && prefs.getBoolean(KEY_BLOCK_APPS_ENABLED, true))
