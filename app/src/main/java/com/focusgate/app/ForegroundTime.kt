@@ -9,11 +9,32 @@ internal class ForegroundTime(
     private val packageName: String,
     val from: Long
 ) {
+    private data class EventKey(
+        val type: Int,
+        val time: Long,
+        val packageName: String?,
+        val activity: String?
+    )
+
+    private val recentEvents = LinkedHashSet<EventKey>()
+    private var newestEventTime = Long.MIN_VALUE
     private val resumed = HashSet<String>()
     private var since = 0L
     private var closed = 0L
 
     fun add(type: Int, time: Long, eventPackage: String?, activity: String?) {
+        // UsageLimitManager intentionally re-reads a short overlap to catch late
+        // UsageEvents. Deduplicate that overlap so a repeated RESUMED/PAUSED pair
+        // cannot charge the same foreground interval twice.
+        val key = EventKey(type, time, eventPackage, activity)
+        if (!recentEvents.add(key)) return
+        newestEventTime = maxOf(newestEventTime, time)
+        val cutoff = newestEventTime - DEDUPE_WINDOW_MS
+        recentEvents.removeAll { it.time < cutoff }
+        while (recentEvents.size > MAX_DEDUPE_EVENTS) {
+            recentEvents.remove(recentEvents.first())
+        }
+
         when (type) {
             SCREEN_OFF, SHUTDOWN -> {
                 if (resumed.isNotEmpty()) closed += inWindow(since, time)
@@ -46,5 +67,7 @@ internal class ForegroundTime(
         const val STOPPED = 23
         const val SHUTDOWN = 26
         const val STARTUP = 27
+        private const val DEDUPE_WINDOW_MS = 60_000L
+        private const val MAX_DEDUPE_EVENTS = 512
     }
 }
