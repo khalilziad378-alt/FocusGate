@@ -18,6 +18,7 @@ class FocusSessionService : Service() {
     private val prefs by lazy { getSharedPreferences("focusgate_settings", MODE_PRIVATE) }
     private var lastNotificationMinute = -1L
     private var accessibilityUnavailableSinceElapsed = -1L
+    private var armedEndElapsed = -1L
     private val tick = object : Runnable {
         override fun run() {
             val endAt = prefs.getLong("session_end_at", 0L)
@@ -29,6 +30,7 @@ class FocusSessionService : Service() {
                 stopSessionForInvalidClock()
                 return
             }
+            if (remaining > 0L) armAlarms(remaining)
             if (remaining > 0L && isStrictSession()) {
                 val accessibilityReady =
                     FocusServiceReadiness.isAccessibilityReady(this@FocusSessionService) &&
@@ -80,6 +82,7 @@ class FocusSessionService : Service() {
                 }
 
                 if (remaining > 0L) {
+                    armAlarms(remaining) // The phase that is running now.
                     if (advancedTransitions > 0) {
                         lastNotificationMinute = -1L
                         FocusSoundController.play(
@@ -272,9 +275,21 @@ class FocusSessionService : Service() {
         val seconds = remaining.coerceAtLeast(0L) / 1000L
         val time = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60L, seconds % 60L)
         startForeground(NOTIFICATION_ID, buildNotification(time))
+        SessionAlarmWakeLock.release()
         handler.removeCallbacks(tick)
+        armedEndElapsed = -1L // A delivered alarm is used up, so arm again.
         handler.post(tick)
         return START_STICKY
+    }
+
+    private fun armAlarms(remainingMillis: Long) {
+        val endElapsed = SystemClock.elapsedRealtime() + remainingMillis
+        if (!SessionAlarmPlan.needsRearm(armedEndElapsed, endElapsed)) return
+        armedEndElapsed = if (SessionAlarms.schedule(this, remainingMillis)) {
+            endElapsed
+        } else {
+            -1L // Retry on the next service tick if AlarmManager rejected scheduling.
+        }
     }
 
     private fun stopSessionForInvalidClock() {
@@ -447,6 +462,7 @@ class FocusSessionService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.focusgate.app.STOP_SESSION"
+        const val ACTION_TIMER_ALARM = "com.focusgate.app.SESSION_TIMER_ALARM"
         const val CHANNEL_ID = "focus_session"
         private const val NOTIFICATION_ID = 4107
         private const val COMPLETION_CHANNEL = "focus_session_complete_audio_v2"
