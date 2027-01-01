@@ -23,6 +23,14 @@ internal object SessionAlarmPlan {
     fun warningDelayMillis(remainingMillis: Long): Long? =
         if (remainingMillis > WARNING_LEAD_MS) remainingMillis - WARNING_LEAD_MS + AFTER_MS else null
 
+    /**
+     * A session marker is persisted separately from its remaining time. Keep an
+     * expired-but-still-marked session eligible for an immediate service tick:
+     * the service decides whether it completed or its monotonic clock is invalid.
+     */
+    fun refreshRemainingMillis(hasActiveSessionMarker: Boolean, remainingMillis: Long): Long? =
+        if (hasActiveSessionMarker) remainingMillis.coerceAtLeast(0L) else null
+
     /** The service ticks often; the same deadline must not be armed again. */
     fun needsRearm(armedEndElapsed: Long, endElapsed: Long): Boolean =
         armedEndElapsed < 0L || abs(endElapsed - armedEndElapsed) >= SAME_DEADLINE_MS
@@ -36,6 +44,8 @@ internal object SessionAlarms {
     private const val ACTION_END = "com.focusgate.app.SESSION_PHASE_END"
     private const val ACTION_WARNING = "com.focusgate.app.SESSION_PHASE_WARNING"
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    private const val PREFS_NAME = "focusgate_settings"
+    private const val KEY_SESSION_END_AT = "session_end_at"
 
     fun schedule(context: Context, remainingMillis: Long): Boolean {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return false
@@ -74,6 +84,20 @@ internal object SessionAlarms {
                 false
             }
         }
+    }
+
+    /**
+     * Re-arm a live session after exact-alarm access is granted or the wall
+     * clock/time zone changes. remainingMillis() is based on elapsedRealtime
+     * for current sessions, so the timer duration is not reset by clock edits.
+     */
+    fun rescheduleActiveSession(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val remaining = SessionAlarmPlan.refreshRemainingMillis(
+            hasActiveSessionMarker = prefs.getLong(KEY_SESSION_END_AT, 0L) > 0L,
+            remainingMillis = SessionClock.remainingMillis(context)
+        ) ?: return false
+        return schedule(context, remaining)
     }
 
     fun cancel(context: Context) {
