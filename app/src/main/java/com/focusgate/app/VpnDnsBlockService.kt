@@ -137,18 +137,23 @@ class VpnDnsBlockService : VpnService() {
 
         running.set(true)
         try {
-            lateinit var started: DnsSession
+            var sessionForFailure: DnsSession? = null
             // From here the owner is responsible for closing the descriptor.
-            started = tunnelOwner.open(established, statsOwner) {
+            val started = tunnelOwner.open(established, statsOwner) {
                 val output = FileOutputStream(established.fileDescriptor)
                 DnsDispatcher(
                     write = { response ->
                         output.write(response)
                         output.flush()
                     },
-                    onWriteFailure = { readinessHandler.post { endFailedSession(started) } }
+                    onWriteFailure = {
+                        readinessHandler.post { sessionForFailure?.let(::endFailedSession) }
+                    }
                 )
             }
+            // No DNS worker starts before this assignment, so failure callbacks
+            // can now safely refer to the owning session.
+            sessionForFailure = started
             // Publish the worker reference before it starts so an immediate read failure
             // cannot race with the assignment and leave a stale Thread reference.
             val dnsWorker = thread(name = "FocusGate-DNS", isDaemon = true, start = false) {
